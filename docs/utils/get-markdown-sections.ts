@@ -52,6 +52,21 @@ interface MarkdownPage {
 }
 
 /**
+ * MDX page of the `guide` or `advanced` collection with its address.
+ */
+interface GuideEntry {
+  /**
+   * Entry of the collection.
+   */
+  entry: CollectionEntry<'advanced'> | CollectionEntry<'guide'>
+
+  /**
+   * Address of the page, such as `/advanced/plugins`.
+   */
+  url: string
+}
+
+/**
  * Root of the repository. Endpoints are bundled, so the files are found from
  * the directory the docs are built in.
  */
@@ -77,7 +92,16 @@ let files: Record<string, undefined | string> = {
  * @returns Sections of the docs.
  */
 export async function getMarkdownSections(): Promise<MarkdownSection[]> {
-  let guides = await getCollection('guide')
+  let guides = [
+    ...(await getCollection('guide')).map(entry => ({
+      url: `/guide/${entry.id}`,
+      entry,
+    })),
+    ...(await getCollection('advanced')).map(entry => ({
+      url: `/advanced/${entry.id}`,
+      entry,
+    })),
+  ]
   let mutators = await getCollection('mutators')
   return Promise.all(
     pages.map(async ({ links, title, url }) => ({
@@ -125,19 +149,20 @@ async function getFilePage(file: string, url: string): Promise<MarkdownPage> {
  * Finds the source of a page of the sidebar and describes the page.
  *
  * @param url - Address from the sidebar.
- * @param guides - Entries of the guide collection.
+ * @param guides - Entries of the guide and advanced collections with their
+ *   addresses.
  * @param mutators - Entries of the mutators collection.
  * @returns Page with its Markdown.
  * @throws Error - When the page has no known source.
  */
 async function getPage(
   url: string,
-  guides: CollectionEntry<'guide'>[],
+  guides: GuideEntry[],
   mutators: CollectionEntry<'mutators'>[],
 ): Promise<MarkdownPage> {
-  let guide = guides.find(({ id }) => url === `/guide/${id}`)
+  let guide = guides.find(page => page.url === url)
   if (guide) {
-    return getGuidePage(guide, url)
+    return getGuidePage(guide.entry, url)
   }
   let mutator = mutators.find(({ id }) => url === `/mutators/${id}`)
   if (mutator) {
@@ -179,16 +204,13 @@ function getMutatorPage(
 }
 
 /**
- * Describes a guide page, an MDX entry of the `guide` collection.
+ * Describes a guide page, an MDX entry of the `guide` or `advanced` collection.
  *
  * @param entry - Guide page from the collection.
  * @param url - Address of the page.
  * @returns Page with its Markdown.
  */
-function getGuidePage(
-  entry: CollectionEntry<'guide'>,
-  url: string,
-): MarkdownPage {
+function getGuidePage(entry: GuideEntry['entry'], url: string): MarkdownPage {
   let { description, title } = entry.data
   let file = path.join(root, 'docs', entry.filePath ?? '')
   return {

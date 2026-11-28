@@ -8,8 +8,9 @@ import type { MutatorMeta } from './mutator-meta'
  */
 export interface Mutator<Options extends object = object> {
   /**
-   * Creates the visitors for one file. Mootant calls it once per file, so the
-   * visitors may keep state for that file in the closure.
+   * Creates the visitors for one program: a file, or a script block or the
+   * template of a Vue or Svelte file. Mootant calls it once per program, so the
+   * visitors may keep state for that program in the closure.
    */
   create(context: MutatorContext<Options>): MutatorVisitors
 

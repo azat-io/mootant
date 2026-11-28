@@ -17,13 +17,15 @@ interface Path {
 /**
  * Lists the Open Graph images of the docs, one next to each page: the home page
  * with the title and the slogan of its hero, then the guide, the agent skill
- * page, the page that lists the mutators, the mutators and Community.
+ * page, the page that lists the mutators, the mutators, Advanced and
+ * Community.
  *
  * @returns Path and text of each image.
  */
 export async function getStaticPaths(): Promise<Path[]> {
   let guides = await getCollection('guide')
   let mutators = await getCollection('mutators')
+  let advanced = await getCollection('advanced')
   return [
     {
       props: {
@@ -71,6 +73,16 @@ export async function getStaticPaths(): Promise<Path[]> {
       },
       params: {
         path: `mutators/${id}`,
+      },
+    })),
+    ...advanced.map(({ data, id }) => ({
+      props: {
+        description: data.description,
+        label: 'Advanced',
+        title: data.title,
+      },
+      params: {
+        path: `advanced/${id}`,
       },
     })),
     ...Object.values(communityPages).map(({ description, title, url }) => ({

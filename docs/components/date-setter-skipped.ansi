@@ -1,0 +1,14 @@
+[92m●[39m [1mmootant list src/pickup-input.ts --skipped[22m          [90mpreset recommended[39m
+
+[90mmutants         [39m2 in 1 file
+[90mskipped         [39m1: 1 noise
+
+[1msrc/pickup-input.ts[22m
+  [90m5:3 [39m  [90mstatement-removal[39m  input.setHours(hours) → ;  6nxe
+  [90m6:10[39m  [90mreturn-value     [39m  input → undefined          c738
+
+[90mskipped:[39m
+
+[1msrc/pickup-input.ts[22m
+  [90m5:9[39m  [90mdates/date-setter[39m  setHours → setMinutes  [33mnoise[39m  [90mdates/not-a-date[39m
+       [90mthe receiver is a TimeInput, not a Date[39m

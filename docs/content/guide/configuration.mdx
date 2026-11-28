@@ -1,15 +1,14 @@
 ---
 title: Configuration
 description:
-  Set the presets, mutators and their options, shared settings, plugins and the
-  defaults of mootant run in a configuration file.
+  Set the presets, mutators and their options, shared settings and the defaults
+  of mootant run in a configuration file.
 keywords:
   - mutation testing
   - configuration
   - config file
   - presets
   - mutators
-  - plugins
   - test runner
 ---
 
@@ -57,7 +56,7 @@ mutators, set the paths to mutate or tune `mootant run`.**
     Settings that all mutators share.
   </Card>
   <Card
-    href="#plugins"
+    href="/advanced/plugins"
     icon={IconPuzzle}
     title="Plugins"
   >
@@ -106,8 +105,8 @@ To use another file, pass its path:
 npx mootant run --config mootant.ci.config.ts
 ```
 
-A JSON configuration takes the same options, except plugins and test runner
-adapters, which have to be imported:
+A JSON configuration takes the same options, except [plugins](/advanced/plugins)
+and test runner adapters, which have to be imported:
 
 ```json
 {
@@ -286,24 +285,6 @@ Whether to keep a coarse mutant, such as a removed statement, when a finer
 mutant lies inside it. `recommended` drops such a mutant when a test that kills
 the finer one is likely to observe this code too. That is not a proof, so
 `strict` keeps it.
-
-## Plugins
-
-`plugins` adds the mutators and presets of plugin packages. Import a plugin in
-the configuration and give it a namespace in kebab case. The namespace prefixes
-the ids of the plugin's mutators and presets, such as `acme/recommended`:
-
-```ts
-import { defineConfig } from 'mootant'
-import acme from 'mootant-plugin-acme'
-
-export default defineConfig({
-  extends: ['recommended', 'acme/recommended'],
-  plugins: { acme },
-})
-```
-
-The mutators of a plugin run only when a preset or `mutators` turns them on.
 
 ## Run settings
 

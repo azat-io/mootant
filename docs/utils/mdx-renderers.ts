@@ -8,7 +8,9 @@ import { SKILL_REPORT, AGENTS } from '../data/agent-skill'
 import { BRAND_TYPEFACES } from '../data/brand-typefaces'
 import { getProbeResult } from './get-probe-result'
 import { BRAND_COLORS } from '../data/brand-colors'
+import { PLUGIN_IDS } from '../data/plugin-ids'
 import { toInlineCode } from './to-inline-code'
+import { getNodeTree } from './get-node-tree'
 import { toCodeBlock } from './to-code-block'
 import { toTable } from './to-table'
 
@@ -35,6 +37,23 @@ export let mdxRenderers: Record<string, MdxRenderer | undefined> = {
         .map(({ title, kind, text }) => `- ${kind}: ${title}. ${text}`)
         .join('\n'),
     ].join('\n\n'),
+  PluginIds: () =>
+    toTable(
+      [
+        'Part',
+        'Name in the plugin',
+        `Id under ${toInlineCode(PLUGIN_IDS.namespace)}`,
+        'Where you use the id',
+      ],
+      PLUGIN_IDS.parts.map(({ links, name, part }) => [
+        part,
+        toInlineCode(name),
+        toInlineCode(`${PLUGIN_IDS.namespace}/${name}`),
+        links
+          .map(({ href, text }) => `[${toInlineCode(text)}](${href})`)
+          .join(', '),
+      ]),
+    ),
   MutatorCards: async () => {
     let mutators = (await getCollection('mutators')).toSorted(
       ({ data: { title: a } }, { data: { title: b } }) => a.localeCompare(b),
@@ -58,6 +77,16 @@ export let mdxRenderers: Record<string, MdxRenderer | undefined> = {
         let { original, mutant, killed } = getProbeResult(total)
         return [String(total), original, mutant, killed ? 'killed' : 'survived']
       }),
+    )}`,
+  NodeExplorer: ({ props }) =>
+    `Nodes of ${toInlineCode(props['code'] ?? '')}:\n\n${toTable(
+      ['Node', 'Condition'],
+      getNodeTree(props['code'] ?? '').nodes.map(
+        ({ condition, depth, type }) => [
+          `${'→ '.repeat(depth)}${type}`,
+          toInlineCode(condition),
+        ],
+      ),
     )}`,
   PresetStats: () =>
     toTable(
@@ -106,6 +135,8 @@ export let mdxRenderers: Record<string, MdxRenderer | undefined> = {
     toCodeBlock(stripVTControlCharacters(props['output'] ?? ''), 'text'),
   Steps: ({ children }) =>
     children.map((child, index) => `${index + 1}. ${child}`).join('\n'),
+  MutantDiff: ({ props }) =>
+    toCodeBlock(`- ${props['before']}\n+ ${props['after']}`, 'diff'),
   DemoLink: ({ children, props }) =>
     `[${children.join('')}](/report/demo${props['route']})`,
   Badge: ({ props }) => `- **${props['title']}**: ${props['text']}`,

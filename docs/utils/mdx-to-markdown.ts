@@ -290,6 +290,39 @@ async function renderNode(node: MdxNode, context: Context): Promise<string> {
 }
 
 /**
+ * Reads one attribute of an element.
+ *
+ * @param attribute - Attribute to read.
+ * @param context - Page of the element.
+ * @returns Name and value of the attribute.
+ * @throws Error - When the attribute is a spread or holds an expression other
+ *   than the name of an import or a whole number.
+ */
+function readProperty(
+  attribute: MdxAttribute,
+  context: Context,
+): [string, string] {
+  let { value, name } = attribute
+  if (!name || attribute.type !== 'mdxJsxAttribute') {
+    throw new Error(`Spread attributes have no Markdown in ${context.file}`)
+  }
+  if (typeof value !== 'object' || value === null) {
+    return [name, value ?? '']
+  }
+  let expression = value.value.trim()
+  if (/^\d+$/u.test(expression)) {
+    return [name, expression]
+  }
+  let imported = context.imports.get(expression)
+  if (imported === undefined) {
+    throw new Error(
+      `${name}={${value.value}} has no Markdown in ${context.file}`,
+    )
+  }
+  return [name, imported]
+}
+
+/**
  * Copies a range of the source and converts the MDX nodes inside it.
  *
  * @param range - Offsets of the range.
@@ -317,35 +350,6 @@ async function renderRange(
   }
   parts.push(context.source.slice(offset, end))
   return parts.join('')
-}
-
-/**
- * Reads one attribute of an element.
- *
- * @param attribute - Attribute to read.
- * @param context - Page of the element.
- * @returns Name and value of the attribute.
- * @throws Error - When the attribute is a spread or holds an expression other
- *   than the name of an import.
- */
-function readProperty(
-  attribute: MdxAttribute,
-  context: Context,
-): [string, string] {
-  let { value, name } = attribute
-  if (!name || attribute.type !== 'mdxJsxAttribute') {
-    throw new Error(`Spread attributes have no Markdown in ${context.file}`)
-  }
-  if (typeof value !== 'object' || value === null) {
-    return [name, value ?? '']
-  }
-  let imported = context.imports.get(value.value.trim())
-  if (imported === undefined) {
-    throw new Error(
-      `${name}={${value.value}} has no Markdown in ${context.file}`,
-    )
-  }
-  return [name, imported]
 }
 
 /**

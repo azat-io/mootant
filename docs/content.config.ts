@@ -3,16 +3,26 @@ import { glob } from 'astro/loaders'
 import { z } from 'astro/zod'
 import path from 'node:path'
 
+let pageSchema = z.object({
+  keywords: z.array(z.string()).optional(),
+  description: z.string(),
+  title: z.string(),
+})
+
 let guide = defineCollection({
-  schema: z.object({
-    keywords: z.array(z.string()).optional(),
-    description: z.string(),
-    title: z.string(),
-  }),
   loader: glob({
     base: path.join(import.meta.dirname, 'content', 'guide'),
     pattern: '**/*.mdx',
   }),
+  schema: pageSchema,
+})
+
+let advanced = defineCollection({
+  loader: glob({
+    base: path.join(import.meta.dirname, 'content', 'advanced'),
+    pattern: '**/*.mdx',
+  }),
+  schema: pageSchema,
 })
 
 let mutators = defineCollection({
@@ -33,6 +43,7 @@ let mutators = defineCollection({
 })
 
 export let collections = {
+  advanced,
   mutators,
   guide,
 }

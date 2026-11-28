@@ -102,15 +102,15 @@ and enums, does not appear in the skipped list.
 
 These options work with both `run` and `list`:
 
-| Option            | What it does                                                                                                                                            |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `--config <path>` | Uses this configuration file instead of the one Mootant finds. See [configuration file](/guide/configuration#configuration-file).                       |
-| `--preset <name>` | Selects `recommended`, `strict` or a plugin preset, replacing the configuration's presets. `recommended` is the default; `strict` adds noisier mutants. |
-| `--since <ref>`   | Selects mutants on lines changed since the merge base of `<ref>` and `HEAD`, including uncommitted changes and untracked files.                         |
-| `--json`          | Prints the report as JSON for scripts and agents. See [JSON output](#json-output).                                                                      |
-| `--no-color`      | Disables colors. `NO_COLOR=1` does the same; `--color` turns colors on unless `NO_COLOR` is set.                                                        |
-| `-h`, `--help`    | Prints the command line help.                                                                                                                           |
-| `-v`, `--version` | Prints the version.                                                                                                                                     |
+| Option            | What it does                                                                                                                                                                 |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--config <path>` | Uses this configuration file instead of the one Mootant finds. See [configuration file](/guide/configuration#configuration-file).                                            |
+| `--preset <name>` | Selects `recommended`, `strict` or a [plugin](/advanced/plugins) preset, replacing the configuration's presets. `recommended` is the default; `strict` adds noisier mutants. |
+| `--since <ref>`   | Selects mutants on lines changed since the merge base of `<ref>` and `HEAD`, including uncommitted changes and untracked files.                                              |
+| `--json`          | Prints the report as JSON for scripts and agents. See [JSON output](#json-output).                                                                                           |
+| `--no-color`      | Disables colors. `NO_COLOR=1` does the same; `--color` turns colors on unless `NO_COLOR` is set.                                                                             |
+| `-h`, `--help`    | Prints the command line help.                                                                                                                                                |
+| `-v`, `--version` | Prints the version.                                                                                                                                                          |
 
 For example, to check the lines a pull request changed and require a score of at
 least 80:

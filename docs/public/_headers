@@ -7,6 +7,9 @@
 /404
   Vary: Accept
 
+/advanced/*
+  Vary: Accept
+
 /agent-skill
   Vary: Accept
 
@@ -23,6 +26,9 @@
   Vary: Accept
 
 /*.md
+  X-Robots-Tag: noindex
+
+/advanced/*.md
   X-Robots-Tag: noindex
 
 /community/*.md

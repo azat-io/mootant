@@ -60,6 +60,19 @@ export let pages: Section[] = [
   },
   {
     links: [
+      {
+        url: '/advanced/plugins',
+        title: 'Plugins',
+      },
+      {
+        url: '/advanced/custom-mutators',
+        title: 'Custom mutators',
+      },
+    ],
+    title: 'Advanced',
+  },
+  {
+    links: [
       communityPages.branding,
       communityPages.contributing,
       communityPages.changelog,

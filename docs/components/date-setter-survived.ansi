@@ -1,0 +1,21 @@
+[92m●[39m [1mmootant run src --mutant dpca[22m                   [90mvitest 5.1.2[39m
+
+[90mdry run         [39m1 test in 0.2s
+[90mmutants         [39m1 in 1 file
+[90mtime            [39m0.6s (start 0.2s, dry run 0.2s, isolated 0.1s)
+
+[90mkilled          [39m0
+[90msurvived        [39m[92m1[39m
+[90mtimeout         [39m0
+[90mno coverage     [39m0
+[90mscore           [39m[1m0%[22m
+
+[1m[92msurvived[39m[22m 1
+
+[1msrc/pickup.ts[22m
+  [90m3:10[39m  [90mdates/date-setter[39m  dpca
+    [31m-[39m pickup.[31msetHours[39m(pickup.getHours() + 2)
+    [32m+[39m pickup.[32msetMinutes[39m(pickup.getHours() + 2)
+    [90mtest: test/pickup.test.ts[39m
+
+[90mre-check one:[39m mootant run src --mutant dpca
