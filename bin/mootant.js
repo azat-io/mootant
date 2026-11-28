@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 
-import { run } from '../dist/cli/index.js'
+import { ensureExit, run } from '../dist/cli/index.js'
 
-run()
+await run()
+ensureExit()

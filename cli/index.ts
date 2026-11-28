@@ -4,6 +4,8 @@ import { runMutation } from './run-mutation'
 import { version } from '../package.json'
 import { runList } from './run-list'
 
+export { ensureExit } from './ensure-exit'
+
 /**
  * Run the CLI.
  *
