@@ -25,6 +25,9 @@
 /mutators/*
   Vary: Accept
 
+/reports/*
+  Vary: Accept
+
 /*.md
   X-Robots-Tag: noindex
 
@@ -38,6 +41,9 @@
   X-Robots-Tag: noindex
 
 /mutators/*.md
+  X-Robots-Tag: noindex
+
+/reports/*.md
   X-Robots-Tag: noindex
 
 /.well-known/agent-skills/*

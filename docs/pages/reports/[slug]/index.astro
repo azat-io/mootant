@@ -1,0 +1,32 @@
+---
+import type { CollectionEntry } from 'astro:content'
+
+import { getCollection, render } from 'astro:content'
+
+import ContentLayout from '../../../layouts/Content.astro'
+
+type Props = CollectionEntry<'reports'>
+
+let page = Astro.props
+
+let { headings, Content } = await render(page)
+
+export async function getStaticPaths() {
+  let pages = await getCollection('reports')
+  return pages.map(currentPage => ({
+    params: {
+      slug: currentPage.id,
+    },
+    props: currentPage,
+  }))
+}
+---
+
+<ContentLayout
+  editLink={`https://github.com/azat-io/mootant/edit/main/docs/content/reports/${page.id}.mdx`}
+  {headings}
+  {...page.data}
+>
+  <h1>{page.data.title}</h1>
+  <Content />
+</ContentLayout>

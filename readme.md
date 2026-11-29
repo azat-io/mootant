@@ -97,7 +97,7 @@ npx mootant run src --html
 
 Add `.mootant` to `.gitignore`: the report holds your source code.
 
-<a href="https://mootant.org/report/demo">
+<a href="https://mootant.org/reports/html/demo">
   <picture>
     <source
       srcset="https://raw.githubusercontent.com/azat-io/mootant/main/docs/public/report-overview-dark.webp"
@@ -111,8 +111,8 @@ Add `.mootant` to `.gitignore`: the report holds your source code.
   </picture>
 </a>
 
-[Explore the demo report](https://mootant.org/report/demo) or
-[learn about the HTML report](https://mootant.org/guide/report).
+[Explore the demo report](https://mootant.org/reports/html/demo) or
+[learn about the HTML report](https://mootant.org/reports/html).
 
 ## Documentation
 

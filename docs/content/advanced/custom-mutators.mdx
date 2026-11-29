@@ -150,7 +150,7 @@ last, becomes `setSeconds`. The `setUTC` setters swap the same way.
 The mutator has two parts:
 
 - `meta.description`: one sentence about the mistake. The
-  [HTML report](/guide/report) and `--json --verbose` show it.
+  [HTML report](/reports/html) and `--json --verbose` show it.
 - `create(context)`: Mootant calls it once per file, and for a Vue or Svelte
   file once per script block and once for the template. It returns visitors,
   functions keyed by node type, and each visitor returns a list of replacements.

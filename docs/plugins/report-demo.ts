@@ -39,10 +39,10 @@ let sources = [
 
 /**
  * Publishes the HTML report of the sample project in `docs/demo` at
- * `/report/demo`. The CLI builds into the output directory of the site, so a
- * build makes the report before Astro empties that directory and writes it once
- * the site is built. The dev server makes the report on the first request, and
- * again after its sources change or an attempt fails.
+ * `/reports/html/demo`. The CLI builds into the output directory of the site,
+ * so a build makes the report before Astro empties that directory and writes it
+ * once the site is built. The dev server makes the report on the first request,
+ * and again after its sources change or an attempt fails.
  *
  * @returns Integration that adds the page.
  */
@@ -117,13 +117,19 @@ export function reportDemo(): AstroIntegration {
             stale = true
           }
         })
-        server.middlewares.use('/report/demo', (_request, response, next) => {
-          void sendReport(response, next)
-        })
+        server.middlewares.use(
+          '/reports/html/demo',
+          (_request, response, next) => {
+            void sendReport(response, next)
+          },
+        )
       },
       'astro:build:done': async ({ dir }) => {
-        await mkdir(new URL('report/', dir), { recursive: true })
-        await writeFile(new URL('report/demo.html', dir), await getReport())
+        await mkdir(new URL('reports/html/', dir), { recursive: true })
+        await writeFile(
+          new URL('reports/html/demo.html', dir),
+          await getReport(),
+        )
       },
       'astro:build:start': async () => {
         await getReport()

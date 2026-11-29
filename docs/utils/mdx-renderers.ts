@@ -90,7 +90,11 @@ export let mdxRenderers: Record<string, MdxRenderer | undefined> = {
     )}`,
   PresetStats: () =>
     toTable(
-      ['Preset', 'Mutants of the [sample shop](/report/demo#/)', 'Command'],
+      [
+        'Preset',
+        'Mutants of the [sample shop](/reports/html/demo#/)',
+        'Command',
+      ],
       PRESET_STATS.map(({ command, mutants, name }) => [
         toInlineCode(name),
         String(mutants),
@@ -130,15 +134,15 @@ export let mdxRenderers: Record<string, MdxRenderer | undefined> = {
   Step: ({ children, props }) =>
     `**${props['title']}**: ${children.join(' ').replaceAll(/\s+/gu, ' ')}`,
   ReportPreview: () =>
-    `[${REPORT_PREVIEW.action}](/report/demo): ${REPORT_PREVIEW.description}`,
+    `[${REPORT_PREVIEW.action}](/reports/html/demo): ${REPORT_PREVIEW.description}`,
+  DemoLink: ({ children, props }) =>
+    `[${children.join('')}](/reports/html/demo${props['route']})`,
   Terminal: ({ props }) =>
     toCodeBlock(stripVTControlCharacters(props['output'] ?? ''), 'text'),
   Steps: ({ children }) =>
     children.map((child, index) => `${index + 1}. ${child}`).join('\n'),
   MutantDiff: ({ props }) =>
     toCodeBlock(`- ${props['before']}\n+ ${props['after']}`, 'diff'),
-  DemoLink: ({ children, props }) =>
-    `[${children.join('')}](/report/demo${props['route']})`,
   Badge: ({ props }) => `- **${props['title']}**: ${props['text']}`,
   kbd: ({ children }) => toInlineCode(children.join('')),
   summary: ({ children }) => `**${children.join('')}**`,

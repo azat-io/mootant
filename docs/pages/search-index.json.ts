@@ -16,18 +16,20 @@ import { pages } from '../utils/pages'
 
 /**
  * Builds the index that the docs search loads: every section of every guide,
- * mutator and Advanced page, of the page that lists the mutators and of the
- * agent skill page and Community, as the `rehypeSearchSections` plugin splits
- * them.
+ * report, mutator and Advanced page, of the page that lists the mutators and of
+ * the agent skill page and Community, as the `rehypeSearchSections` plugin
+ * splits them.
  *
  * @returns JSON array of search documents.
  */
 export const GET: APIRoute = async () => {
   let guides = await getCollection('guide')
+  let reports = await getCollection('reports')
   let mutators = await getCollection('mutators')
   let advanced = await getCollection('advanced')
   let documents = await Promise.all([
     ...guides.map(guide => getEntryDocuments(guide, `/guide/${guide.id}`)),
+    ...reports.map(page => getEntryDocuments(page, `/reports/${page.id}`)),
     ...mutators.map(mutator =>
       getEntryDocuments(mutator, `/mutators/${mutator.id}`),
     ),
@@ -66,10 +68,10 @@ export const GET: APIRoute = async () => {
 }
 
 /**
- * Turns the sections of a guide, mutator or Advanced page into search
+ * Turns the sections of a guide, report, mutator or Advanced page into search
  * documents.
  *
- * @param entry - Guide, mutator or Advanced page.
+ * @param entry - Guide, report, mutator or Advanced page.
  * @param url - Address of the page.
  * @returns Search documents of the page, in its order.
  */
@@ -77,6 +79,7 @@ async function getEntryDocuments(
   entry:
     | CollectionEntry<'advanced'>
     | CollectionEntry<'mutators'>
+    | CollectionEntry<'reports'>
     | CollectionEntry<'guide'>,
   url: string,
 ): Promise<SearchDocument[]> {

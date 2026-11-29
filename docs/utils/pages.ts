@@ -39,17 +39,8 @@ export let pages: Section[] = [
         url: '/guide/compatibility',
         title: 'Compatibility',
       },
-      {
-        url: '/guide/report',
-        title: 'HTML report',
-      },
     ],
     title: 'Guide',
-  },
-  {
-    title: 'Agent skill',
-    url: '/agent-skill',
-    links: [],
   },
   {
     links: mutators
@@ -57,6 +48,24 @@ export let pages: Section[] = [
       .toSorted(({ title: a }, { title: b }) => a.localeCompare(b)),
     title: 'Mutators',
     url: '/mutators',
+  },
+  {
+    links: [
+      {
+        title: 'HTML report',
+        url: '/reports/html',
+      },
+      {
+        title: 'JSON report',
+        url: '/reports/json',
+      },
+    ],
+    title: 'Reports',
+  },
+  {
+    title: 'Agent skill',
+    url: '/agent-skill',
+    links: [],
   },
   {
     links: [

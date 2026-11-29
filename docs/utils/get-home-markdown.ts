@@ -69,7 +69,7 @@ export function getHomeMarkdown(sections: MarkdownSection[]): string {
     `## ${COMPATIBILITY.demo.title}`,
     COMPATIBILITY.demo.description,
     COMPATIBILITY.demo.tip,
-    '[View Demo](/report/demo)',
+    '[View Demo](/reports/html/demo)',
     '## Documentation',
     ...sections.map(
       ({ pages, title }) =>

@@ -49,7 +49,7 @@ written.
 | `--incremental`       | Reuses a cached verdict while the code of its mutant and its tests stay the same, even after changes elsewhere. A verdict may be stale. Requires caching; `--no-incremental` disables it.                               |
 | `--fast`              | Tries many mutants in one test run. A kill may be false, and concurrent tests run one at a time. Applies to Vitest; it changes nothing with Jest and Node Test. `--no-fast` disables it.                                |
 | `--parallel-units`    | Runs a test file for several mutants at once. A verdict may be false if the tests use a fixed file, port or database. Applies to Vitest and Node Test; it changes nothing with Jest. `--no-parallel-units` disables it. |
-| `--html`              | Writes an [HTML report](/guide/report) to `.mootant/report.html` in the project root, or to the path set by `run.html`. `--no-html` skips it for this run.                                                              |
+| `--html`              | Writes an [HTML report](/reports/html) to `.mootant/report.html` in the project root, or to the path set by `run.html`. `--no-html` skips it for this run.                                                              |
 | `--verbose`           | Shows test output, the covering test of each survivor and the runs of the test runner. With `--json`, prints the full report with offsets, original and replacement texts, covering tests and timings.                  |
 | `--all`               | Lists every mutant, including killed, timed-out and ignored mutants. Requires `--json`.                                                                                                                                 |
 
@@ -135,24 +135,17 @@ npx mootant run src --json
 ```
 
 The default JSON report lists surviving mutants, uncovered mutants and errors.
-Each finding includes its full id, source lines and the command to re-check it,
-plus suggested test files and one covering test when available. Long source
-lines are cut around the change.
-
-Progress goes to stderr. A run that stops early, such as on failing tests,
-prints its error to stderr and no JSON.
-
-Add `--all` to include every mutant; a killed mutant includes the test file that
-killed it. Add `--verbose` for the full report, including offsets, original and
-replacement texts, timings and, for a mutant not killed or timed out, every
-covering test. Use both options for the full report on every mutant:
+Add `--all` to include every mutant, and `--verbose` for the full details:
 
 ```sh
 npx mootant run src --json --verbose --all
 ```
 
-With `list --json`, every listed mutant includes its source lines before and
-after the change, with long lines cut the same way. `--verbose` adds the full
-details and mutator descriptions. `--skipped` adds a `skipped` array; its
-`heuristic` flag marks rules based on a guess, such as a method name or a type
-hint, rather than a proof.
+`mootant list src --json` lists mutants without running tests. Add `--skipped`
+to include the changes Mootant left out.
+
+Progress goes to stderr. A run that stops early, such as on failing tests,
+prints its error to stderr and no JSON.
+
+See the [JSON report](/reports/json) for examples, fields, statuses and the
+schema version.

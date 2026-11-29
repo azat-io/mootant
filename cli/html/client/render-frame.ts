@@ -119,7 +119,7 @@ export function renderFrame(index: ReportIndex): string {
           ><span><kbd>/</kbd> search</span
           ><span><kbd>j</kbd><kbd>k</kbd> next and previous to fix</span
           ><span><kbd>esc</kbd> close</span
-          ><a href="https://mootant.org/guide/report"
+          ><a href="https://mootant.org/reports/html"
             >Reading the report ${getIcon('external-link')}</a
           ></span
         >

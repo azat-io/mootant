@@ -52,13 +52,16 @@ interface MarkdownPage {
 }
 
 /**
- * MDX page of the `guide` or `advanced` collection with its address.
+ * MDX page of the `guide`, `reports` or `advanced` collection with its address.
  */
 interface GuideEntry {
   /**
    * Entry of the collection.
    */
-  entry: CollectionEntry<'advanced'> | CollectionEntry<'guide'>
+  entry:
+    | CollectionEntry<'advanced'>
+    | CollectionEntry<'reports'>
+    | CollectionEntry<'guide'>
 
   /**
    * Address of the page, such as `/advanced/plugins`.
@@ -95,6 +98,10 @@ export async function getMarkdownSections(): Promise<MarkdownSection[]> {
   let guides = [
     ...(await getCollection('guide')).map(entry => ({
       url: `/guide/${entry.id}`,
+      entry,
+    })),
+    ...(await getCollection('reports')).map(entry => ({
+      url: `/reports/${entry.id}`,
       entry,
     })),
     ...(await getCollection('advanced')).map(entry => ({
@@ -149,8 +156,8 @@ async function getFilePage(file: string, url: string): Promise<MarkdownPage> {
  * Finds the source of a page of the sidebar and describes the page.
  *
  * @param url - Address from the sidebar.
- * @param guides - Entries of the guide and advanced collections with their
- *   addresses.
+ * @param guides - Entries of the guide, reports and advanced collections with
+ *   their addresses.
  * @param mutators - Entries of the mutators collection.
  * @returns Page with its Markdown.
  * @throws Error - When the page has no known source.
@@ -204,7 +211,7 @@ function getMutatorPage(
 }
 
 /**
- * Describes a guide page, an MDX entry of the `guide` or `advanced` collection.
+ * Describes an MDX entry of the `guide`, `reports` or `advanced` collection.
  *
  * @param entry - Guide page from the collection.
  * @param url - Address of the page.
