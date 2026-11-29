@@ -1,22 +1,26 @@
 # Mootant
 
-<picture>
-  <source
-    srcset="https://raw.githubusercontent.com/azat-io/mootant/main/assets/logo-light.svg"
-    media="(prefers-color-scheme: light)"
-  />
-  <source
-    srcset="https://raw.githubusercontent.com/azat-io/mootant/main/assets/logo-dark.svg"
-    media="(prefers-color-scheme: dark)"
-  />
+<a href="https://raw.githubusercontent.com/azat-io/mootant/main/assets/logo-light.svg#gh-light-mode-only">
   <img
     src="https://raw.githubusercontent.com/azat-io/mootant/main/assets/logo-light.svg"
     alt="Mootant Logo"
     align="right"
-    height="160"
     width="160"
   />
-</picture>
+</a>
+
+<!-- npm:exclude:start -->
+
+<a href="https://raw.githubusercontent.com/azat-io/mootant/main/assets/logo-dark.svg#gh-dark-mode-only">
+  <img
+    src="https://raw.githubusercontent.com/azat-io/mootant/main/assets/logo-dark.svg"
+    alt="Mootant Logo"
+    align="right"
+    width="160"
+  />
+</a>
+
+<!-- npm:exclude:end -->
 
 [![Version](https://img.shields.io/npm/v/mootant.svg?color=b8f12a&labelColor=f4f2ec)](https://npmjs.com/package/mootant)
 [![Code Coverage](https://img.shields.io/codecov/c/github/azat-io/mootant.svg?color=b8f12a&labelColor=f4f2ec)](https://codecov.io/gh/azat-io/mootant)
@@ -97,19 +101,25 @@ npx mootant run src --html
 
 Add `.mootant` to `.gitignore`: the report holds your source code.
 
-<a href="https://mootant.org/reports/html/demo">
-  <picture>
-    <source
-      srcset="https://raw.githubusercontent.com/azat-io/mootant/main/docs/public/report-overview-dark.webp"
-      media="(prefers-color-scheme: dark)"
-    />
-    <img
-      src="https://raw.githubusercontent.com/azat-io/mootant/main/docs/public/report-overview-light.webp"
-      alt="Mootant report for a sample shop, showing surviving mutants and the mutators its tests miss."
-      width="900"
-    />
-  </picture>
+<a href="https://mootant.org/reports/html/demo#gh-light-mode-only">
+  <img
+    src="https://raw.githubusercontent.com/azat-io/mootant/main/docs/public/report-overview-light.webp"
+    alt="Mootant report for a sample shop, showing surviving mutants and the mutators its tests miss."
+    width="900"
+  />
 </a>
+
+<!-- npm:exclude:start -->
+
+<a href="https://mootant.org/reports/html/demo#gh-dark-mode-only">
+  <img
+    src="https://raw.githubusercontent.com/azat-io/mootant/main/docs/public/report-overview-dark.webp"
+    alt="Mootant report for a sample shop, showing surviving mutants and the mutators its tests miss."
+    width="900"
+  />
+</a>
+
+<!-- npm:exclude:end -->
 
 [Explore the demo report](https://mootant.org/reports/html/demo) or
 [learn about the HTML report](https://mootant.org/reports/html).

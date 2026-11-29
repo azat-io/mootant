@@ -46,6 +46,9 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
+      - name: Prepare README for NPM
+        run: pnpm run ci:readme
+
       - name: Clear Package JSON
         run: pnpm run ci:clear
 
