@@ -1,0 +1,99 @@
+---
+title: Introduction
+description:
+  See what mutation testing reveals about your tests and how Mootant reduces
+  noise, selects test files and reuses results.
+keywords:
+  - mutation testing
+  - test quality
+  - code coverage
+  - surviving mutants
+  - caching
+---
+
+import MutationSelection from '../../components/Introduction/MutationSelection.astro'
+import TestSelection from '../../components/Introduction/TestSelection.astro'
+import ResultCache from '../../components/Introduction/ResultCache.astro'
+import IconSparkles from '../../icons/sparkles.svg'
+import IconRocket from '../../icons/rocket.svg'
+import Cards from '../../components/Cards.astro'
+import Card from '../../components/Card.astro'
+
+**Mootant checks your tests** by making small code changes and seeing which ones
+go unnoticed.
+
+Each change is a mutant. If the tests still pass, it survives, giving you a
+concrete place to look for weak assertions or missing boundary cases.
+
+Mootant uses the [Oxc parser](https://oxc.rs/docs/guide/usage/parser.html),
+written in Rust, to read JavaScript and TypeScript as syntax trees. Those trees
+let Mootant target operators, values and statements when building mutants.
+
+## Skip work with little value
+
+Mutation testing can generate many changes that tell you little. Two candidates
+may produce the same code, or a change may leave the result untouched. Mootant
+filters candidates before spending test runs on them:
+
+<MutationSelection />
+
+Some rules also skip likely equivalent changes and changes likely to make a loop
+hang. These decisions can rely on heuristics. Every
+[skipped change](/mutators#skipped-changes) has a category and a reason you can
+inspect.
+
+## Run the files that reach the change
+
+First, Mootant runs the tests without mutations. This **dry run** records which
+test files reach each mutant. Each mutant then runs in isolation, using only
+those files. Once a file catches the change, no more files need to run for that
+mutant.
+
+Select a mutant to follow its connections in this example:
+
+<TestSelection />
+
+Mootant builds the mutants into your code in memory, behind switches, and turns
+them on one at a time. Your source files stay untouched.
+
+## Keep the answers you already have
+
+Mootant saves mutation verdicts. It can reuse a verdict while the mutated file
+and the tracked inputs read by its tests stay unchanged. Those inputs include
+files, environment variables and supported test-runner values.
+
+Compare a first run, an unchanged rerun and an edit to one independent module:
+
+<ResultCache />
+
+When a file changes, the dry run happens again. Mutation verdicts whose tracked
+dependencies are unchanged can still come from the cache. If nothing changes and
+every verdict is cached, a full rerun can skip starting the test runner
+altogether. See the [cache rules](/guide/configuration#cache) for details.
+
+## Turn survivors into stronger tests
+
+A survivor gives you a concrete change to investigate. Check that it matters for
+valid inputs, add the missing assertion or test, and ask Mootant to check the
+mutant again. The report supplies the diff, a suggested test file and a command
+to rerun it.
+
+The included agent skill can work through that loop for you: read the report,
+write a test and have Mootant confirm the kill. You review the tests it adds.
+
+<Cards>
+  <Card
+    href="/guide/getting-started"
+    title="Try it on your tests"
+    icon={IconRocket}
+  >
+    Install Mootant and find your first surviving mutant.
+  </Card>
+  <Card
+    title="Work with your agent"
+    href="/agent-skill"
+    icon={IconSparkles}
+  >
+    See how the agent skill writes and verifies missing tests.
+  </Card>
+</Cards>

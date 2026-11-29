@@ -1,0 +1,128 @@
+---
+import { MUTATION_SELECTION } from '../../data/introduction'
+---
+
+<figure class="selection">
+  <div
+    aria-hidden="true"
+    class="labels"
+  >
+    <span>Candidate changes</span>
+    <span>Before any tests run</span>
+  </div>
+  <ul class="candidates">
+    {MUTATION_SELECTION.candidates.map(candidate => (
+      <li class:list={['candidate', { selected: candidate.run }]}>
+        <div class="change">
+          <code>{candidate.before}</code>
+          <span
+            aria-label="changes to"
+            class="arrow"
+          >
+            →
+          </span>
+          <code>{candidate.after}</code>
+        </div>
+        <div class="decision">
+          <span class="label">{candidate.label}</span>
+          <span class="reason">{candidate.reason}</span>
+        </div>
+      </li>
+    ))}
+  </ul>
+  <figcaption>{MUTATION_SELECTION.caption}</figcaption>
+</figure>
+
+<style>
+  .selection {
+    margin: var(--space-l) 0;
+  }
+
+  .labels {
+    display: none;
+    grid-template-columns: [change] minmax(0, 1fr) [decision] minmax(0, 1fr);
+    gap: var(--space-l);
+    padding-inline: var(--space-m);
+    margin-block-end: var(--space-xs);
+    font: var(--font-xs);
+
+    @container (inline-size >= 600px) {
+      display: grid;
+    }
+  }
+
+  .candidates {
+    display: grid;
+    gap: var(--space-xs);
+    padding: 0;
+    margin: 0;
+    list-style-type: '';
+  }
+
+  .candidate {
+    display: grid;
+    gap: var(--space-s);
+    padding: var(--space-m);
+    margin: 0;
+    background: var(--color-background-secondary);
+    border: 1px solid var(--color-border-primary);
+    border-radius: var(--border-radius-m);
+
+    @container (inline-size >= 600px) {
+      grid-template-columns: [change] minmax(0, 1fr) [decision] minmax(0, 1fr);
+      gap: var(--space-l);
+      align-items: center;
+    }
+  }
+
+  .selected {
+    border-color: var(--color-border-brand);
+  }
+
+  .change {
+    display: grid;
+    grid-template-columns: [arrow] auto [code] minmax(0, 1fr);
+    gap: var(--space-2xs) var(--space-xs);
+    align-items: baseline;
+
+    & code {
+      grid-column: code;
+      padding: 0;
+      font: var(--font-code);
+      overflow-wrap: anywhere;
+      background: none;
+    }
+  }
+
+  .arrow {
+    grid-row: 2;
+    grid-column: arrow;
+    color: var(--color-content-secondary);
+  }
+
+  .decision {
+    display: grid;
+    gap: var(--space-2xs);
+    padding-inline-start: var(--space-s);
+    border-inline-start: 2px solid var(--color-border-primary);
+
+    .selected & {
+      border-color: var(--color-border-brand);
+    }
+  }
+
+  .label {
+    font: 600 var(--font-size-s) / 1.5 var(--font-family-base);
+    color: var(--color-content-primary);
+  }
+
+  .reason,
+  figcaption {
+    font: var(--font-xs);
+    text-wrap: pretty;
+  }
+
+  figcaption {
+    margin-block-start: var(--space-s);
+  }
+</style>

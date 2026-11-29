@@ -24,6 +24,10 @@ export let pages: Section[] = [
   {
     links: [
       {
+        url: '/guide/introduction',
+        title: 'Introduction',
+      },
+      {
         url: '/guide/getting-started',
         title: 'Getting started',
       },
@@ -40,7 +44,7 @@ export let pages: Section[] = [
         title: 'Compatibility',
       },
     ],
-    url: '/guide/getting-started',
+    url: '/guide/introduction',
     title: 'Guide',
   },
   {

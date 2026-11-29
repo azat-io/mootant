@@ -1,0 +1,284 @@
+---
+import { RESULT_CACHE } from '../../data/introduction'
+
+let selected = RESULT_CACHE.states[0]!
+---
+
+<figure
+  data-result-cache
+  class="cache"
+>
+  <fieldset
+    aria-label="Choose a run"
+    class="controls"
+    hidden
+  >
+    {RESULT_CACHE.states.map(state => (
+      <button
+        aria-pressed={state.id === selected.id ? 'true' : 'false'}
+        data-cache-state={state.id}
+        class="choice"
+        type="button"
+      >
+        {state.label}
+      </button>
+    ))}
+  </fieldset>
+  <div class="baseline">
+    <span class="label">Baseline</span>
+    <span
+      class="baseline-value"
+      data-baseline
+    >
+      {selected.baseline}
+    </span>
+  </div>
+  <ul
+    aria-label="Mutation verdicts by source file"
+    class="branches"
+  >
+    {RESULT_CACHE.files.map((file, index) => (
+      <li
+        data-cache-file
+        class="branch"
+      >
+        <code>{file}</code>
+        <div
+          aria-hidden="true"
+          class="verdicts"
+        >
+          <span></span>
+          <span></span>
+          <span></span>
+        </div>
+        <span
+          class="file-status"
+          data-cache-status
+        >
+          {selected.statuses[index]}
+        </span>
+      </li>
+    ))}
+  </ul>
+  <div
+    aria-live="polite"
+    data-cache-summary
+    class="summary"
+  >
+    {selected.summary}
+  </div>
+  <figcaption>{RESULT_CACHE.caption}</figcaption>
+</figure>
+
+<script>
+  import { RESULT_CACHE } from '../../data/introduction'
+
+  let select = (figure: HTMLElement, id: string): void => {
+    let state = RESULT_CACHE.states.find(current => current.id === id)!
+    figure.querySelector('[data-baseline]')!.textContent = state.baseline
+    figure.querySelector('[data-cache-summary]')!.textContent = state.summary
+    for (let button of figure.querySelectorAll<HTMLElement>(
+      '[data-cache-state]',
+    )) {
+      button.setAttribute(
+        'aria-pressed',
+        String(button.dataset['cacheState'] === id),
+      )
+    }
+    for (let [index, file] of figure
+      .querySelectorAll<HTMLElement>('[data-cache-file]')
+      .entries()) {
+      let status = state.statuses[index]!
+      file.classList.toggle('cached', status === 'Use cache')
+      file.querySelector('[data-cache-status]')!.textContent = status
+    }
+  }
+
+  document.addEventListener('astro:page-load', () => {
+    for (let figure of document.querySelectorAll<HTMLElement>(
+      '[data-result-cache]',
+    )) {
+      if (figure.dataset['ready']) {
+        continue
+      }
+      figure.dataset['ready'] = 'true'
+      figure.querySelector<HTMLElement>('.controls')!.hidden = false
+      for (let button of figure.querySelectorAll<HTMLElement>(
+        '[data-cache-state]',
+      )) {
+        button.addEventListener('click', () => {
+          select(figure, button.dataset['cacheState']!)
+        })
+      }
+    }
+  })
+</script>
+
+<style>
+  .cache {
+    margin: var(--space-l) 0;
+  }
+
+  .controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-xs);
+    min-inline-size: 0;
+    padding: 0;
+    margin: 0 0 var(--space-l);
+    border: none;
+
+    &[hidden] {
+      display: none;
+    }
+  }
+
+  .choice {
+    min-block-size: 44px;
+    padding: var(--space-xs) var(--space-s);
+    font: var(--font-s);
+    color: var(--color-content-primary);
+    cursor: pointer;
+    background: var(--color-background-secondary);
+    border: 1px solid var(--color-border-primary);
+    border-radius: var(--border-radius-s);
+
+    &[aria-pressed='true'] {
+      background: var(--color-overlay-brand);
+      border-color: var(--color-border-brand);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--color-content-primary);
+      outline-offset: 3px;
+    }
+
+    @media (hover: hover) {
+      &:hover {
+        background: var(--color-background-secondary-hover);
+      }
+    }
+  }
+
+  .baseline {
+    position: relative;
+    display: grid;
+    gap: var(--space-2xs);
+    padding: var(--space-m);
+    text-align: center;
+    background: var(--color-background-secondary);
+    border: 1px solid var(--color-border-primary);
+    border-radius: var(--border-radius-m);
+
+    @container (inline-size >= 600px) {
+      &::after {
+        position: absolute;
+        inset-block-start: 100%;
+        inset-inline-start: 50%;
+        inline-size: 1px;
+        block-size: var(--space-l);
+        content: '';
+        background: var(--color-border-primary);
+      }
+    }
+  }
+
+  .label {
+    font: var(--font-xs);
+  }
+
+  .baseline-value {
+    font: var(--font-s);
+    color: var(--color-content-primary);
+  }
+
+  .branches {
+    position: relative;
+    display: grid;
+    gap: var(--space-s);
+    padding: 0;
+    margin: var(--space-l) 0 0;
+    list-style-type: '';
+
+    @container (inline-size >= 600px) {
+      grid-template-columns: repeat(3, [file] minmax(0, 1fr));
+      padding-block-start: var(--space-m);
+
+      &::before {
+        position: absolute;
+        inset-block-start: 0;
+        inset-inline: calc((100% - var(--space-s) * 2) / 6);
+        block-size: 1px;
+        content: '';
+        background: var(--color-border-primary);
+      }
+    }
+  }
+
+  .branch {
+    position: relative;
+    display: grid;
+    gap: var(--space-s);
+    padding: var(--space-m);
+    margin: 0;
+    text-align: center;
+    background: var(--color-background-secondary);
+    border: 1px solid var(--color-border-primary);
+    border-radius: var(--border-radius-m);
+
+    & code {
+      padding: 0;
+      font: var(--font-code);
+      overflow-wrap: anywhere;
+      background: none;
+    }
+
+    @container (inline-size >= 600px) {
+      &::before {
+        position: absolute;
+        inset-block-end: 100%;
+        inset-inline-start: 50%;
+        inline-size: 1px;
+        block-size: var(--space-m);
+        content: '';
+        background: var(--color-border-primary);
+      }
+    }
+  }
+
+  .verdicts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-xs);
+    justify-content: center;
+
+    & span {
+      inline-size: 1rem;
+      block-size: 1rem;
+      background: var(--color-background-brand);
+      border-radius: 2px;
+
+      .cached & {
+        background: var(--color-background-tertiary);
+        box-shadow: inset 0 0 0 1px var(--color-border-primary);
+      }
+    }
+  }
+
+  .file-status {
+    font: var(--font-s);
+    color: var(--color-content-primary);
+  }
+
+  .summary {
+    margin-block-start: var(--space-m);
+    font: var(--font-s);
+    color: var(--color-content-primary);
+  }
+
+  figcaption {
+    margin-block-start: var(--space-xs);
+    font: var(--font-xs);
+    text-wrap: pretty;
+  }
+</style>

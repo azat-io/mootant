@@ -3,6 +3,11 @@ import { getCollection } from 'astro:content'
 
 import type { MdxRenderer } from './mdx-to-markdown'
 
+import {
+  MUTATION_SELECTION,
+  TEST_SELECTION,
+  RESULT_CACHE,
+} from '../data/introduction'
 import { REPORT_PREVIEW, PRESET_STATS } from '../data/guide'
 import { SKILL_REPORT, AGENTS } from '../data/agent-skill'
 import { BRAND_TYPEFACES } from '../data/brand-typefaces'
@@ -26,6 +31,20 @@ const PROBE_TOTALS = [99, 100, 101]
  * Markdown.
  */
 export let mdxRenderers: Record<string, MdxRenderer | undefined> = {
+  TestSelection: () =>
+    [
+      TEST_SELECTION.caption,
+      `Test files in the example: ${TEST_SELECTION.files.map(toInlineCode).join(', ')}.`,
+      toTable(
+        ['Mutated file', 'Original', 'Mutant', 'Files that reach the mutant'],
+        TEST_SELECTION.mutants.map(({ before, after, tests, file }) => [
+          toInlineCode(file),
+          toInlineCode(before),
+          toInlineCode(after),
+          tests.map(toInlineCode).join(', '),
+        ]),
+      ),
+    ].join('\n\n'),
   SkillReport: () =>
     [
       `${SKILL_REPORT.label} of ${toInlineCode(SKILL_REPORT.scope)}: ${SKILL_REPORT.score.after}%, from ${SKILL_REPORT.score.before}%. ${SKILL_REPORT.tests}.`,
@@ -78,6 +97,36 @@ export let mdxRenderers: Record<string, MdxRenderer | undefined> = {
         return [String(total), original, mutant, killed ? 'killed' : 'survived']
       }),
     )}`,
+  ResultCache: () =>
+    [
+      RESULT_CACHE.caption,
+      toTable(
+        ['Run', 'Dry run', ...RESULT_CACHE.files.map(toInlineCode)],
+        RESULT_CACHE.states.map(({ statuses, baseline, label }) => [
+          label,
+          baseline,
+          ...statuses,
+        ]),
+      ),
+      ...RESULT_CACHE.states.map(
+        ({ summary, label }) => `- ${label}: ${summary}`,
+      ),
+    ].join('\n\n'),
+  MutationSelection: () =>
+    [
+      MUTATION_SELECTION.caption,
+      toTable(
+        ['Original', 'Candidate', 'Decision', 'Reason'],
+        MUTATION_SELECTION.candidates.map(
+          ({ before, reason, after, label }) => [
+            toInlineCode(before),
+            toInlineCode(after),
+            label,
+            reason,
+          ],
+        ),
+      ),
+    ].join('\n\n'),
   NodeExplorer: ({ props }) =>
     `Nodes of ${toInlineCode(props['code'] ?? '')}:\n\n${toTable(
       ['Node', 'Condition'],
