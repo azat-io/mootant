@@ -57,4 +57,32 @@ describe('getUnitEvidence', () => {
     expect(getUnitEvidence('survived', request)).toBe('none')
     expect(getUnitEvidence(null, request)).toBe('none')
   })
+
+  it('runs an inconclusive unit once more, keeping a timeout or a crash it reruns waiting, and gives its Error after an earlier one', () => {
+    let request: IsolatedRequest = {
+      file: '/t/a.test.ts',
+      confirming: false,
+      crashed: false,
+      retried: false,
+      raised: false,
+      mutant: 'm',
+    }
+    let inconclusive = { ...request, inconclusive: true }
+    let stopped = createVerdict('Error', null)
+
+    expect(getUnitEvidence(stopped, request)).toBe('retrying')
+    expect(getUnitEvidence(stopped, { ...request, retried: true })).toBe(
+      'retrying',
+    )
+    expect(getUnitEvidence(stopped, { ...request, crashed: true })).toBe(
+      'confirming',
+    )
+    expect(getUnitEvidence(stopped, { ...request, confirming: true })).toBe(
+      'confirming',
+    )
+    expect(getUnitEvidence(stopped, inconclusive)).toBe(stopped)
+    expect(
+      getUnitEvidence(stopped, { ...inconclusive, confirming: true }),
+    ).toBe(stopped)
+  })
 })

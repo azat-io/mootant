@@ -15,6 +15,7 @@ export interface Diagnostic {
     | 'unclosed-ignore-start'
     | 'unmatched-ignore-end'
     | 'malformed-directive'
+    | 'tests-stopped-early'
     | 'test-file-excluded'
     | 'cache-write-failed'
     | 'config-overridden'

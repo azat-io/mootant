@@ -75,7 +75,9 @@ export interface IsolatedFacts {
 
 /**
  * What an isolated run reported; a unit without facts is planned once more,
- * then becomes `Error`.
+ * then becomes `Error`, and so is a unit in which something else stopped the
+ * tests that reach its mutant before they got to it, such as a failed suite
+ * hook.
  */
 export interface IsolatedResult {
   /**

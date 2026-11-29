@@ -89,6 +89,14 @@ export interface RunState {
  */
 export interface IsolatedRequest {
   /**
+   * Whether an earlier unit of the mutant in the test file was inconclusive:
+   * something else stopped the tests that reach the mutant before they got to
+   * it, so an inconclusive unit now gives `Error`; false or omitted when none
+   * was.
+   */
+  inconclusive?: boolean
+
+  /**
    * Whether the unit confirms a timeout of an earlier unit.
    */
   confirming: boolean

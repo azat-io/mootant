@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import type { IsolatedFacts } from '../../../types/adapter/isolated-result'
 import type { IsolatedRequest } from '../../../types/run/run-state'
 import type { FakeWorld } from '../../helpers/create-fake-adapter'
+import type { TryFacts } from '../../../types/adapter/try-facts'
 import type { RunCache } from '../../../types/cache/run-cache'
 
 import { createHitLimitError } from '../../../core/runtime/create-hit-limit-error'
@@ -56,6 +57,30 @@ async function apply(
   state.cache = options.cache ?? null
   let next = applyIsolatedResult(state, { requests, plan }, { units })
   return { state, next }
+}
+
+/**
+ * Makes the try of a test fail or run out of time before it reached the mutant,
+ * as something else would.
+ *
+ * @param facts - Facts of a unit.
+ * @param test - Id of the test.
+ * @param stop - How the try stopped; by default it ran out of time.
+ * @returns The facts of the unit with the try changed.
+ */
+function stopTest(
+  facts: IsolatedFacts,
+  test: string,
+  stop: Partial<Pick<TryFacts, 'timedOut' | 'message' | 'failed'>>,
+): IsolatedFacts {
+  return {
+    ...facts,
+    tests: facts.tests.map(entry =>
+      entry.test === test ?
+        { ...entry, timedOut: true, reached: false, failed: true, ...stop }
+      : entry,
+    ),
+  }
 }
 
 describe('applyIsolatedResult', () => {
@@ -543,8 +568,8 @@ describe('applyIsolatedResult', () => {
     })
   })
 
-  it('ignores failures of a unit that never reached its mutant', async () => {
-    let { state } = await apply(
+  it('ignores failures of a unit that never reached its mutant once the tests that reach the mutant ran', async () => {
+    let { state, next } = await apply(
       {
         tests: [
           { file: '/t/a.test.ts', firstOnly: ['m1'], id: 'a1' },
@@ -555,17 +580,372 @@ describe('applyIsolatedResult', () => {
       {
         change: facts => ({
           ...facts,
-          tests: facts.tests.map(test => ({ ...test, failed: true })),
+          tests: facts.tests.map(test =>
+            test.test === 'a2' ? { ...test, failed: true } : test,
+          ),
         }),
       },
     )
 
+    expect(next).toStrictEqual([])
     expect(state.mutants.get('m1')).toMatchObject({
+      evidence: new Map([['/t/a.test.ts', 'none']]),
       survived: false,
       verdict: null,
       units: 1,
     })
   })
+
+  it('runs a unit once more when a test that reaches the mutant failed before it got there, even after another test reached it and passed', async () => {
+    let { state, next } = await apply(
+      {
+        tests: [
+          { file: '/t/a.test.ts', covers: ['m1'], id: 'a1' },
+          { file: '/t/a.test.ts', covers: ['m1'], id: 'a2' },
+        ],
+      },
+      ['m1'],
+      {
+        change: facts => ({
+          ...facts,
+          tests: facts.tests.map(test =>
+            test.test === 'a1' ?
+              {
+                ...test,
+                message: 'connect ECONNREFUSED 127.0.0.1:5432',
+                reached: false,
+                failed: true,
+              }
+            : test,
+          ),
+        }),
+      },
+    )
+
+    expect(next).toStrictEqual([
+      {
+        file: '/t/a.test.ts',
+        inconclusive: true,
+        confirming: false,
+        crashed: false,
+        retried: false,
+        raised: false,
+        mutant: 'm1',
+      },
+    ])
+    expect(state.mutants.get('m1')).toMatchObject({
+      evidence: new Map([['/t/a.test.ts', 'retrying']]),
+      survived: false,
+      verdict: null,
+    })
+    expect(state.diagnostics).toStrictEqual([])
+  })
+
+  it('runs an inconclusive confirmation or crashed rerun once more as it was planned, and holds its mutant back', async () => {
+    let world: FakeWorld = {
+      tests: [{ file: '/t/a.test.ts', covers: ['m1'], id: 'a1' }],
+    }
+    /**
+     * Ends a unit as after a suite hook that failed before any test ran.
+     *
+     * @param facts - Facts of a unit.
+     * @returns The facts of the unit with its tests skipped.
+     */
+    function stop(facts: IsolatedFacts): IsolatedFacts {
+      return { ...facts, hookError: 'hook boom', reached: false, tests: [] }
+    }
+    let confirmation = await apply(world, ['m1'], {
+      request: { confirming: true, raised: true },
+      change: stop,
+    })
+    let crashed = await apply(world, ['m1'], {
+      request: { crashed: true },
+      change: stop,
+    })
+
+    expect(confirmation.next).toStrictEqual([
+      {
+        file: '/t/a.test.ts',
+        inconclusive: true,
+        confirming: true,
+        retried: false,
+        crashed: false,
+        mutant: 'm1',
+        raised: true,
+      },
+    ])
+    expect(crashed.next).toStrictEqual([
+      {
+        file: '/t/a.test.ts',
+        inconclusive: true,
+        confirming: false,
+        retried: false,
+        crashed: true,
+        raised: false,
+        mutant: 'm1',
+      },
+    ])
+    expect(
+      confirmation.state.mutants.get('m1')!.evidence.get('/t/a.test.ts'),
+    ).toBe('confirming')
+    expect(crashed.state.mutants.get('m1')!.evidence.get('/t/a.test.ts')).toBe(
+      'confirming',
+    )
+  })
+
+  it('takes a unit that shows nothing that stopped it as complete, even when a test of the dry run is missing from it', async () => {
+    let { state, next } = await apply(
+      { tests: [{ file: '/t/a.test.ts', covers: ['m1'], id: 'a1' }] },
+      ['m1'],
+      {
+        change: facts => ({
+          ...facts,
+          tests: facts.tests.map(test => ({ ...test, test: 'a1 at 12:00' })),
+        }),
+      },
+    )
+
+    expect(next).toStrictEqual([])
+    expect(state.mutants.get('m1')).toMatchObject({
+      evidence: new Map([['/t/a.test.ts', 'none']]),
+      survived: true,
+      verdict: null,
+    })
+  })
+
+  it('takes a test that reaches the mutant as run when a test of the unit passed under a name the dry run did not have, even after another test failed before the mutant was reached', async () => {
+    let { state, next } = await apply(
+      {
+        tests: [
+          { file: '/t/a.test.ts', id: 'a1' },
+          { file: '/t/a.test.ts', covers: ['m1'], id: 'a2' },
+        ],
+      },
+      ['m1'],
+      {
+        change: facts => ({
+          ...facts,
+          tests: stopTest(facts, 'a1', {
+            message: 'listen EADDRINUSE: address already in use :::4000',
+            timedOut: false,
+          }).tests.map(test =>
+            test.test === 'a2' ? { ...test, test: 'a2 at 12:00' } : test,
+          ),
+        }),
+      },
+    )
+
+    expect(next).toStrictEqual([])
+    expect(state.mutants.get('m1')).toMatchObject({
+      evidence: new Map([['/t/a.test.ts', 'none']]),
+      survived: true,
+      verdict: null,
+    })
+  })
+
+  it('runs a unit once more when a test that reaches the mutant failed before it got there, even when another test passed under a name the dry run did not have', async () => {
+    let { next } = await apply(
+      {
+        tests: [
+          { file: '/t/a.test.ts', covers: ['m1'], id: 'a1' },
+          { file: '/t/a.test.ts', covers: ['m1'], id: 'a2' },
+        ],
+      },
+      ['m1'],
+      {
+        change: facts => ({
+          ...facts,
+          tests: stopTest(facts, 'a1', {
+            message: 'connect ECONNREFUSED 127.0.0.1:5432',
+            timedOut: false,
+          }).tests.map(test =>
+            test.test === 'a2' ? { ...test, test: 'a2 at 12:00' } : test,
+          ),
+        }),
+      },
+    )
+
+    expect(next).toStrictEqual([
+      {
+        file: '/t/a.test.ts',
+        inconclusive: true,
+        confirming: false,
+        crashed: false,
+        retried: false,
+        raised: false,
+        mutant: 'm1',
+      },
+    ])
+  })
+
+  it('takes a stray error for what stopped a unit only when its test file had none in the dry run', async () => {
+    let tests: FakeWorld['tests'] = [
+      { file: '/t/a.test.ts', covers: ['m1'], id: 'a1' },
+    ]
+    /**
+     * Ends a unit as after an error outside its tests that kept them from
+     * running.
+     *
+     * @param facts - Facts of a unit.
+     * @returns The facts of the unit with its tests skipped.
+     */
+    function stop(facts: IsolatedFacts): IsolatedFacts {
+      return { ...facts, strays: ['busy'], reached: false, tests: [] }
+    }
+    let fresh = await apply({ tests }, ['m1'], { change: stop })
+    let known = await apply(
+      {
+        onDry: result => ({
+          ...result,
+          files: result.files.map(file => ({ ...file, errors: ['busy'] })),
+        }),
+        tests,
+      },
+      ['m1'],
+      { change: stop },
+    )
+
+    expect(fresh.next).toStrictEqual([
+      {
+        file: '/t/a.test.ts',
+        inconclusive: true,
+        confirming: false,
+        crashed: false,
+        retried: false,
+        raised: false,
+        mutant: 'm1',
+      },
+    ])
+    expect(known.next).toStrictEqual([])
+    expect(known.state.mutants.get('m1')!.evidence.get('/t/a.test.ts')).toBe(
+      'none',
+    )
+  })
+
+  it.each<[string, (facts: IsolatedFacts) => IsolatedFacts, string]>([
+    [
+      'a test that reaches the mutant ran out of time first',
+      facts => stopTest(facts, 'a2', { message: 'Test timed out in 1000ms.' }),
+      '"named a2" in t/a.test.ts ran out of time before it reached this mutant: Test timed out in 1000ms.',
+    ],
+    [
+      "a test that reaches the mutant ran past mootant's time limit first",
+      facts =>
+        stopTest(facts, 'a2', { timedOut: true, message: null, failed: false }),
+      '"named a2" in t/a.test.ts ran past the time limit of its test file before it reached this mutant.',
+    ],
+    [
+      'a test that reaches the mutant failed first',
+      facts =>
+        stopTest(facts, 'a2', {
+          message: 'connect ECONNREFUSED 127.0.0.1:5432',
+          timedOut: false,
+        }),
+      '"named a2" in t/a.test.ts failed before it reached this mutant: connect ECONNREFUSED 127.0.0.1:5432',
+    ],
+    [
+      'a suite hook failed before any test ran',
+      facts => ({
+        ...facts,
+        hookError: 'listen EADDRINUSE: address already in use :::4000',
+        reached: false,
+        tests: [],
+      }),
+      '2 tests in t/a.test.ts that reach this mutant did not run: listen EADDRINUSE: address already in use :::4000',
+    ],
+    [
+      'a test before them ran out of time and the rest of the file was skipped',
+      facts => ({
+        ...facts,
+        tests: stopTest(facts, 'a1', {
+          message: 'Test timed out in 1000ms.',
+        }).tests.slice(0, 1),
+        reached: false,
+      }),
+      '2 tests in t/a.test.ts that reach this mutant did not run after "named a1" ran out of time: Test timed out in 1000ms.',
+    ],
+    [
+      'a test that reaches the mutant ran out of time and a suite hook failed after it',
+      facts => ({
+        ...facts,
+        tests: stopTest(facts, 'a2', {
+          message: 'Test timed out in 1000ms.',
+        }).tests.slice(0, 2),
+        hookError: 'listen EADDRINUSE: address already in use :::4000',
+        reached: false,
+      }),
+      '"named a2" in t/a.test.ts ran out of time before it reached this mutant: Test timed out in 1000ms.',
+    ],
+    [
+      'a suite hook failed after a test before them ran out of time',
+      facts => ({
+        ...facts,
+        tests: stopTest(facts, 'a1', {
+          message: 'Test timed out in 1000ms.',
+        }).tests.slice(0, 1),
+        hookError: 'listen EADDRINUSE: address already in use :::4000',
+        reached: false,
+      }),
+      '2 tests in t/a.test.ts that reach this mutant did not run: listen EADDRINUSE: address already in use :::4000',
+    ],
+    [
+      'a test the dry run did not have failed without a message and the rest of the file was skipped',
+      facts => ({
+        ...facts,
+        tests: [
+          {
+            ...facts.tests[0]!,
+            test: 'a1 at 12:00',
+            message: null,
+            failed: true,
+          },
+        ],
+        reached: false,
+      }),
+      '2 tests in t/a.test.ts that reach this mutant did not run after "a1 at 12:00" failed.',
+    ],
+  ])(
+    'gives Error and a warning when a second unit is inconclusive, as %s',
+    async (_name, change, message) => {
+      let { state, next } = await apply(
+        {
+          tests: [
+            { file: '/t/a.test.ts', id: 'a1' },
+            { file: '/t/a.test.ts', covers: ['m1'], id: 'a2' },
+            { file: '/t/a.test.ts', covers: ['m1'], id: 'a3' },
+          ],
+          onDry: result => ({
+            ...result,
+            tests: result.tests.map(test => ({
+              ...test,
+              name: `named ${test.id}`,
+            })),
+          }),
+        },
+        ['m1'],
+        { request: { inconclusive: true }, change },
+      )
+
+      expect(next).toStrictEqual([])
+      expect(state.mutants.get('m1')!.verdict).toStrictEqual({
+        status: 'Error',
+        cause: null,
+        file: null,
+        test: null,
+        message,
+      })
+      expect(state.diagnostics).toStrictEqual([
+        {
+          message: `The test file t/a.test.ts gave mutant m1 no verdict in two runs. ${message}`,
+          code: 'tests-stopped-early',
+          file: 't/a.test.ts',
+          severity: 'warning',
+          column: null,
+          line: null,
+        },
+      ])
+    },
+  )
 
   it('plans a missing unit once more, then gives up', async () => {
     let world: FakeWorld = {

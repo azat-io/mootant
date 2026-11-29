@@ -2044,6 +2044,17 @@ describe('runMutants', () => {
         ['NoCoverage', null],
       ],
       ['went missing', unit => ({ ...unit, unit: -1 }), ['Error', null]],
+      [
+        'stopped before its tests reached the mutant',
+        unit => ({
+          ...unit,
+          hookError: 'listen EADDRINUSE: address already in use :::4000',
+          reached: false,
+          tests: [],
+          hits: 0,
+        }),
+        ['Error', null],
+      ],
     ])(
       'caches no timeout whose confirmation %s',
       async (_name, change, verdict) => {

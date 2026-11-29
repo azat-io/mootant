@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { IsolatedFacts } from '../../../types/adapter/isolated-result'
+import type { FakeWorld } from '../../helpers/create-fake-adapter'
 import type { RunEvent } from '../../../types/run/run-event'
 
 import { createHitLimitError } from '../../../core/runtime/create-hit-limit-error'
@@ -8,6 +9,59 @@ import { previewIsolatedUnit } from '../../../core/run/preview-isolated-unit'
 import { runIsolatedRounds } from '../../../core/run/run-isolated-rounds'
 import { getFinalStatus } from '../../../core/run/get-final-status'
 import { createTestRun } from '../../helpers/create-test-run'
+
+/**
+ * Tests of a project where `a1` never reaches mutant `m` and `a2` reaches and
+ * kills it, both in `/t/a.test.ts`, the test file named after the module, which
+ * runs first, while `b1` in `/t/b.test.ts` reaches the mutant and checks
+ * nothing.
+ */
+const STOPPED_TESTS: FakeWorld['tests'] = [
+  { file: '/t/a.test.ts', id: 'a1' },
+  {
+    kills: { m: 'expected 2 to be 5' },
+    file: '/t/a.test.ts',
+    covers: ['m'],
+    id: 'a2',
+  },
+  { file: '/t/b.test.ts', covers: ['m'], id: 'b1' },
+]
+
+/**
+ * Changes what the units of `/t/a.test.ts` report in the given isolated runs,
+ * as something that has nothing to do with the mutant would.
+ *
+ * @param calls - Numbers of the isolated runs to change, from 1.
+ * @param change - What such a unit reports instead.
+ * @returns Hook of the simulated project.
+ */
+function spoilFile(
+  calls: number[],
+  change: (facts: IsolatedFacts) => IsolatedFacts,
+): NonNullable<FakeWorld['onIsolated']> {
+  return (result, plan, call) => ({
+    units: result.units.map(facts =>
+      calls.includes(call) && plan.units[facts.unit]!.file === '/t/a.test.ts' ?
+        change(facts)
+      : facts,
+    ),
+  })
+}
+
+/**
+ * Makes a unit end as after a suite hook that failed before any test ran.
+ *
+ * @param facts - Facts of a unit.
+ * @returns The facts of the unit with its tests skipped.
+ */
+function failHook(facts: IsolatedFacts): IsolatedFacts {
+  return {
+    ...facts,
+    hookError: 'listen EADDRINUSE: address already in use :::4000',
+    reached: false,
+    tests: [],
+  }
+}
 
 describe('runIsolatedRounds', () => {
   it('runs the files of a mutant in order and takes the first kill', async () => {
@@ -736,5 +790,288 @@ describe('runIsolatedRounds', () => {
       verdict: null,
       units: 3,
     })
+  })
+
+  it.each<[string, (facts: IsolatedFacts) => IsolatedFacts]>([
+    [
+      'a test before them ran out of time and the rest of the file was skipped',
+      facts => ({
+        ...facts,
+        tests: [
+          {
+            ...facts.tests[0]!,
+            message: 'Test timed out in 1000ms.',
+            timedOut: true,
+            failed: true,
+          },
+        ],
+        reached: false,
+      }),
+    ],
+    ['a suite hook failed', failHook],
+    [
+      'a suite hook ran out of time',
+      facts => ({
+        ...facts,
+        hookError: 'Hook timed out in 1000ms.',
+        timedOut: true,
+        reached: false,
+        tests: [],
+      }),
+    ],
+  ])(
+    'runs a unit once more when %s before its tests reached the mutant, and takes the verdict of that run',
+    async (_name, stop) => {
+      let { session, state, fake } = await createTestRun(
+        { onIsolated: spoilFile([1], stop), tests: STOPPED_TESTS },
+        { mutants: ['m'], isolate: true },
+      )
+      let starts: unknown[] = []
+      state.report = event => {
+        if (event.kind === 'run-start') {
+          let { confirming, survivors, retrying, round } = event
+          starts.push({ confirming, survivors, retrying, round })
+        }
+      }
+
+      await runIsolatedRounds(session, state)
+
+      let mutant = state.mutants.get('m')!
+
+      expect(
+        fake.calls.isolated.map(plan =>
+          plan.units.map(unit => [unit.file.slice(3, 4), unit.limits]),
+        ),
+      ).toStrictEqual([
+        [['a', { hitLimit: 300_000, timeout: 756 }]],
+        [
+          ['a', { hitLimit: 300_000, timeout: 756 }],
+          ['b', { hitLimit: 200_000, timeout: 503 }],
+        ],
+      ])
+      expect(starts).toStrictEqual([
+        { confirming: 0, survivors: 0, retrying: 0, round: 1 },
+        { confirming: 0, survivors: 0, retrying: 1, round: 2 },
+      ])
+      expect(mutant.verdict).toStrictEqual({
+        message: 'expected 2 to be 5',
+        file: '/t/a.test.ts',
+        cause: 'assertion',
+        status: 'Killed',
+        test: 'a2',
+      })
+      expect(getFinalStatus(mutant)).toBe('Killed')
+      expect(state.diagnostics).toStrictEqual([])
+    },
+  )
+
+  it('takes the verdict of the rerun, not no coverage, when a test ran out of time before the tests of the only test file of the mutant reached it', async () => {
+    let { session, state, fake } = await createTestRun(
+      {
+        onIsolated: spoilFile([1], facts => ({
+          ...facts,
+          tests: [{ ...facts.tests[0]!, timedOut: true }],
+          reached: false,
+        })),
+        tests: STOPPED_TESTS.slice(0, 2),
+      },
+      { mutants: ['m'], isolate: true },
+    )
+
+    await runIsolatedRounds(session, state)
+
+    expect(fake.calls.isolated).toHaveLength(2)
+    expect(getFinalStatus(state.mutants.get('m')!)).toBe('Killed')
+  })
+
+  it('gives Error and a warning when the tests that reach the mutant did not run in two runs of their test file', async () => {
+    let { session, state } = await createTestRun(
+      { onIsolated: spoilFile([1, 2], failHook), tests: STOPPED_TESTS },
+      { mutants: ['m'], isolate: true },
+    )
+
+    await runIsolatedRounds(session, state)
+
+    let mutant = state.mutants.get('m')!
+    let message =
+      '1 test in t/a.test.ts that reaches this mutant did not run: listen EADDRINUSE: address already in use :::4000'
+
+    expect(mutant.verdict).toStrictEqual({
+      status: 'Error',
+      cause: null,
+      file: null,
+      test: null,
+      message,
+    })
+    expect(getFinalStatus(mutant)).toBe('Error')
+    expect(state.diagnostics).toStrictEqual([
+      {
+        message: `The test file t/a.test.ts gave mutant m no verdict in two runs. ${message}`,
+        code: 'tests-stopped-early',
+        file: 't/a.test.ts',
+        severity: 'warning',
+        column: null,
+        line: null,
+      },
+    ])
+  })
+
+  it('takes the kill of a later file over the Error of a file whose tests that reach the mutant did not run twice, and keeps its warning', async () => {
+    let { session, state } = await createTestRun(
+      {
+        tests: [
+          { file: '/t/a.test.ts', covers: ['m'], id: 'a1' },
+          {
+            kills: { m: 'expected 2 to be 5' },
+            file: '/t/b.test.ts',
+            covers: ['m'],
+            id: 'b1',
+          },
+        ],
+        onIsolated: spoilFile([1, 2], failHook),
+      },
+      { mutants: ['m'], isolate: true },
+    )
+
+    await runIsolatedRounds(session, state)
+
+    expect(state.mutants.get('m')!.verdict).toMatchObject({
+      status: 'Killed',
+      test: 'b1',
+    })
+    expect(state.diagnostics.map(diagnostic => diagnostic.code)).toStrictEqual([
+      'tests-stopped-early',
+    ])
+  })
+
+  it('kills without a rerun when the unit skipped the tests after the one that killed the mutant', async () => {
+    let { session, state, fake } = await createTestRun(
+      {
+        tests: [
+          {
+            kills: { m: 'expected 2 to be 5' },
+            file: '/t/a.test.ts',
+            covers: ['m'],
+            id: 'a1',
+          },
+          { file: '/t/a.test.ts', covers: ['m'], id: 'a2' },
+        ],
+        onIsolated: result => ({
+          units: result.units.map(facts => ({
+            ...facts,
+            tests: facts.tests.filter(test => test.test === 'a1'),
+          })),
+        }),
+      },
+      { mutants: ['m'], isolate: true },
+    )
+
+    await runIsolatedRounds(session, state)
+
+    expect(fake.calls.isolated).toHaveLength(1)
+    expect(state.mutants.get('m')!.verdict).toMatchObject({
+      status: 'Killed',
+      test: 'a1',
+    })
+  })
+
+  it('runs an inconclusive unit once more after the test runner lost the run before it, and takes the verdict of the next run', async () => {
+    let { session, state, fake } = await createTestRun(
+      {
+        onIsolated: (result, plan, call) =>
+          call === 1 ?
+            { units: [] }
+          : spoilFile([2], failHook)(result, plan, call),
+        tests: STOPPED_TESTS,
+      },
+      { mutants: ['m'], isolate: true },
+    )
+
+    await runIsolatedRounds(session, state)
+
+    expect(
+      fake.calls.isolated.map(plan =>
+        plan.units.map(unit => unit.file.slice(3, 4)),
+      ),
+    ).toStrictEqual([['a'], ['a', 'b'], ['a']])
+    expect(state.mutants.get('m')!.verdict).toMatchObject({
+      status: 'Killed',
+      test: 'a2',
+    })
+  })
+
+  it('runs an inconclusive confirmation once more with its doubled time, and takes the verdict of that run', async () => {
+    /**
+     * The first unit ran out of time on a busy machine, and a suite hook of its
+     * confirmation failed on a busy port.
+     */
+    let { session, state, fake } = await createTestRun(
+      {
+        onIsolated: (result, plan, call) =>
+          call === 1 ?
+            {
+              units: result.units.map(facts => ({
+                ...facts,
+                tests: facts.tests.map(test => ({ ...test, timedOut: true })),
+              })),
+            }
+          : spoilFile([2], failHook)(result, plan, call),
+        tests: [{ file: '/t/a.test.ts', covers: ['m'], id: 'a1' }],
+      },
+      { mutants: ['m'], isolate: true },
+    )
+
+    await runIsolatedRounds(session, state)
+
+    expect(
+      fake.calls.isolated.map(plan => plan.units.map(unit => unit.limits)),
+    ).toStrictEqual([
+      [{ hitLimit: 200_000, timeout: 503 }],
+      [{ hitLimit: 200_000, timeout: 1006 }],
+      [{ hitLimit: 200_000, timeout: 1006 }],
+    ])
+    expect(state.mutants.get('m')).toMatchObject({
+      survived: true,
+      verdict: null,
+      units: 3,
+    })
+  })
+
+  it('decides a request in its eighth run at the latest, after three lost runs, a crash, an inconclusive unit and the confirmations of a timer and a hit limit', async () => {
+    let runs: ((facts: IsolatedFacts) => IsolatedFacts[])[] = [
+      () => [],
+      facts => [{ ...facts, incomplete: 'crash' }],
+      facts => [failHook(facts)],
+      facts => [
+        {
+          ...facts,
+          tests: facts.tests.map(test => ({ ...test, timedOut: true })),
+        },
+      ],
+      () => [],
+      facts => [
+        {
+          ...facts,
+          tests: facts.tests.map(test => ({ ...test, hits: 1_000_000 })),
+          hits: 1_000_000,
+        },
+      ],
+      () => [],
+      facts => [facts],
+    ]
+    let { session, state, fake } = await createTestRun(
+      {
+        onIsolated: (result, _plan, call) => ({
+          units: result.units.flatMap(runs[call - 1]!),
+        }),
+        tests: [{ file: '/t/a.test.ts', covers: ['m'], id: 'a1' }],
+      },
+      { mutants: ['m'], isolate: true },
+    )
+
+    await runIsolatedRounds(session, state)
+
+    expect(fake.calls.isolated).toHaveLength(8)
+    expect(getFinalStatus(state.mutants.get('m')!)).toBe('Survived')
   })
 })

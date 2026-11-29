@@ -5,7 +5,7 @@ import type { MutantVerdict } from './mutant-state'
  * error, `none` for a file done without one (it passed or did not reach the
  * mutant), `confirming` while a timeout waits for its confirmation or a crash
  * for the second run of its unit, or `retrying` while a unit the test runner
- * did not report waits for its retry.
+ * did not report, or an inconclusive one, waits for its retry.
  */
 export type IsolatedEvidence =
   MutantVerdict | 'confirming' | 'retrying' | 'none'

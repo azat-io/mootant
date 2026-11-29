@@ -351,7 +351,8 @@ nothing with Jest. `false` by default. `--parallel-units` and
 Turn it on only if a test file can safely run twice at once: its tests use no
 fixed file, port, database or other shared resource. Otherwise runs can disturb
 each other and give false verdicts: mostly kills, which raise the score,
-sometimes survivors, which lower it.
+sometimes survivors, which lower it. A mutant whose tests they keep from running
+twice can get `Error`, which fails the run.
 
 <details>
 <summary>Memory, cache and reports</summary>
@@ -588,6 +589,13 @@ pass with more time. Near this limit, the verdict may vary with machine load.
 
 Increase `constant` for such mutants, or ignore them with a
 [comment](/mutators#ignore-mutants).
+
+A test that runs out of time before the mutant is reached decides nothing,
+whether its own timeout in the test runner stopped it or, with Vitest, this
+limit. When it keeps the tests that reach the mutant from getting to it, the
+test file runs again with the same limit. A second such run gives the mutant
+`Error`, which fails the run, unless another test file detects the mutant. On a
+busy machine, increase that test's own timeout, or `constant` with Vitest.
 
 ### `hitLimit`
 

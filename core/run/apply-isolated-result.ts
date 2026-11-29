@@ -29,15 +29,20 @@ const UNREPORTED = 'The test runner did not report this mutant.'
  * reached the mutant and passed is survived evidence. The dry run had no failed
  * suite hook, since one fails the dry run. Stray errors of tests and test files
  * that had them in the dry run prove nothing. A unit without facts is planned
- * once more, then gives an `Error` verdict unless another file has evidence.
- * The verdict of a mutant follows `decideEvidence`: the kill or timeout of its
- * first test file in the order of `routeIsolated` that has one, once every file
- * before it is done; a timeout waiting for its confirmation, a crash waiting
- * for one more run or a unit waiting for its retry holds back the evidence of
- * later files, so the verdict does not depend on which files ran together.
- * Kills, reached passes and final timeouts go to the cache of the run, which
- * keeps only what it may reuse; a timeout or a crash that waits for another run
- * does not. The cost of a unit counts the start of its process too.
+ * once more, then gives an `Error` verdict unless another file has evidence. So
+ * does an inconclusive unit, which something else stopped before the tests that
+ * reach the mutant got to it (`readIsolatedUnit`): it runs once more with the
+ * limits it had, and a second inconclusive unit of the mutant in the test file
+ * gives its `Error` and a `tests-stopped-early` warning. The verdict of a
+ * mutant follows `decideEvidence`: the kill or timeout of its first test file
+ * in the order of `routeIsolated` that has one, once every file before it is
+ * done; a timeout waiting for its confirmation, a crash waiting for one more
+ * run or a unit waiting for its retry holds back the evidence of later files,
+ * so the verdict does not depend on which files ran together. Kills, reached
+ * passes and final timeouts go to the cache of the run, which keeps only what
+ * it may reuse; a timeout or a crash that waits for another run does not, and
+ * the cache never keeps an `Error`. The cost of a unit counts the start of its
+ * process too.
  *
  * @param state - State of the run, updated in place.
  * @param planned - The plan the run executed and the requests it was built
@@ -87,7 +92,13 @@ export function applyIsolatedResult(
     }
     mutant.survived ||= verdict === 'survived'
     mutant.evidence.set(request.file, evidence)
-    if (evidence === 'confirming') {
+    if (typeof verdict === 'object' && verdict?.status === 'Error') {
+      if (typeof evidence === 'object') {
+        reportStop(state, unit, evidence.message!)
+      } else {
+        next.push({ ...request, inconclusive: true })
+      }
+    } else if (evidence === 'confirming') {
       let cause = typeof verdict === 'object' && verdict?.cause
       next.push(
         cause === 'crash' ?
@@ -126,6 +137,31 @@ export function applyIsolatedResult(
     }
   }
   return next
+}
+
+/**
+ * Adds a `tests-stopped-early` warning for an isolated unit that was
+ * inconclusive a second time: its test file gave the mutant no verdict, while
+ * another test file may still decide it.
+ *
+ * @param state - State of the run.
+ * @param unit - Inconclusive unit.
+ * @param message - What stopped the tests of the unit that reach its mutant.
+ */
+function reportStop(
+  state: RunState,
+  unit: IsolatedUnit,
+  message: string,
+): void {
+  let display = getDisplayPath(unit.file, state.root)
+  state.diagnostics.push({
+    message: `The test file ${display} gave mutant ${unit.mutant} no verdict in two runs. ${message}`,
+    code: 'tests-stopped-early',
+    severity: 'warning',
+    file: display,
+    column: null,
+    line: null,
+  })
 }
 
 /**

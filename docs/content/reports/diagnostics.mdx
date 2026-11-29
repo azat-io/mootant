@@ -66,6 +66,7 @@ it. If a built-in mutator does,
 | `outside-workers`       | Warning          | The test runner ran code of the file outside its test workers, such as in a global setup file, where Mootant cannot switch mutants. Its mutants that no test killed end with `Error`.           |
 | `unrepeatable-test`     | Warning          | A test gave different results in two runs without mutants, so it may be flaky and kill mutants by chance. In fast mode, the mutants it reaches run isolated.                                    |
 | `worker-hang`           | Warning          | A test file ran past its time budget and was stopped. A retry decides the verdict of its mutant.                                                                                                |
+| `tests-stopped-early`   | Warning          | Tests that reach a mutant failed, ran out of time or did not run before they got to it, in two runs of their test file. The mutant ends with `Error` unless another test file detects it.       |
 | `worker-crash`          | Warning          | In fast mode, batch tries of a test file were still missing after two recovery runs, so their mutants run isolated.                                                                             |
 | `teardown-failed`       | Error or warning | Jest's global teardown failed or never ran, or Jest found snapshot files whose test file is gone: an error. A teardown that ran past its time and was stopped: a warning.                       |
 

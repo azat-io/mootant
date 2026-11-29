@@ -1,5 +1,6 @@
+import { readFile, readdir, mkdtemp, rm } from 'node:fs/promises'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { readdir } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
 import path from 'node:path'
 
 import type { AdapterContext } from '../../../types/adapter/adapter-context'
@@ -99,6 +100,16 @@ let taskLocationRoot = path.resolve(
   import.meta.dirname,
   '../../fixtures/task-location',
 )
+
+/**
+ * Root of a fixture project whose test files stop before their tests reach the
+ * mutant the second time they load, in the first unit of its mutant: one runs a
+ * test into its own timeout before the test that kills the mutant, the other
+ * fails its suite hook. Another test file reaches both mutants and checks
+ * nothing. Each load adds a line to a file named after its test file in the
+ * directory `MOOTANT_LOADS` names.
+ */
+let stoppedRoot = path.resolve(import.meta.dirname, '../../fixtures/stopped')
 
 /**
  * Root of a fixture project whose test file requires a CommonJS module through
@@ -391,6 +402,38 @@ describe('vitestAdapter', () => {
     expect(quick.results.map(summarizeVerdict)).toStrictEqual([
       'src/sum.ts | arithmetic-operator | left - right | Survived | isolated | batch-survivor | -',
     ])
+  }, 30_000)
+
+  it('runs a unit once more when a test running out of time or a failed suite hook kept its tests from reaching the mutant, and takes the verdict of that run', async () => {
+    let loads = await mkdtemp(path.join(tmpdir(), 'mootant-loads-'))
+    vi.stubEnv('MOOTANT_LOADS', loads)
+    try {
+      let result = await runMutants({
+        builtIns: createBuiltIns('vitest', vitestAdapter()),
+        cwd: stoppedRoot,
+        paths: ['src'],
+        concurrency: 2,
+        cache: false,
+      })
+
+      expect(result.diagnostics).toStrictEqual([])
+      expect(result.runs).toStrictEqual({ isolated: 2, dry: 1 })
+      expect(result.results.map(summarizeVerdict).toSorted()).toStrictEqual([
+        'src/product.ts | arithmetic-operator | left / right | Killed | isolated | - | assertion',
+        'src/sum.ts | arithmetic-operator | left - right | Killed | isolated | - | assertion',
+      ])
+      await expect(
+        Promise.all(
+          ['sum', 'product'].map(name =>
+            readFile(path.join(loads, name), 'utf8'),
+          ),
+        ),
+      ).resolves.toStrictEqual(['load\nload\nload\n', 'load\nload\nload\n'])
+    } finally {
+      /* Cspell:disable-next-line */
+      vi.unstubAllEnvs()
+      await rm(loads, { recursive: true, force: true })
+    }
   }, 30_000)
 
   it('keeps a compile cache of the workers in the work directory', async () => {

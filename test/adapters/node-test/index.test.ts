@@ -798,6 +798,81 @@ describe('nodeTestAdapter', () => {
       }
     }, 60_000)
 
+    it('runs a unit once more when a failed suite hook kept its tests from reaching the mutant, and takes the verdict of that run', async () => {
+      let loads = await mkdtemp(path.join(tmpdir(), 'mootant-loads-'))
+      try {
+        /**
+         * The suite hook of the test file that kills the mutant fails in the
+         * first unit, as a busy port would make it; another test file reaches
+         * the mutant and checks nothing.
+         */
+        let result = await runMutants({
+          builtIns: createBuiltIns(
+            'node-test',
+            nodeTestAdapter({ env: { MOOTANT_LOADS: loads }, node }),
+          ),
+          cwd: path.join(fixtures, 'stopped'),
+          paths: ['src'],
+          concurrency: 2,
+          cache: false,
+        })
+
+        expect(
+          result.results.map(entry => [
+            describeMutant(entry),
+            entry.status,
+            entry.cause,
+          ]),
+        ).toStrictEqual([
+          ['src/sum.js | arithmetic-operator | left', 'Killed', 'assertion'],
+        ])
+        expect(result.diagnostics).toStrictEqual([])
+        expect(result.runs).toStrictEqual({ isolated: 2, dry: 1 })
+        await expect(readFile(path.join(loads, 'sum'), 'utf8')).resolves.toBe(
+          'load\nload\nload\n',
+        )
+      } finally {
+        await rm(loads, { recursive: true, force: true })
+      }
+    }, 60_000)
+
+    it('takes a test that reaches the mutant as run when its name changes in every process, even after another test failed before the mutant was reached', async () => {
+      let loads = await mkdtemp(path.join(tmpdir(), 'mootant-loads-'))
+      try {
+        /**
+         * The test that reaches the mutant checks nothing and holds the process
+         * id in its name; the test before it fails in every unit.
+         */
+        let result = await runMutants({
+          builtIns: createBuiltIns(
+            'node-test',
+            nodeTestAdapter({ env: { MOOTANT_LOADS: loads }, node }),
+          ),
+          cwd: path.join(fixtures, 'renamed'),
+          paths: ['src'],
+          concurrency: 1,
+          cache: false,
+        })
+
+        expect(
+          result.results.map(entry => [
+            describeMutant(entry),
+            entry.status,
+            entry.cause,
+          ]),
+        ).toStrictEqual([
+          ['src/sum.js | arithmetic-operator | left', 'Survived', null],
+        ])
+        expect(result.diagnostics).toStrictEqual([])
+        expect(result.runs).toStrictEqual({ isolated: 1, dry: 1 })
+        await expect(readFile(path.join(loads, 'sum'), 'utf8')).resolves.toBe(
+          'load\nload\n',
+        )
+      } finally {
+        await rm(loads, { recursive: true, force: true })
+      }
+    }, 60_000)
+
     it('runs no module of the project in a spare process before its unit, and shows tests what a new process shows', async () => {
       let journal = await mkdtemp(path.join(tmpdir(), 'mootant-spare-'))
       /**

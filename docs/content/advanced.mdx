@@ -53,11 +53,15 @@ mutators and presets that Mootant does not ship.
    mutant, how long they take and how often they run its code. A mutant that no
    test reaches gets `NoCoverage` and never runs.
 4. **Isolated runs.** Each covered mutant runs alone, on a fresh module graph,
-   with every test file that reaches it. A failing test or hook kills it. Past
-   the [time limit](/guide/configuration#timeout) or the
+   with every test file that reaches it. A test that fails once the mutant ran
+   kills it, as does a failing hook in a run that reaches it. Past the
+   [time limit](/guide/configuration#timeout) or the
    [hit limit](/guide/configuration#hitlimit), its test file runs again with
-   more time, and a second stop gives `Timeout`. A mutant that passes every test
-   survives.
+   more time, and a second stop gives `Timeout`. When something else stops the
+   tests that reach the mutant before they get to it, such as a failed hook or a
+   test past its own timeout, the test file runs again, and a second such stop
+   gives `Error` unless another test file detects the mutant. A mutant that
+   passes every test survives.
 5. **Cache.** Mootant [saves](/guide/configuration#cache) the verdicts, and the
    next run reuses those whose code and tests did not change.
 

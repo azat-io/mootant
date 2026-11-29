@@ -51,6 +51,56 @@ describe('previewIsolatedUnit', () => {
     expect(state.live!.preview.size).toBe(0)
   })
 
+  it('counts no survivor for an inconclusive unit before its rerun', async () => {
+    /**
+     * `a1` reaches the mutant in the dry run, and in the first unit it fails on
+     * a busy port before it gets there; `a2` reaches it and passes.
+     */
+    let { session, state, fake } = await createTestRun(
+      {
+        onIsolated: (result, _plan, call) => ({
+          units: result.units.map(facts => ({
+            ...facts,
+            tests: facts.tests.map(test =>
+              call === 1 && test.test === 'a1' ?
+                {
+                  ...test,
+                  message: 'connect ECONNREFUSED 127.0.0.1:5432',
+                  reached: false,
+                  failed: true,
+                }
+              : test,
+            ),
+          })),
+        }),
+        tests: [
+          { file: '/t/a.test.ts', covers: ['m'], id: 'a1' },
+          { file: '/t/a.test.ts', covers: ['m'], id: 'a2' },
+        ],
+      },
+      { mutants: ['m'], isolate: true },
+    )
+    let events: (RunEvent | string)[] = []
+    state.report = event => {
+      events.push(event.kind === 'run-start' ? `run ${event.round}` : event)
+    }
+    fake.context!.onUnitEnd = end => {
+      events.push(`end ${end!.unit}`)
+      previewIsolatedUnit(state, end!)
+    }
+
+    await runIsolatedRounds(session, state)
+
+    expect(events).toStrictEqual([
+      { kind: 'verdicts', survived: 0, timeout: 0, killed: 0, error: 0 },
+      'run 1',
+      'end 0',
+      'run 2',
+      'end 0',
+      { kind: 'verdicts', survived: 1, timeout: 0, killed: 0, error: 0 },
+    ])
+  })
+
   it('counts nothing without facts or a running isolated run', async () => {
     let { state } = await createTestRun(
       { tests: [{ file: '/t/a.test.ts', covers: ['m'], id: 'a1' }] },
