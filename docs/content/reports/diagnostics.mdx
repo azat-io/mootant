@@ -17,33 +17,44 @@ brackets. The HTML report shows them under Warnings on its overview, and the
 [JSON report](/reports/json#diagnostics) lists them in `diagnostics`.
 
 An error fails the run with exit code 1, but the run still reports every mutant.
-A warning tells you that some mutants are missing or less certain.
-`mootant list` reports the problems of files, ignore comments and mutators;
-`mootant run` adds those of the test runner and the cache.
+A warning does not fail the run by itself. Its message explains whether it
+affects coverage, verdicts or caching. `mootant list` reports the problems of
+files, ignore comments and mutators; `mootant run` adds those of the test runner
+and the cache.
 
 ## Files
 
-| Code                 | Severity | Meaning                                                                                                                                                                                       |
-| -------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `read-error`         | Error    | Mootant could not read the file, so it has no mutants.                                                                                                                                        |
-| `parse-error`        | Error    | The file, or a script block of a component, does not parse. That code has no mutants; the other blocks of a component keep theirs.                                                            |
-| `skipped-path`       | Warning  | A path you passed is a declaration file, not a JavaScript or TypeScript source file, or a directory Mootant could not read.                                                                   |
-| `template-skipped`   | Warning  | Vue or Svelte templates get no mutants: the compiler cannot be loaded, or the template does not parse. Install the compiler, or set [`templates`](/guide/configuration#templates) to `false`. |
-| `test-file-excluded` | Warning  | `run` leaves out a test or setup file in the paths.                                                                                                                                           |
-| `unsupported-file`   | Warning  | `run` leaves out Astro components; it does not run them yet.                                                                                                                                  |
-| `self-runtime-file`  | Warning  | `run` leaves out the code of Mootant's own test workers.                                                                                                                                      |
+| Code                 | Severity | Meaning and next step                                                                                                                                                                                     |
+| -------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `read-error`         | Error    | Mootant could not read the file, so it has no mutants. Check the path and the filesystem error in the message.                                                                                            |
+| `parse-error`        | Error    | The file or a component's script block does not parse. Check the parser error at the reported position. That code has no mutants; other script blocks keep theirs.                                        |
+| `skipped-path`       | Warning  | A path is a declaration file, an unsupported source file or an unreadable directory. Check the path against the [supported source files](/guide/compatibility#source-files) and the error in the message. |
+| `template-skipped`   | Warning  | Mootant could not load the Vue or Svelte compiler, or could not parse the template. See the checks below.                                                                                                 |
+| `test-file-excluded` | Warning  | `run` excludes a test or setup file from mutation. Pass the source paths you want to mutate.                                                                                                              |
+| `unsupported-file`   | Warning  | `run` cannot test Astro component mutants. Use `list` to inspect them; see [Astro support](/guide/compatibility#astro).                                                                                   |
+| `self-runtime-file`  | Warning  | `run` excludes Mootant's own test worker code. Check that the selected paths point to the source you want to mutate.                                                                                      |
+
+For `template-skipped`, the next step depends on the message:
+
+- If the compiler cannot be loaded, check the installed
+  [Vue or Svelte compiler](/guide/compatibility#vue-and-svelte).
+- If the template does not parse, check the compiler's error and the template
+  source.
+- To skip template mutation, set [`templates`](/guide/configuration#templates)
+  to `false`. This leaves templates out of the run; it does not fix a compiler
+  or syntax error.
 
 ## Ignore comments
 
 These warnings point at a comment that does not work as written. See
 [ignore mutants](/mutators#ignore-mutants) for the syntax.
 
-| Code                    | Severity | Meaning                                                                                                          |
-| ----------------------- | -------- | ---------------------------------------------------------------------------------------------------------------- |
-| `malformed-directive`   | Warning  | A comment starts with `mootant-ignore` but is not a valid ignore comment.                                        |
-| `unknown-mutator`       | Warning  | The mutator list of an ignore comment has an unknown or invalid id, or an empty item.                            |
-| `unclosed-ignore-start` | Warning  | `mootant-ignore-start` has no `mootant-ignore-end`, so it covers the rest of the file, script block or template. |
-| `unmatched-ignore-end`  | Warning  | `mootant-ignore-end` has no matching `mootant-ignore-start`.                                                     |
+| Code                    | Severity | Meaning and next step                                                                                                                                                  |
+| ----------------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `malformed-directive`   | Warning  | A comment starts with `mootant-ignore` but has invalid syntax. Compare it with the [ignore comment forms](/mutators#ignore-mutants).                                   |
+| `unknown-mutator`       | Warning  | An ignore comment names an unknown or invalid mutator ID, or has an empty item. Correct the ID or remove the empty item.                                               |
+| `unclosed-ignore-start` | Warning  | `mootant-ignore-start` has no matching end, so it covers the rest of the file, script block or template. Add `mootant-ignore-end` where the ignored range should stop. |
+| `unmatched-ignore-end`  | Warning  | `mootant-ignore-end` has no matching start. Add the intended `mootant-ignore-start`, or remove the unmatched end.                                                      |
 
 ## Mutators
 
@@ -51,29 +62,114 @@ These warnings point at a comment that does not work as written. See
 | --------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------ |
 | `mutator-error` | Error    | A mutator failed, returned a change Mootant cannot apply, or named a skip rule it does not have. The other mutators still run. |
 
-A [custom mutator](/advanced/custom-mutators) or one of a plugin usually causes
-it. If a built-in mutator does,
-[report it](https://github.com/azat-io/mootant/issues).
+The message names the mutator and the problem. For a custom mutator, check its
+[replacement fields](/advanced/custom-mutators#replacement) and
+[skip rules](/advanced/custom-mutators#skip-calls-on-other-classes). If a
+built-in mutator fails, [report it](https://github.com/azat-io/mootant/issues)
+with the source code that triggers the error.
 
 ## Test runner
 
-| Code                    | Severity         | Meaning                                                                                                                                                                                         |
-| ----------------------- | ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `config-overridden`     | Warning          | Mootant runs the tests with a setting other than yours, or ignores one, such as `-u` of a Jest command. The message names the setting; tests that depend on it may fail or give false verdicts. |
-| `never-served`          | Warning          | No test loaded the file through the test runner's transform, so its mutants have no coverage. Tests may import a built copy of it, an external or a pre-bundled dependency.                     |
-| `instrument-error`      | Error            | Mootant could not build the switched copy of the file, the Vue or Svelte compiler rejected it, or the test runner loaded another text of the file. Its mutants end with `Error`.                |
-| `instrumentation-break` | Error            | Tests that pass without Mootant fail with its switched copy of the file. Its mutants end with `Error`.                                                                                          |
-| `outside-workers`       | Warning          | The test runner ran code of the file outside its test workers, such as in a global setup file, where Mootant cannot switch mutants. Its mutants that no test killed end with `Error`.           |
-| `unrepeatable-test`     | Warning          | A test gave different results in two runs without mutants, so it may be flaky and kill mutants by chance. In fast mode, the mutants it reaches run isolated.                                    |
-| `worker-hang`           | Warning          | A test file ran past its time budget and was stopped. A retry decides the verdict of its mutant.                                                                                                |
-| `tests-stopped-early`   | Warning          | Tests that reach a mutant failed, ran out of time or did not run before they got to it, in two runs of their test file. The mutant ends with `Error` unless another test file detects it.       |
-| `worker-crash`          | Warning          | In fast mode, batch tries of a test file were still missing after two recovery runs, so their mutants run isolated.                                                                             |
-| `teardown-failed`       | Error or warning | Jest's global teardown failed or never ran, or Jest found snapshot files whose test file is gone: an error. A teardown that ran past its time and was stopped: a warning.                       |
+### `config-overridden`
+
+**Warning.** Mootant changes or ignores a test runner setting, such as `-u` in a
+Jest command. Tests that depend on that setting may fail or give false verdicts.
+
+Check the setting named in the message against your
+[test runner's limits](/guide/compatibility) before using the results.
+
+### `never-served`
+
+**Warning.** No test loaded the file through the test runner's transform, so its
+mutants have no coverage. No test may import it, or tests may import a built
+copy, an external or a pre-bundled dependency.
+
+Check the import path in the tests and whether your runner transforms that
+source file. See the [runner's mutation limits](/guide/compatibility).
+
+### `instrument-error`
+
+**Error.** Mootant could not build the copy of the file that switches mutants
+on, the Vue or Svelte compiler rejected it, or the test runner loaded different
+source text. The file's mutants end with `Error`.
+
+Read the compiler or transform error in the message and check the
+[supported source files and runner settings](/guide/compatibility). If supported
+code still fails, [report it](https://github.com/azat-io/mootant/issues) with a
+small example that reproduces the error.
+
+### `instrumentation-break`
+
+**Error.** Tests pass without Mootant but fail with its copy of the file, even
+with every mutant switched off. The file's mutants end with `Error`.
+
+Use `--verbose` to inspect the test output and check your
+[runner's limitations](/guide/compatibility). If those do not explain the
+failure, [report it](https://github.com/azat-io/mootant/issues) with the test
+and source code that reproduce it.
+
+### `outside-workers`
+
+**Warning.** The test runner ran code from the file outside its test workers,
+where Mootant cannot switch mutants. Mutants that no test killed end with
+`Error`.
+
+Check whether global setup or a custom test environment imports the named file.
+See the [runner's mutation limits](/guide/compatibility).
+
+### `unrepeatable-test`
+
+**Warning.** A test gave different results in two runs without mutants, so it
+may be flaky and kill mutants by chance. In fast mode, the mutants it reaches
+run in isolation.
+
+Run the named test repeatedly without mutants and investigate the changing
+result before relying on its mutation verdicts.
+
+### `worker-hang`
+
+**Warning.** A test file exceeded its time budget and was stopped. Mootant
+retries it to decide the mutant's verdict.
+
+Check the final verdict and use `--verbose` to inspect the test output. Read how
+the [time limit](/guide/configuration#timeout) and
+[hit limit](/guide/configuration#hitlimit) work before changing them.
+
+### `tests-stopped-early`
+
+**Warning.** In two attempts, the test file failed, timed out or stopped before
+the tests that cover the mutant reached it. The mutant ends with `Error` unless
+another test file detects it.
+
+Use `--verbose` to inspect the failure or timeout in the named test file. Check
+the test or hook that stopped execution; the warning does not mean that it
+detected the mutant.
+
+### `worker-crash`
+
+**Warning.** In fast mode, batch attempts were still missing after two recovery
+runs. Mootant runs their mutants in isolation instead.
+
+Check the final verdicts from those isolated runs. To investigate a repeated
+batch failure, rerun with `--no-fast --verbose` and compare the test output.
+
+### `teardown-failed`
+
+This diagnostic has two severities:
+
+- **Error:** Jest's global teardown failed or never ran, its test sequencer
+  failed, or Jest found snapshot files whose test file is gone.
+- **Warning:** global teardown exceeded its time budget and Mootant stopped it.
+
+Read the Jest output in the message to find the failing teardown or sequencer.
+For a timeout, check whether teardown waits for work that never finishes. If the
+message names obsolete snapshot files, remove those files or run `jest -u`
+outside Mootant.
 
 ## Cache
 
-| Code                 | Severity | Meaning                                                                                                                                                                                             |
-| -------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `cache-skipped`      | Warning  | Verdicts were not cached, and maybe not reused: the run had errors, or a project file changed during the run or cannot be checked for changes. The next run tests these mutants again.              |
-| `cache-write-failed` | Warning  | The cache could not be saved, so the next run will not reuse the verdicts of this one.                                                                                                              |
-| `incremental-reuse`  | Warning  | With [`incremental`](/guide/configuration#incremental), some verdicts were reused although only the code around their mutant matched. They may be stale; run with `--no-incremental` to check them. |
+| Code                 | Severity | Meaning and next step                                                                                                                                                                                                                                                |
+| -------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `cache-skipped`      | Warning  | Verdicts were not cached, and may not have been reused. Check the message for run errors, a file changed during the run, or a file whose changes cannot be checked. Resolve the reported cause before expecting cache reuse; the next run tests these mutants again. |
+| `cache-write-failed` | Warning  | The cache could not be saved, so the next run will not reuse these verdicts. Check the cache path and filesystem error in the message.                                                                                                                               |
+| `incremental-reuse`  | Warning  | With [`incremental`](/guide/configuration#incremental), some verdicts were reused although only the code around their mutant matched. They may be stale; run with `--no-incremental` to check them.                                                                  |

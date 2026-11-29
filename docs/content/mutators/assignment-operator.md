@@ -51,7 +51,9 @@ Mootant swaps `+=` only when one side is known to be a number, such as a
 other side is not known to be anything else. Any other `+=` may join strings,
 and Mootant skips its swap.
 
-### Change when a logical assignment assigns
+<a id="change-when-a-logical-assignment-assigns"></a>
+
+### Change when the assignment runs
 
 `&&=`, `||=` and `??=` can get up to two of these mutants each:
 
@@ -73,8 +75,8 @@ defaults:
 `||=` becomes `??=` only where the target may also be `null` or `undefined`. The
 [`nullishSwap`](#nullishswap) option adds two more cases.
 
-Mootant also skips changes to an assignment that moves a loop, such as
-`packed += perBox` in `while (packed < items)`. See
+Mootant also skips changes to an assignment that changes when a loop stops, such
+as `packed += perBox` in `while (packed < items)`. See
 [Skipped changes](#skipped-changes).
 
 ## Kill a surviving mutant

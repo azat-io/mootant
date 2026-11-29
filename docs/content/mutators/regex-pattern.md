@@ -23,7 +23,7 @@ This mutator changes one part of a regular expression: `/^\d{5}$/` becomes
 `/\d{5}$/`, which also matches `'A12345'`. It removes an anchor, a lookaround or
 an alternative, makes an optional part required, or widens a class to any
 character. Tests catch these mutants with text that the two patterns match
-differently, such as `'A12345'`.
+differently.
 
 ## Changes
 

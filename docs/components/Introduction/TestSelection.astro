@@ -49,7 +49,7 @@ let selected = TEST_SELECTION.mutants[0]!
       class="bridge"
     ></div>
     <div class="destination">
-      <span class="label">Test files reached in the dry run</span>
+      <span class="label">Test files that reached this code</span>
       <ul class="files">
         {TEST_SELECTION.files.map(file => (
           <li
@@ -61,7 +61,7 @@ let selected = TEST_SELECTION.mutants[0]!
               data-file-status
               class="status"
             >
-              {selected.tests.includes(file) ? 'Selected' : 'Not reached'}
+              {selected.tests.includes(file) ? 'Selected' : 'Not selected'}
             </span>
           </li>
         ))}
@@ -97,7 +97,7 @@ let selected = TEST_SELECTION.mutants[0]!
       let reached = mutant.tests.includes(file.dataset['testFile']!)
       file.classList.toggle('reached', reached)
       file.querySelector('[data-file-status]')!.textContent =
-        reached ? 'Selected' : 'Not reached'
+        reached ? 'Selected' : 'Not selected'
     }
     figure.querySelector('[data-selection-summary]')!.textContent =
       `${mutant.tests.length} of ${TEST_SELECTION.files.length} test files selected for the mutant in ${mutant.file}.`

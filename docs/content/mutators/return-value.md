@@ -85,6 +85,12 @@ In `recommended`, this mutator skips returned values with a finer mutant inside,
 such as `price * quantity`. Boolean values are an exception: they can still get
 return-value mutants.
 
+This skip is a heuristic: a test that catches a finer mutant may still miss a
+fixed return value. For a function that sums a list, a test with an empty list
+catches `0` → `1` in `let sum = 0`, but not `sum` → `0`. The
+[`coarseMutants`](/guide/configuration#coarsemutants) setting brings these
+mutants back.
+
 This rule also applies to a returned local variable or one of its properties
 when its initial value or a later assignment has a finer mutant. For example,
 after `let sum = 0`, the `sum` → `0` mutant is skipped because the initial `0`
@@ -97,12 +103,6 @@ Other uses of the variable can bring the return-value mutant back:
 | Only an assignment, such as `sum += price`                   | No                      |
 | `push()` or `unshift()` on an array initialized as a literal | No                      |
 | Any other use, such as `notify(sum)`                         | Yes                     |
-
-This skip rests on a guess: a test that catches `price / quantity` also catches
-`0`. The guess can fail: for a function that sums a list, a test with an empty
-list catches `0` → `1` in `let sum = 0`, but not `sum` → `0`. The
-[`coarseMutants`](/guide/configuration#coarsemutants) setting brings these
-mutants back.
 
 ## Kill a surviving mutant
 

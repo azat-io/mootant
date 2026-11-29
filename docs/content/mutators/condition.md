@@ -37,21 +37,30 @@ Mootant forces these conditions to `true` or `false`:
 | `!product.inStock`      | `true` and `false`                   | A `!` outside a test        |
 | `for (;;)`              | `for (;false;)`                      | A `for` loop without a test |
 
-A loop test also becomes `true` with the
-[`timeouts`](/guide/configuration#timeouts) setting, on in `strict`, since
-`true` may keep the loop running forever, whatever else can end the loop.
-`false` in an `if` that leaves an endless loop, such as `if (done) break` in
-`while (true)`, also needs the setting, unless another `break`, `continue`,
-`return` or `throw` can leave each endless loop that the `if` leaves.
+A loop condition becomes `true` only with the
+[`timeouts`](/guide/configuration#timeouts) setting, on in `strict`. This
+restriction applies even if the loop has another exit: `true` may keep it
+running forever.
 
-A comparison, a `&&` or `||` group or a literal, also with `!` in front, gets no
-mutant of this mutator, and neither does a `!` on a side of `&&` or `||`. Their
-own mutators change them instead:
-[comparison-operator](/mutators/comparison-operator),
-[logical-operator](/mutators/logical-operator) and the literal mutators, such as
-[boolean-literal](/mutators/boolean-literal). When comparison-operator is off or
-ignored, a comparison can get mutants of this mutator; see
-[Skipped changes](#skipped-changes).
+An `if` can also end a loop, as in `if (done) break` inside `while (true)`.
+Replacing `done` with `false` removes that exit, so Mootant skips this mutant
+unless `timeouts` is on.
+
+There is an exception: Mootant keeps the mutant if another `break`, `continue`,
+`return` or `throw` can exit the loop. If the `if` exits several nested endless
+loops, each of those loops must have another exit.
+
+Mootant leaves these expressions to other mutators, including when `!` appears
+before them:
+
+- Comparisons: [comparison-operator](/mutators/comparison-operator).
+- `&&` and `||` groups: [logical-operator](/mutators/logical-operator).
+- Literals: their own mutators, such as
+  [boolean-literal](/mutators/boolean-literal).
+
+A `!` on either side of `&&` or `||` also belongs to logical-operator. When
+comparison-operator is off or ignored, a comparison can get condition mutants;
+see [Skipped changes](#skipped-changes).
 
 ## Kill a surviving mutant
 
@@ -114,7 +123,7 @@ if (import.meta.env.DEV) {
 
 Turning this mutator off or ignoring it doesn't bring back the changes that rule
 `O19` skips: changes of other mutators that do the same as its `true` or `false`
-on a condition without an effect. For example,
+on a condition with no side effects. For example,
 [statement-removal](/mutators/statement-removal) still doesn't remove
 `applyCoupon(order)` in `if (order.coupon) applyCoupon(order)`, so that line
 gets no mutant at all.

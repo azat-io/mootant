@@ -2,8 +2,9 @@
 title: bitwise-operator
 description:
   Swaps a bitwise or shift operator, such as & for |, and drops the | 0 that
-  cuts the fraction off a number. Tests catch these mutants with values for
-  which the two versions differ, such as flags that lack a bit of the mask.
+  converts a number to a signed 32-bit integer. Tests catch these mutants with
+  values for which the two versions differ, such as flags that lack a bit of the
+  mask.
 shortDescription: Swaps a bitwise or shift operator, or drops a | 0.
 example:
   before: 'flags & mask'
@@ -21,9 +22,9 @@ keywords:
 
 This mutator swaps a bitwise or shift operator, as if the code used the wrong
 one: `flags & mask` becomes `flags | mask`. When `|` has the number 0 on its
-right, it drops `| 0` instead, as if the code didn't cut off the fraction:
-`cents | 0` becomes `cents`. Tests catch these mutants with values for which the
-two versions differ, such as flags that lack a bit of the mask.
+right, it drops `| 0` instead: `cents | 0` becomes `cents`. Tests catch these
+mutants with values for which the two versions differ, such as flags that lack a
+bit of the mask.
 
 ## Changes
 
@@ -46,7 +47,9 @@ differently: `options | mask ^ extra` becomes `options & (mask ^ extra)`.
 ### Drop `| 0`
 
 When the right side of `|` is the number 0, Mootant drops `| 0` instead:
-`(items / perBox) | 0` becomes `(items / perBox)`, which keeps the fraction.
+`(items / perBox) | 0` becomes `(items / perBox)`. For numbers, `| 0` converts
+the value to a signed 32-bit integer. Removing it keeps the original value,
+including any fractional part.
 
 ## Kill a surviving mutant
 
@@ -82,9 +85,10 @@ Values that tell the other changes apart:
 
 - `options ^ GIFT_WRAP` → `options | GIFT_WRAP`: options with gift wrap.
 - `1 << level` → `1 >> level`: a level from 1 to 31.
-- `cents >> 1` → `cents << 1`: a whole number other than 0, such as 10.
-- `hash >>> 0` → `hash >> 0`: a negative whole number, such as -1.
-- `(items / perBox) | 0` → `(items / perBox)`: a division with a remainder.
+- `cents >> 1` → `cents << 1`: with 10, the results are 5 and 20.
+- `hash >>> 0` → `hash >> 0`: with -1, the results are 4294967295 and -1.
+- `(items / perBox) | 0` → `(items / perBox)`: with 10 items and 4 per box, the
+  results are 2 and 2.5.
 
 ## Configuration
 

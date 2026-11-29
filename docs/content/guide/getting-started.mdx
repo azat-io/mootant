@@ -32,8 +32,8 @@ import IconJest from '../../icons/jest.svg'
 import IconDna from '../../icons/dna.svg'
 
 Mootant makes small changes to your code, called mutants, and runs the tests
-that should notice them. **A mutant that survives points to a test that is
-missing or too weak.**
+that should notice them. **A surviving mutant is a change your tests did not
+detect.** It may reveal a missing test or assertion.
 
 ## Requirements
 
@@ -85,8 +85,12 @@ npx mootant run src
 ```
 
 Mootant finds Vitest, Jest or Node Test and uses your existing configuration.
-The mutants are compiled into your code in memory, so your files stay untouched,
-and each mutant runs only the test files that reach it.
+The mutants are compiled into your code in memory: Mootant does not rewrite your
+source files to apply them. Each mutant runs only the test files that reach it.
+Tests still run in your project directory; see
+[compatibility](/guide/compatibility) for the effects of tests that write files.
+
+Here is an example report for a discount function:
 
 <Terminal output={heroOutput} />
 
@@ -104,8 +108,13 @@ survivor again.
 
 ## Fix a surviving mutant
 
-This mutant is `total >= 100` → `total > 100`. The two versions differ only for
-an order of exactly 100, and no test uses one. Move the slider to find it:
+Before adding a test, check that the change affects behavior for valid inputs.
+Some [surviving mutants](/mutators#surviving-mutants) do not change anything a
+test can observe.
+
+In this example, the mutant changes `total >= 100` to `total > 100`. The two
+versions differ only for an order of exactly 100, and no test uses one. Move the
+slider to find it:
 
 <DiscountProbe />
 
@@ -117,7 +126,8 @@ it('gives orders of exactly 100 10% off', () => {
 })
 ```
 
-Then run the mutant again by its id:
+Run the mutant again using the id from your report. In this example, it is
+`q31p`:
 
 ```sh
 npx mootant run src --mutant q31p
@@ -125,13 +135,13 @@ npx mootant run src --mutant q31p
 
 <Terminal output={recheckOutput} />
 
-Verdicts are cached, so the next full run reuses them for mutants whose file and
-tests did not change.
+Later runs can [reuse cached verdicts](/guide/configuration#cache) when the
+mutated file and the tracked inputs used by its tests stay unchanged.
 
 ## Run in CI
 
-Check only the lines a pull request changed, and fail the build when the
-mutation score drops below a threshold:
+Focus the run on changes in a pull request, and fail the build when the mutation
+score drops below a threshold:
 
 ```sh
 npx mootant run src --since origin/main --threshold 80

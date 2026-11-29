@@ -117,10 +117,10 @@ and test runner adapters, which have to be imported:
 }
 ```
 
-TypeScript files need Node.js 22.18 or later, which strips types itself. On
-older versions, install the [`jiti`](https://github.com/unjs/jiti) package. In a
-package without `"type": "module"`, install jiti there too or name the file
-`mootant.config.mts`.
+To load a TypeScript configuration, use Node.js 22.18 or later, which strips
+types itself, or install [`jiti`](https://github.com/unjs/jiti). If your package
+does not set `"type": "module"`, use `mootant.config.mts` or install jiti in
+that package.
 
 ### Project root
 
@@ -177,9 +177,9 @@ export default defineConfig({
 - `'on'`: the mutator runs with its default options
 - `['on', options]`: the mutator runs with these options over its defaults
 
-A setting replaces the one that a preset gives, so its options are merged over
-the defaults of the mutator, not over the options of the preset. With `strict`,
-`'method-call': 'on'` turns `anyReceiver` back off.
+When you configure a mutator explicitly, Mootant starts from that mutator's
+defaults and applies your options. It does not keep the options supplied by a
+preset. With `strict`, `'method-call': 'on'` turns `anyReceiver` back off.
 
 ### Mutator options
 
@@ -328,11 +328,14 @@ is 1. No threshold by default. The `--threshold` option sets it for one run.
 
 ### `concurrency`
 
-The most test files to run at once. By default, the `maxWorkers` of Vitest or
-Jest, or the number of CPU cores minus one for Node Test. The `--concurrency`
-option sets it for one run. On top of it, up to as many idle processes may start
-early for the next test files, no more than the CPU cores the running ones leave
-free, but at least one.
+The maximum number of test files to run at once. By default, Mootant uses the
+`maxWorkers` of Vitest or Jest, or the number of CPU cores minus one for Node
+Test. The `--concurrency` option sets it for one run.
+
+This limits running test files, not the total number of worker processes.
+Mootant may also start idle processes for upcoming test files. The limit for
+these spare processes is the number of CPU cores left after subtracting
+`concurrency`, with a minimum of one and a maximum of `concurrency`.
 
 ### `fast`
 
@@ -372,23 +375,27 @@ twice can get `Error`, which fails the run.
 Reuses verdicts from earlier runs. `true` by default. `--no-cache` and `--cache`
 set it for one run.
 
-Verdicts are stored in `node_modules/.cache/mootant` in the project root. A
-verdict is reused while the mutated file and the files, environment variables
-and, with Vitest, `provide` and `define` values read by its tests stay
-unchanged.
+Verdicts are stored in `node_modules/.cache/mootant` in the project root. A run
+can reuse individual verdicts or skip starting the test runner entirely.
+
+**Reusing mutant verdicts**
+
+A verdict is reused while the mutated file and the inputs read by its tests stay
+unchanged. Tracked inputs include files, environment variables and, with Vitest,
+`provide` and `define` values.
 
 Mootant tracks files read by tests, including files outside the project root,
-such as workspace fixtures, and files of installed packages. Directory listings
-above the project root, what recursive listings find in `node_modules`, and
-files that `fs.cp` with a `filter` copies from a `node_modules` directory inside
-the copied directory are not tracked.
+such as workspace fixtures, and files of installed packages. Inputs that need
+manual cache invalidation are listed under **When to clear the cache** below.
+
+**Skipping the dry run**
 
 When nothing has changed since the last run and every verdict is cached, Mootant
-does not start the test runner. It reuses the run without mutants that the last
-run saved. A change of any file in the project, of a file its tests read, of an
-environment variable, of the configuration file, the working directory or the
-concurrency starts the test runner as usual. Runs with `--mutant` or `--since`,
-and runs in [fast mode](#fast) with Vitest, never reuse it.
+does not start the test runner. It reuses the results of the previous run
+without mutants. Changing any project file, a file read by tests, an environment
+variable, the configuration file, the working directory or the concurrency
+starts the test runner as usual. Runs with `--mutant` or `--since`, and runs in
+[fast mode](#fast) with Vitest, never skip the dry run this way.
 
 **When to clear the cache**
 
@@ -425,7 +432,7 @@ Otherwise, delete the cache directory after changing that file.
 </details>
 
 <details>
-<summary>Runs that reuse the last run</summary>
+<summary>Limits of skipping the dry run</summary>
 
 - Every environment variable counts, except a few that differ from one shell to
   another, such as `PWD`. A run where other variables are set, such as in an
@@ -433,20 +440,24 @@ Otherwise, delete the cache directory after changing that file.
   the test runner.
 - Files that editors and other tools keep in the project, such as `.idea`, count
   as changes too.
-- A mutant without a cached verdict, such as a `Timeout` of the time limit,
-  starts the test runner too.
-- No tests run, and neither do global setup and teardown: results that depend on
-  what global setup does in each run, such as a server it starts, stay those of
-  the saved run, and a global setup that would fail now goes unnoticed. Tests
-  that depend on time, randomness or the network keep their saved results, and
+- A mutant without a cached verdict starts the test runner too. This includes a
+  `Timeout` caused by exceeding the time limit.
+- No tests run, and neither do global setup and teardown. Results that depend on
+  global setup, such as a server it starts, stay those of the saved run. A
+  global setup that would fail now goes unnoticed.
+- Tests that depend on time, randomness or the network keep their saved results.
   `--verbose` shows no test output.
 - A change outside the project root that no test of the saved run read, such as
   a workspace package behind a link, goes unnoticed.
-- A run is not saved for reuse when it has errors, when a test file fails and
-  then passes when it runs again, when a file changes while it runs, when the
-  test runner reports a problem as it stops, when Mootant cannot tell which
-  files a test file read, or when it cannot list a directory of the project.
-  When a file changed during the run, a note names it.
+
+Mootant does not save a dry run for reuse if:
+
+- The run has errors.
+- A test file fails, then passes when it runs again.
+- A file changes during the run. A note names that file.
+- The test runner reports a problem as it stops.
+- Mootant cannot tell which files a test file read.
+- Mootant cannot list a directory of the project.
 
 To start the test runner and keep the cached verdicts, delete the `dry-v*.json`
 file in `node_modules/.cache/mootant`.
@@ -590,12 +601,15 @@ pass with more time. Near this limit, the verdict may vary with machine load.
 Increase `constant` for such mutants, or ignore them with a
 [comment](/mutators#ignore-mutants).
 
-A test that runs out of time before the mutant is reached decides nothing,
-whether its own timeout in the test runner stopped it or, with Vitest, this
-limit. When it keeps the tests that reach the mutant from getting to it, the
-test file runs again with the same limit. A second such run gives the mutant
-`Error`, which fails the run, unless another test file detects the mutant. On a
-busy machine, increase that test's own timeout, or `constant` with Vitest.
+If a test times out before reaching the mutant, that timeout does not count as
+detecting it. This applies both to the test runner's own timeout and, with
+Vitest, Mootant's time limit.
+
+If the timeout prevents the tests that cover the mutant from reaching it,
+Mootant runs the test file again with the same limit. If this happens again, the
+mutant receives `Error`, unless another test file detects it. An `Error` fails
+the run. On a busy machine, increase that test's own timeout, or `constant` with
+Vitest.
 
 ### `hitLimit`
 
@@ -614,10 +628,10 @@ When a mutant exceeds the limit, for example by creating an endless loop:
    and counts as detected in the score. Otherwise, the test results decide its
    verdict.
 
-A `Timeout` of the raised hit limit is [cached](#cache) too, except in fast
-mode, but only a run that mutates exactly the same files reuses it, as hit
-counts cover only those files: a re-check with `--mutant` runs it again. A
-`Timeout` of the time limit is never cached.
+A `Timeout` caused by exceeding the raised hit limit is [cached](#cache), except
+in fast mode. Only a run that mutates exactly the same files reuses it, because
+hit counts cover only those files. A re-check with `--mutant` runs it again. A
+`Timeout` caused by exceeding the time limit is never cached.
 
 In [fast mode](#fast), each test has its own hit limit. Exceeding that limit
 first sends the mutant to a run of the whole test file.

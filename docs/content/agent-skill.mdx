@@ -1,9 +1,8 @@
 ---
 title: Agent skill
 description:
-  Install the Mootant agent skill, which turns surviving mutants into tests and
-  asks Mootant to confirm each kill, and see what the skill changes in your
-  project.
+  Install the Mootant agent skill to investigate surviving mutants, add missing
+  tests and verify them with Mootant. See what it changes in your project.
 keywords:
   - mutation testing
   - agent skill
@@ -28,6 +27,9 @@ import IconEye from '../icons/eye.svg'
 
 **Give your agent a third eye.** The skill reads the Mootant report, writes the
 missing tests and asks Mootant to confirm each kill. You review the new tests.
+
+The installer requires Node.js 22.20 or later. On an older version, follow the
+[manual installation instructions](/guide/compatibility#nodejs).
 
 ```sh
 npx skills add azat-io/mootant
@@ -75,7 +77,9 @@ case, `SAVE-51`, and Mootant confirmed the kill:
 
 <Terminal output={session} />
 
-The agent ended the whole session with this report:
+The agent ended the whole session with this report. Tests marked as `pinned`
+take their expected results only from the implementation, so they need your
+review:
 
 <SkillReport />
 
@@ -84,36 +88,37 @@ the files it changed.
 
 ## What it changes
 
-The skill writes tests and leaves the rest to you.
+The skill gives your agent these instructions for changing the project:
 
 <Cards>
   <Card
     icon={IconTestPipe}
     title="Only tests"
   >
-    Adds tests and assertions to your test files. Never disables, loosens or
-    deletes a test you had.
+    The agent should add tests and assertions without disabling, loosening or
+    deleting existing tests.
   </Card>
   <Card
     title="Not your code"
     icon={IconLock}
   >
-    Never edits the code under test, the Mootant or runner config, thresholds or
-    scripts. An ignore comment goes in only after you approve it.
+    The agent should leave the code under test, the Mootant and runner config,
+    thresholds and scripts unchanged. Ignore comments require your approval.
   </Card>
   <Card
     title="Assumptions stay visible"
     icon={IconEye}
   >
-    Tests that only the code backs are flagged as pinned for your review. If a
-    requirement disagrees with the code, the agent reports a suspected bug.
+    The agent should mark a test as `pinned` for your review if its expected
+    result comes only from the implementation. If a requirement disagrees with
+    the code, it should report a suspected bug.
   </Card>
   <Card
     icon={IconGitPullRequest}
     title="Commits on request"
   >
-    Commits, pushes and opens pull requests only when you ask. Its notes stay in
-    `.mootant/`, hidden from Git.
+    The agent should commit, push or open a pull request only when you ask. Its
+    notes belong in `.mootant/`, hidden from Git.
   </Card>
 </Cards>
 
@@ -133,8 +138,8 @@ that no test reached, and runs `src` again at the end.
   <summary>Would the tests catch a bug in my changes?</summary>
 
 The agent runs Mootant with `--since` and the base branch you name, else
-`origin/HEAD`, so only the lines you changed count. Then it adds tests for the
-gaps it finds.
+`origin/HEAD`, to focus the run on your changes. Then it adds tests for the gaps
+it finds.
 
 </details>
 

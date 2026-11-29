@@ -127,10 +127,13 @@ export default defineConfig({
 
 ### jsxAttributes
 
-`false` by default, and `strict` leaves it off: in braces, a value can change
-what some code does with no mutant on, as shown below. With it, Mootant also
-changes the quoted values of JSX attributes and component props: `"password"` →
-`""` in `type="password"`, and `""` → `"mootant"` in `href=""`.
+`false` by default, including in `strict`. To activate these mutants, Mootant
+rewrites quoted JSX values as expressions in braces. Some frameworks and build
+plugins treat those expressions differently, even when no mutant is active.
+
+With `true`, Mootant also changes the quoted values of JSX attributes and
+component props: `"password"` → `""` in `type="password"`, and `""` →
+`"mootant"` in `href=""`.
 
 ```ts
 import { defineConfig } from 'mootant'
@@ -144,8 +147,7 @@ export default defineConfig({
 
 The values of `className`, `class`, `style` and `data-testid` stay skipped:
 Mootant guesses from the name that they only change how an element looks or how
-a test finds it. To switch a mutant on, Mootant moves the value into braces, so
-it also skips the values that would mean something else there:
+a test finds it. It also skips values that would mean something else in braces:
 
 - A value with `\`, a tab, a line break or a character reference such as
   `&amp;`.
@@ -200,7 +202,7 @@ explains the categories.
 | By default, every quoted JSX attribute value, `type`, `href`, `aria-*` and `name` included; a value in `{}` gets mutants; see [`jsxAttributes`](#jsxattributes) | `"password"` → `""` in `type="password"`                     | `jsx-attribute`, noise      |
 | Mootant can't switch a mutant on here, with [`jsxAttributes`](#jsxattributes)                                                                                   | `"\d+"` → `""` in `pattern="\d+"`                            | `invalid-target`, invalid   |
 | Empty key gives a fixed result, as another mutator does                                                                                                         | `'GIFT-'` → `''` in `if (code.startsWith('GIFT-'))`          | `O8`, owned                 |
-| Same result as a `true` or `false` of another mutator, for a condition without an effect                                                                        | `'Sale'` → `''` in `sale ? 'Sale' : ''`                      | `O19`, owned                |
+| Same result as a `true` or `false` of another mutator, for a condition with no side effects                                                                     | `'Sale'` → `''` in `sale ? 'Sale' : ''`                      | `O19`, owned                |
 | Copies the other branch, as [comparison-operator](/mutators/comparison-operator) does at the boundary, with the same effects                                    | `'Free'` → `''` in `total >= 50 ? 'Free' : ''`               | `R5`, subsumed              |
 | Value of a `case` label                                                                                                                                         | `'paid'` → `''` in `case 'paid':`                            | `case-label`, noise         |
 | Key of an object or a class                                                                                                                                     | `'X-Cart-Id'` → `''` in `{ ['X-Cart-Id']: cartId }`          | `property-key`, noise       |

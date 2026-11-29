@@ -19,9 +19,11 @@ import IconBraces from '../icons/braces.svg'
 import Card from '../components/Card.astro'
 import IconCode from '../icons/code.svg'
 
-Every run ends with a report. **Mootant prints it in the terminal, and writes it
-as an HTML page with `--html` or as JSON with `--json`.** All three give the
-same verdicts and score.
+After testing the mutants, **Mootant prints a report in the terminal. Add
+`--html` to save an HTML page or `--json` to print JSON.** All three give the
+same verdicts and score. If tests fail without mutants, Mootant stops without a
+report. See [JSON report](/reports/json#save-the-report) for other early
+failures and exit codes.
 
 <Cards>
   <Card
@@ -54,8 +56,8 @@ In the sample shop, `npx mootant run src/discount.ts src/tax.ts` prints:
 
 <Terminal output={terminalReport} />
 
-- The first lines count the tests of the run without mutants and the mutants,
-  and time each phase.
+- The first lines show the dry-run test count, the mutant count and the time
+  spent in each phase.
 - The counts and the score cover every mutant of the run.
 - `files` lists the five files with the lowest scores below 100%. Only a
   terminal shows it; piped output leaves it out.
@@ -79,7 +81,7 @@ Each mutant ends with one status:
 | `Survived`   | Tests reached the mutant and still passed                     | Undetected              |
 | `NoCoverage` | No test reached the mutant                                    | Undetected              |
 | `Ignored`    | An ignore comment excluded the mutant                         | Excluded                |
-| `Error`      | Mootant could not decide the mutant                           | Excluded; fails the run |
+| `Error`      | Mootant could not determine whether the mutant was detected   | Excluded; fails the run |
 
 A few verdicts can be wrong, such as the `Timeout` of a mutant that only slows
 the tests down. [Advanced](/advanced#where-verdicts-can-be-wrong) lists when.

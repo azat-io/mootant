@@ -46,9 +46,9 @@ Mootant swaps `===`, `!==`, `==` and `!=` only when one side is known to be a
 number, such as a `number` parameter or a numeric literal, and the other side is
 not known to be anything else. Otherwise they get `true` and `false`.
 
-Mootant doesn't make the other swaps, such as `price > budget` for
-`price < budget`: for numbers other than `NaN`, the tests that catch these
-mutants also catch them.
+Mootant omits other swaps, such as `price < budget` → `price > budget`. For
+numbers other than `NaN`, tests that catch the mutants in the table also catch
+these omitted swaps.
 
 ### Move a number by one
 

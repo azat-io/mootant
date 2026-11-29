@@ -21,9 +21,9 @@ its changes, a test that catches them and the changes it skips.
 
 Mootant has 20 built-in mutators, and both
 [presets](/guide/configuration#presets) turn all of them on. `strict` also turns
-on all mutator options but `jsxAttributes`, the mutants that may cause timeouts
-and the [coarse mutants](/guide/configuration#coarsemutants) that `recommended`
-drops.
+on mutations that may cause timeouts, the
+[coarse mutants](/guide/configuration#coarsemutants) that `recommended` drops,
+and every mutator option except `jsxAttributes`.
 
 <MutatorCards />
 
@@ -45,19 +45,20 @@ Mootant leaves out some changes. To see them, add `--skipped`:
 npx mootant list src --skipped
 ```
 
-Each skipped change comes with its rule, a reason and one of these categories:
+Each skipped change comes with its rule, a reason and one of these categories. A
+category describes Mootant's decision, not a proof about your code:
 
-| Category     | The change                                                                        |
-| ------------ | --------------------------------------------------------------------------------- |
-| `equivalent` | Can't alter what the code does, apart from details such as `undefined` for `null` |
-| `noise`      | Touches something Mootant leaves untested on purpose, such as a log message       |
-| `timeout`    | Alters a value that decides whether a loop goes on, so it may loop forever        |
-| `owned`      | Has the same effect as a mutant that Mootant makes instead                        |
-| `subsumed`   | Is caught by any test that catches another mutant                                 |
-| `duplicate`  | Gives the same code as an earlier mutant                                          |
-| `invalid`    | Would not compile, or sits where Mootant can't switch a mutant on                 |
+| Category     | The change                                                                                              |
+| ------------ | ------------------------------------------------------------------------------------------------------- |
+| `equivalent` | Treated as having no meaningful effect; some rules ignore differences such as `undefined` versus `null` |
+| `noise`      | Touches something Mootant leaves untested on purpose, such as a log message                             |
+| `timeout`    | Alters a value that decides whether a loop goes on, so it may loop forever                              |
+| `owned`      | Has the same effect as a mutant that Mootant makes instead                                              |
+| `subsumed`   | Is caught by any test that catches another mutant                                                       |
+| `duplicate`  | Gives the same code as an earlier mutant                                                                |
+| `invalid`    | Would not compile, or sits where Mootant can't switch a mutant on                                       |
 
-A category is Mootant's decision, not a proof about your code:
+Some skips rely on assumptions or limits of how Mootant runs mutants:
 
 - Some rules rest on a guess, such as a type hint or a method name.
   `npx mootant list src --skipped --json` marks their changes with

@@ -58,22 +58,24 @@ for `null` and `undefined`.
 | `quantity ?? 1`     | `quantity \|\| 1` |
 
 Mootant swaps only where the swap may change the result. It decides by the type
-of the left side, as far as the code shows it, and by the default:
+of the left side, as far as the code shows it, and by the default. The
+[`nullishSwap`](#nullishswap) option controls which swaps it makes:
+`recommended` uses `'distinguishing'`, and `strict` uses `'always'`.
 
-| Left side                                 | Default                                                          | `recommended` | `'always'` |
-| ----------------------------------------- | ---------------------------------------------------------------- | ------------- | ---------- |
-| `number`                                  | `0`                                                              | Skipped       | Swap       |
-| `string`, `bigint` or `boolean`           | `''`, `0n` or `false`                                            | Skipped       | Skipped    |
-| `string`, `number`, `bigint` or `boolean` | Any other                                                        | Swap          | Swap       |
-| Object, array or function                 | Any                                                              | Skipped       | Skipped    |
-| Unknown type                              | A number, `true`, or a string or BigInt other than `''` and `0n` | Swap          | Swap       |
-| Unknown type                              | Object, array or function                                        | Skipped       | Skipped    |
-| Unknown type                              | Any other, such as `''`, `false`, `null` or `rates.standard`     | Skipped       | Swap       |
+| Left side                                 | Default                                                          | `'distinguishing'` | `'always'` |
+| ----------------------------------------- | ---------------------------------------------------------------- | ------------------ | ---------- |
+| `number`                                  | `0`                                                              | Skipped            | Swap       |
+| `string`, `bigint` or `boolean`           | `''`, `0n` or `false`                                            | Skipped            | Skipped    |
+| `string`, `number`, `bigint` or `boolean` | Any other                                                        | Swap               | Swap       |
+| Object, array or function                 | Any                                                              | Skipped            | Skipped    |
+| Unknown type                              | A number, `true`, or a string or BigInt other than `''` and `0n` | Swap               | Swap       |
+| Unknown type                              | Object, array or function                                        | Skipped            | Skipped    |
+| Unknown type                              | Any other, such as `''`, `false`, `null` or `rates.standard`     | Skipped            | Swap       |
 
 `||` becomes `??` only where its left side may be `null` or `undefined` and its
-result is a value, not a condition or a `boolean`. Where it doesn't, Mootant
-drops the right side instead: `title || 'Untitled'` → `title` for a `string`
-title.
+result is a value, not a condition or a `boolean`. If either requirement is not
+met, Mootant can drop the right side instead. For a `string` title,
+`title || 'Untitled'` becomes `title`.
 
 A swap replaces the drop of one side, since a test that catches the swap also
 catches that drop: `name || 'Guest'` gets no `name` mutant, and `quantity ?? 1`

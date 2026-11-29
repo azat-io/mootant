@@ -88,15 +88,23 @@ node -e "for(const m of require('./.mootant/before.json').mutants)console.log(m.
 node -e "const b=require('./.mootant/before.json').mutants.map(m=>m.id),a=require('./.mootant/after.json').mutants;for(const id of process.argv.slice(1))console.log(id,(a.find(m=>m.id===id)||{status:'missing'}).status);for(const m of a)if(!b.includes(m.id)&&['Survived','NoCoverage','Error'].includes(m.status))console.log('new',m.id,m.status)" <id> <id>
 ```
 
-A mutant in the report has `id`, `file`, `line`, `mutator`, `status`, `before`
-and `after` (its source lines; `…` marks a cut), `scope` (the function or
-constant), `focus` (the part that changes, when smaller than the line), `test`
-(the first covering test: file, name, line), `testFiles` (an object of test
-files to extend, best first, each with its number of covering tests), `tests`
-(covering tests; 0 on a survivor means only module loading, a setup file or a
-hook such as `beforeAll` reached it) and `recheck`. With `--all`, killed and
-timed-out mutants keep only `id`, `file`, `line`, `column`, `mutator`, `status`
-and `killedIn`.
+A mutant in the report has these fields:
+
+| Field               | Meaning                                                                                                                     |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `id`                | Mutant id                                                                                                                   |
+| `file`, `line`      | Source file and line                                                                                                        |
+| `mutator`, `status` | Mutator name and run verdict                                                                                                |
+| `before`, `after`   | Source lines before and after the change; `…` marks a cut                                                                   |
+| `scope`             | The function or constant containing the mutant                                                                              |
+| `focus`             | The part that changes, when smaller than the line                                                                           |
+| `test`              | The first covering test: file, name and line                                                                                |
+| `testFiles`         | An object of test files to extend, best first, each with its number of covering tests                                       |
+| `tests`             | Number of covering tests. On a survivor, 0 means only module loading, a setup file or a hook such as `beforeAll` reached it |
+| `recheck`           | Command to run the mutant again                                                                                             |
+
+With `--all`, killed and timed-out mutants keep only `id`, `file`, `line`,
+`column`, `mutator`, `status` and `killedIn`.
 
 | Recheck status      | Meaning                                                                                                                          |
 | ------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
@@ -200,12 +208,21 @@ that comes back gets its own row.
 
 ## Report
 
-Scope and command; the score of that scope before → after, with the counts of
-errors and `Error` mutants, which leave the score; killed, confirmed by the last
-run; needs your decision (pinned, suspected bugs, equivalent mutants with any
-proposed ignore comment and the mutants it hides, installing); could not kill;
-not testable; not reached; changed files. Commit, push or open a pull request
-only when the user asks.
+Include these parts in the report:
+
+- Scope and command.
+- The score of that scope before → after, with the counts of errors and `Error`
+  mutants. `Error` mutants are excluded from the score.
+- Killed mutants, confirmed by the last run.
+- Needs your decision: pinned tests, suspected bugs, equivalent mutants and
+  anything that needs installing. For a proposed ignore comment, list every
+  mutant it would hide and why each is equivalent.
+- Could not kill.
+- Not testable.
+- Not reached.
+- Changed files.
+
+Commit, push or open a pull request only when the user asks.
 
 ## Common mistakes
 

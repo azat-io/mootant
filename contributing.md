@@ -1,37 +1,42 @@
 # Contributing
 
-Thank you for your interest in contributing to Mootant! This document provides
-guidelines and instructions for contributing to the project.
+You can help by reporting bugs, suggesting mutators or submitting a pull
+request.
 
 ## How to Contribute
 
 ### Reporting Issues
 
-Before creating an issue, please check existing issues to avoid duplicates. When
-creating a new issue:
+Search [existing issues](https://github.com/azat-io/mootant/issues) before
+opening a new one. For a bug report, name the failing command or behavior in the
+title and include:
 
-1. Use a clear and descriptive title
-2. Provide detailed description of the issue
-3. Include steps to reproduce (if it's a bug)
-4. Include expected vs actual behavior
-5. Add relevant labels
+- Your Mootant, Node.js and test runner versions
+- The command and configuration you used
+- The smallest code example and steps that reproduce the problem
+- The expected result and the actual result, including error output
 
 For a missing, wrong or useless mutant, include the smallest snippet that shows
 it, the output of `mootant list <file>` and the mutant you expected.
 
 ### Suggesting Features
 
-Feature requests are welcome! Please:
-
-1. Check if the feature has already been suggested
-2. Provide clear use case and motivation
-3. Explain how it benefits users
-4. Consider implementation complexity
+Search existing issues for the feature first. In a new request, describe the
+task you want to complete, what prevents it today and how the feature would
+help. Include a code example when it helps explain the task.
 
 For a new mutator, show a bug in real code that its mutants would catch and the
 existing mutators miss.
 
-### Pull Requests
+## Pull Requests
+
+### Prerequisites
+
+- Node.js 24, matching the version used in CI
+- pnpm 12
+- Git
+
+### Submit a Pull Request
 
 1. **Fork & Clone**
 
@@ -72,7 +77,7 @@ existing mutators miss.
 6. **Commit Changes**
 
    ```bash
-   git commit -m "feat: add amazing feature"
+   git commit -m "feat: add date-setter mutator"
    ```
 
    Follow [Conventional Commits](https://www.conventionalcommits.org/):
@@ -91,12 +96,6 @@ existing mutators miss.
    ```
 
 ## Development Setup
-
-### Prerequisites
-
-- Node.js ^20.19.0 or >=22.12.0
-- pnpm 12
-- Git
 
 ### Project Structure
 
@@ -170,8 +169,7 @@ node bin/mootant.js --help
 node bin/mootant.js list core
 ```
 
-Note: A `dev` command is not used in this repo. Build, then run the CLI via
-`node bin/mootant.js` for local testing.
+For local CLI testing, build first, then run `node bin/mootant.js`.
 
 ## Adding a Mutator
 
@@ -227,12 +225,17 @@ node test/fixtures/list/derive-expected-mutants.mjs
 ```
 
 `expected-skipped.json` and `expected-skipped-strict.json` hold the skipped
-candidates of `--skipped` with their summary counts. They come from the CLI, not
-from the oracle, so review the diff by hand before you commit it. To regenerate
-them, build first with `pnpm build`, then run
-`node bin/mootant.js list test/fixtures/list/source --json --verbose --skipped`
-(add `--preset strict` for the strict file) and keep only `skipped`,
-`summary.totalSkipped` and `summary.skippedByCategory`.
+candidates of `--skipped` with their summary counts. These files come from the
+CLI rather than the handwritten expectations. To regenerate them:
+
+1. Build the CLI with `pnpm build`.
+2. Run
+   `node bin/mootant.js list test/fixtures/list/source --json --verbose --skipped`.
+   Add `--preset strict` for the strict file.
+3. Keep only `skipped`, `summary.totalSkipped` and `summary.skippedByCategory`
+   from the output in the corresponding file.
+4. Review the diff by hand before committing it: these files reflect the CLI's
+   current behavior, which may include the bug you are fixing.
 
 ## Code Style
 
@@ -261,11 +264,10 @@ them, build first with `pnpm build`, then run
 
 ## Security
 
-If you discover a security vulnerability:
-
-1. **DO NOT** create a public issue
-2. Email security details to the maintainer
-3. Allow time for patch before disclosure
+Report vulnerabilities through a
+[private vulnerability report](https://github.com/azat-io/mootant/security). Do
+not publish the details in a public issue. Allow time for a patch before
+disclosure.
 
 ## Tips
 

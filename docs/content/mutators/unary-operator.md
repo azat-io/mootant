@@ -35,8 +35,8 @@ The mutant drops the operator and keeps the code after it as written:
 | `~~(quantity / perBox)` | `(quantity / perBox)` |
 
 Mootant removes a `+` only where the value after it may be something other than
-a number, such as a string, `null` or a value of unknown type. It removes `~~`,
-which drops the fraction of a number, as a whole.
+a number, such as a string, `null` or a value of unknown type. It removes `~~`
+as a whole. For numbers, `~~` converts the value to a signed 32-bit integer.
 
 A `-1` returned by a comparator written inside a `sort` or `toSorted` call gets
 no mutant from this mutator; see [Skipped changes](#skipped-changes).

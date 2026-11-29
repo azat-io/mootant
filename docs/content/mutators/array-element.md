@@ -100,7 +100,8 @@ The same test catches `[...items, gift]` → `[...items]`, which returns
 
 Other cases need these checks:
 
-- `[]` → `[undefined]`: check the length, or the whole array with `toEqual`.
+- `[]` → `[undefined]`: check the length, or use `toStrictEqual([])`. Jest's
+  `toEqual([])` accepts `[undefined]`.
 - `[subtotal, shipping, tax]` → `[subtotal, tax]`, when the code sums the array:
   pass a shipping cost other than 0.
 - `[cartId]` → `[]` in `useEffect`: check that the effect runs again for a new
@@ -140,15 +141,15 @@ Mootant leaves out these changes. `npx mootant list src --skipped` shows them
 with the category and the rule; [Skipped changes](/mutators#skipped-changes)
 explains the categories.
 
-| Reason                                                                                                                  | Example                                          | Rule                            |
-| ----------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ | ------------------------------- |
-| Removes code that has a finer mutant inside                                                                             | `[subtotal * rate, tax]` → `[tax]`               | `solitary`, subsumed            |
-| A React hook behaves the same with `[undefined]`                                                                        | `[]` → `[undefined]` in `useEffect(load, [])`    | `hook-dependencies`, equivalent |
-| `join('')` writes `undefined` as an empty string                                                                        | `[]` → `[undefined]` in `let parts = []`         | `joined-array`, equivalent      |
-| May keep a loop running forever                                                                                         | `[...box, item]` → `[...box]`                    | `loop-advance`, timeout         |
-| Same code as another mutant                                                                                             | `[sku, sku]` → `[sku]`                           | `duplicate`, duplicate          |
-| Read by the Vue or Svelte compiler as written                                                                           | `['sku']` → `[]` in `defineProps()`              | `compiler-macro`, invalid       |
-| An element in a Svelte template or in an array with a hole needs a copy of the array, and the array has more than eight | `['a', 'b', …]` → `['b', …]` in a Svelte `class` | `literal-copies`, invalid       |
+| Reason                                                                                                                         | Example                                          | Rule                            |
+| ------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------ | ------------------------------- |
+| Removes code that has a finer mutant inside                                                                                    | `[subtotal * rate, tax]` → `[tax]`               | `solitary`, subsumed            |
+| A React hook behaves the same with `[undefined]`                                                                               | `[]` → `[undefined]` in `useEffect(load, [])`    | `hook-dependencies`, equivalent |
+| `join('')` writes `undefined` as an empty string                                                                               | `[]` → `[undefined]` in `let parts = []`         | `joined-array`, equivalent      |
+| May keep a loop running forever                                                                                                | `[...box, item]` → `[...box]`                    | `loop-advance`, timeout         |
+| Same code as another mutant                                                                                                    | `[sku, sku]` → `[sku]`                           | `duplicate`, duplicate          |
+| Read by the Vue or Svelte compiler as written                                                                                  | `['sku']` → `[]` in `defineProps()`              | `compiler-macro`, invalid       |
+| More than eight elements require a copy of the whole array to remove each one, as in a Svelte template or an array with a hole | `['a', 'b', …]` → `['b', …]` in a Svelte `class` | `literal-copies`, invalid       |
 
 The [`coarseMutants`](/guide/configuration#coarsemutants) setting brings back
 `solitary`, and [`timeouts`](/guide/configuration#timeouts) brings back

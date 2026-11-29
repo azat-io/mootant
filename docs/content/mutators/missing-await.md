@@ -25,7 +25,7 @@ value, such as the cart total, or by making the awaited call fail.
 
 ## Changes
 
-What removing the `await` breaks depends on where it stands:
+What removing the `await` breaks depends on where it appears:
 
 | Where                   | Code                             | Without the `await`                                                           |
 | ----------------------- | -------------------------------- | ----------------------------------------------------------------------------- |
@@ -36,10 +36,13 @@ What removing the `await` breaks depends on where it stands:
 
 Mootant leaves alone an `await` whose promise the caller also awaits, such as in
 `return await fetchCart(id)` or in `let cart = await fetchCart(id)` right before
-`return cart`; see [Skipped changes](#skipped-changes). It keeps the mutant
-where the `await` affects error handling or cleanup: in a `try` block, in a
-`catch` block followed by `finally`, and after a `using` or `await using`
-declaration. It never removes the `await` of `for await` or `await using`.
+`return cart`; see [Skipped changes](#skipped-changes).
+
+It keeps the mutant where the `await` affects error handling or cleanup: in a
+`try` block, in a `catch` block followed by `finally`, and after a `using` or
+`await using` declaration.
+
+It never removes the `await` of `for await` or `await using`.
 
 ## Kill a surviving mutant
 

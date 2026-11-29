@@ -172,9 +172,9 @@ mutant. The full report uses `null` for these values. Some fields, such as
 Diagnostics keep their `null` locations in both formats.
 
 `schemaVersion` changes when a field is removed or its meaning changes. Adding a
-field does not change it. Check `schemaVersion` and `command` in a reader,
-accept extra fields and request `--verbose` if the reader needs the full format.
-Both formats have the same schema version.
+field does not change it. When parsing a report, check `schemaVersion` and
+`command`, and accept extra fields. Request `--verbose` if you need the full
+format. Both formats have the same schema version.
 
 ## Mutants
 
@@ -274,8 +274,27 @@ assertion: a failure while loading the mutated module can detect it too.
 `path` is `"isolated"`, `"batch"` or `null` when no attempt decided it. A batch
 kill or timeout in fast mode may be false because of state left by an earlier
 attempt. The compact report keeps `path` only for a batch verdict.
-`isolatedBecause` is usually `null` outside fast mode; `"static"` means the
-mutant was reached while loading a test file.
+`isolatedBecause` explains why a mutant ran in isolation. It is usually `null`
+outside fast mode. Its possible values are:
+
+| Value            | Meaning                                                                                                                              |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `static`         | A test file reached the mutant while loading                                                                                         |
+| `first-reach`    | In fast mode, a test reached the mutant in only one of its two dry attempts                                                          |
+| `unrepeatable`   | A covering test or its file could not run reliably with each test repeated; see below                                                |
+| `doubtful`       | A batch attempt could not give a reliable verdict; see the cases below                                                               |
+| `batch-survivor` | Every batch attempt that reached the mutant passed, so Mootant checks it with a fresh module graph and its whole covering test files |
+| `recovery`       | Batch attempts were still missing after two recovery runs, or went missing in the confirmation run                                   |
+| `no-batch`       | Fast mode was requested, but the test runner adapter has no batch mode                                                               |
+
+In fast mode, `unrepeatable` covers tests whose two dry attempts differed in
+pass/fail or produced stray errors. It also covers every test in a file that
+failed when each test ran twice but passed when each ran once.
+
+Mootant uses `doubtful` when a batch attempt cannot decide the mutant or exceeds
+its hit limit, a control attempt next to a kill fails, a late error follows the
+attempt, a suite hook fails, or no batch attempt reaches the mutant. In each
+case, the isolated run decides the verdict.
 
 ## Summary and score
 
@@ -312,10 +331,22 @@ The full summary also includes:
 - `totalCached`: verdicts reused from the cache, or `null` when caching was off.
 - `runs`: numbers of test runner runs by kind: `dry`, `isolated`, `batch`,
   `confirmation` and `recovery`. Kinds that did not run are absent.
-- `totalIsolated`, `totalStatic` and `totalUnrepeatableTests`: counts used to
-  explain how the run tested mutants. The last is `null` outside fast mode.
-- `staticCost`: per-file isolated execution cost, with `file`, `duration`,
-  `units` and the number of static `mutants`.
+- `totalIsolated`: mutants whose verdict was decided by isolated execution,
+  including static mutants.
+- `totalStatic`: mutants reached while a test file was loading, among the
+  isolated mutants.
+- `totalUnrepeatableTests`: number of tests classified as `unrepeatable` above,
+  including all tests in files that only passed with one attempt per test. It is
+  `null` outside fast mode.
+- `staticCost`: isolated execution cost by mutated source file, sorted from
+  longest to shortest duration. Each entry has the fields below.
+
+| Field      | Meaning                                                                                          |
+| ---------- | ------------------------------------------------------------------------------------------------ |
+| `file`     | Source path relative to the project root, with `/` separators                                    |
+| `duration` | Total time in milliseconds spent on its mutants in isolated execution, including process startup |
+| `units`    | Number of isolated units that ran its mutants; each unit runs one test file with one mutant      |
+| `mutants`  | Number of its mutants reached while loading a test file                                          |
 
 </details>
 
@@ -336,9 +367,9 @@ test of the sample shop imports `src/stock.ts`, so
 }
 ```
 
-The message depends on the problem. Use `code` and `severity` in a reader rather
-than matching message text. `file` is `null` for problems of the whole run.
-`line` and `column` are `null` when the problem has no position.
+The message depends on the problem. Use `code` and `severity` to identify a
+diagnostic; do not match its message text. `file` is `null` for problems of the
+whole run. `line` and `column` are `null` when the problem has no position.
 
 `summary.totalErrors` counts diagnostics with `severity: "error"`.
 `summary.totalErrorMutants` counts mutants with `status: "Error"`. A file that

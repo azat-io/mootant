@@ -79,17 +79,18 @@ it('multiplies the price by the quantity', () => {
 
 With the mutant, `lineTotal(10, 3)` returns about 3.33 instead of 30.
 
-Values that tell the other changes apart, for finite numbers:
+Examples of values that tell the other changes apart:
 
-- `+` and `-`: a right side other than 0.
-- `*` and `/`: a left side other than 0 and a right side other than 1 and -1.
-- `items % perBox` → `items * perBox`: whole numbers with a left side other
-  than 0. Fractions may give the same result: `0.5 % 1` and `0.5 * 1` are both
-  0.5.
-- `side ** 2` → `side * 2`: a side other than 0 and 2. With 3, `side ** 2` is 9
-  and `side * 2` is 6.
-- A dropped right side, such as `name + sku` → `name`: a non-empty string or a
-  number other than 0 on the right, and an assertion on the whole result.
+- `+` and `-`: 10 and 3 give 13 and 7.
+- `*` and `/`: 10 and 2 give 20 and 5.
+- `items % perBox` → `items * perBox`: 5 items and 2 per box give 1 and 10.
+  Fractions may give the same result: `0.5 % 1` and `0.5 * 1` are both 0.5.
+- `side ** 2` → `side * 2`: with a side of 3, the results are 9 and 6.
+- A dropped right side, such as `name + sku` → `name`: strings such as `'Mug '`
+  and `'A1'`, and an assertion on the whole result.
+
+Check the results for the values you choose. Rounding can hide a change even
+when both numbers are finite: `1e100 + 1` and `1e100 - 1` give the same result.
 
 ## Configuration
 

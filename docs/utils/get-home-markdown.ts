@@ -49,7 +49,6 @@ export function getHomeMarkdown(sections: MarkdownSection[]): string {
     ...WHY.cards.map(
       ({ description, title }) => `### ${title}\n\n${description}`,
     ),
-    '[Explore how Mootant works](/guide/introduction)',
     `## ${HOW_IT_WORKS.title}`,
     ...HOW_IT_WORKS.steps.map(
       ({ description, label, title }) =>

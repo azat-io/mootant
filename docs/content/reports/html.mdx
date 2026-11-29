@@ -85,16 +85,16 @@ Each card opens that page in the report of a sample shop.
     icon={IconDna}
     title="Mutators"
   >
-    The score of each mutator. One that keeps surviving points to a kind of
-    change the tests do not check.
+    The score of each mutator. Surviving mutants show which kinds of changes
+    your tests did not detect.
   </Card>
   <Card
     href="/reports/html/demo#/tests"
     icon={IconTest}
     title="Tests"
   >
-    What each test reaches, the survivors it runs without noticing them and the
-    slowest tests.
+    Which mutants each test reaches, which of those survive and which tests take
+    the longest.
   </Card>
 </Cards>
 
@@ -106,7 +106,9 @@ The download button in the header saves the run as a
 `mootant run --json --verbose --all` prints, plus the skipped changes. Scripts
 and agents can read it without opening the HTML.
 
-## Keys
+<div id="keys" />
+
+## Keyboard shortcuts
 
 - <kbd>/</kbd>, <kbd>Ctrl K</kbd> or <kbd>Cmd K</kbd>: search mutants, files and
   tests

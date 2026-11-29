@@ -13,7 +13,7 @@ import IconJest from '../icons/jest.svg'
  */
 export const HERO = {
   description:
-    'Mootant changes your code in hundreds of small ways and runs the tests that should notice. The mutants that survive are the gaps in your suite, and the agent skill in the box knows how to close them.',
+    'Mootant makes small changes to your code and runs your tests. Surviving mutants show changes they missed. Review them for missing cases or assertions, or ask your agent to help with the Mootant skill.',
   slogan: 'Mutation testing for JavaScript and\u{A0}TypeScript',
   title: 'Find the tests that test nothing.',
   install: 'npm install -D mootant',
@@ -74,7 +74,7 @@ export const WHY = {
     },
     {
       description:
-        'Mootant mutates numbers, return values, and awaits-not just operators-to expose tests that miss changes in behavior.',
+        'Mootant mutates numbers, return values, await expressions and operators to expose changes your tests miss.',
       title: 'Finds hidden gaps',
       icon: IconHook,
     },
@@ -86,7 +86,7 @@ export const WHY = {
     },
     {
       description:
-        'Test only the lines changed in a pull request, and fail CI when the mutation score falls below your threshold.',
+        'Focus a run on changes in a pull request, and fail CI when the mutation score falls below your threshold.',
       icon: IconGitPullRequest,
       title: 'Ready for CI',
     },
@@ -117,20 +117,20 @@ export const HOW_IT_WORKS = {
   steps: [
     {
       description:
-        'Mootant picks the changes worth testing and compiles them all into your code in memory, each behind a switch. Your files stay untouched.',
-      title: 'Built once, switched at runtime',
+        'Mootant prepares small changes to operators, values and statements in memory. It does not rewrite your source files to apply them.',
+      title: 'Prepare changes in memory',
       label: '01 · Instrument',
     },
     {
       description:
-        'A dry run maps which test files reach which mutant. Then every mutant runs alone, on a fresh module graph, with only those files, until a test fails.',
-      title: 'Each mutant on its own',
+        'Mootant first runs your tests without mutations to find which files reach each change. It then tests each mutant with those files and stops once a test detects it.',
+      title: 'Test each change',
       label: '02 · Run',
     },
     {
       description:
-        'Each survivor comes with a diff, the test file to extend and a command to re-check it. Fix it yourself or hand it to the agent skill.',
-      title: 'Survivors become tests',
+        'Each survivor includes a diff and a re-check command. If the change affects valid inputs, add a test yourself or ask the agent skill to help.',
+      title: 'Review survivors and add tests',
       label: '03 · Fix',
     },
   ],
@@ -142,8 +142,8 @@ export const HOW_IT_WORKS = {
  */
 export const SKILL = {
   paragraphs: [
-    'Mutation testing produces a to-do list that nobody wants to work through by hand.',
     'The skill reads the report, writes the missing tests and asks Mootant to confirm each kill. You review the new tests.',
+    'Ask your agent to investigate one survivor, check a source file, or look for test gaps in a pull request.',
   ],
   install: 'npx skills add azat-io/mootant',
   title: 'Ships with an agent skill',

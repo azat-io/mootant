@@ -16,9 +16,8 @@ import Cards from '../components/Cards.astro'
 import Card from '../components/Card.astro'
 import IconDna from '../icons/dna.svg'
 
-These pages are for when the defaults are not enough. **Knowing how a run works
-helps you trust its verdicts and choose its settings,** and plugins add the
-mutators and presets that Mootant does not ship.
+**Understand how Mootant reaches a verdict and when that verdict can be wrong.**
+These pages also show how to add your own mutators and presets through plugins.
 
 <Cards>
   <Card
@@ -26,8 +25,7 @@ mutators and presets that Mootant does not ship.
     icon={IconPuzzle}
     title="Plugins"
   >
-    Add mutators, presets and skip rules from a package or a file of your
-    project.
+    Add mutators, presets and skip rules from a package or a local file.
   </Card>
   <Card
     href="/advanced/custom-mutators"
@@ -54,16 +52,19 @@ mutators and presets that Mootant does not ship.
    test reaches gets `NoCoverage` and never runs.
 4. **Isolated runs.** Each covered mutant runs alone, on a fresh module graph,
    with every test file that reaches it. A test that fails once the mutant ran
-   kills it, as does a failing hook in a run that reaches it. Past the
-   [time limit](/guide/configuration#timeout) or the
-   [hit limit](/guide/configuration#hitlimit), its test file runs again with
-   more time, and a second stop gives `Timeout`. When something else stops the
-   tests that reach the mutant before they get to it, such as a failed hook or a
-   test past its own timeout, the test file runs again, and a second such stop
-   gives `Error` unless another test file detects the mutant. A mutant that
-   passes every test survives.
-5. **Cache.** Mootant [saves](/guide/configuration#cache) the verdicts, and the
-   next run reuses those whose code and tests did not change.
+   kills it, as does a failing hook in a run that reaches it. A mutant that
+   passes every test survives. Mootant retries a test file that exceeds a limit
+   or stops before reaching the mutant, as the table below explains.
+5. **Cache.** Mootant [saves](/guide/configuration#cache) the verdicts. A later
+   run can reuse them when the mutated file and its tracked inputs have not
+   changed.
+
+The outcome of a retry depends on why the test file stopped:
+
+| First attempt                                                                                                   | Retry                                                                     | Verdict                                                                                   |
+| --------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| The mutant exceeds the [time limit](/guide/configuration#timeout) or [hit limit](/guide/configuration#hitlimit) | Run the test file again with more time and a raised hit limit when needed | `Timeout` if it exceeds the raised limit again                                            |
+| Tests stop before reaching the mutant, for example because a hook fails or a test exceeds its own timeout       | Run the test file again                                                   | `Error` if it stops before reaching the mutant again, unless another test file detects it |
 
 ## Where verdicts can be wrong
 
@@ -79,7 +80,7 @@ mutant written in would give, except in these cases:
 - [Compatibility](/guide/compatibility) lists what each test runner can hide,
   such as child processes, which run the original code.
 
-The settings that make runs faster bring their own:
+Settings that speed up a run introduce additional risks:
 
 - [Fast mode](/guide/configuration#fast) tries many mutants in one test run, and
   state left by an earlier try can fail a test, so a kill may be false. Its

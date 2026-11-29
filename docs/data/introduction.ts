@@ -82,13 +82,13 @@ export const RESULT_CACHE = {
     {
       summary: 'Every verdict is cached. The test runner stays closed.',
       statuses: ['Use cache', 'Use cache', 'Use cache'],
-      baseline: 'Reuse the saved baseline',
+      baseline: 'Reuse the saved dry run',
       label: 'No changes',
       id: 'unchanged',
     },
     {
       summary:
-        'Run a new baseline, then rerun mutants in discount.ts. Reuse the other verdicts.',
+        'Run the tests without mutants, then rerun mutants in discount.ts. Reuse the other verdicts.',
       statuses: ['Run mutants', 'Use cache', 'Use cache'],
       baseline: 'Run tests without mutants again',
       label: 'Edit discount.ts',

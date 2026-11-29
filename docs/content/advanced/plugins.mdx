@@ -15,8 +15,8 @@ keywords:
 import PluginIds from '../../components/PluginIds.astro'
 
 A plugin adds mutators, presets and skip rules to Mootant. **Import it in the
-configuration and give it a namespace: the namespace starts the id of everything
-the plugin adds.**
+configuration and give it a namespace.** The namespace prefixes the IDs of its
+mutators, presets and skip rules.
 
 ## Add a plugin
 
@@ -37,10 +37,10 @@ export default defineConfig({
 })
 ```
 
-Here the plugin is a file of the project, which
-[Custom mutators](/advanced/custom-mutators) writes. A plugin from a package is
-imported by the name of the package, such as `mootant-plugin-dates`, a made-up
-name in these examples.
+This example imports a local plugin. Follow
+[Custom mutators](/advanced/custom-mutators) to create `mootant/dates.ts`.
+Import a plugin from a package by its package name, such as
+`mootant-plugin-dates`, a made-up name in these examples.
 
 A plugin can also bring presets, such as `dates/recommended`, which
 [Write a plugin](#write-a-plugin) adds. Add one to `extends` after Mootant's

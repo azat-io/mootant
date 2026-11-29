@@ -57,7 +57,8 @@ it('gives orders of exactly 100 a discount', () => {
 })
 ```
 
-Then re-check the mutant to confirm that your test catches it:
+Then re-check the mutant to confirm that your test catches it. Use the id from
+your report; in this example, it is `q31p`:
 
 ```sh
 npx mootant run src --mutant q31p

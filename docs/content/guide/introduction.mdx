@@ -22,12 +22,9 @@ import Card from '../../components/Card.astro'
 **Mootant checks your tests** by making small code changes and seeing which ones
 go unnoticed.
 
-Each change is a mutant. If the tests still pass, it survives, giving you a
-concrete place to look for weak assertions or missing boundary cases.
-
-Mootant uses the [Oxc parser](https://oxc.rs/docs/guide/usage/parser.html),
-written in Rust, to read JavaScript and TypeScript as syntax trees. Those trees
-let Mootant target operators, values and statements when building mutants.
+Each change is a mutant. If a test fails because of the change, the mutant is
+**killed**. If the tests still pass, it **survives**, giving you a place to look
+for weak assertions or missing boundary cases.
 
 ## Skip work with little value
 
@@ -45,16 +42,16 @@ inspect.
 ## Run the files that reach the change
 
 First, Mootant runs the tests without mutations. This **dry run** records which
-test files reach each mutant. Each mutant then runs in isolation, using only
-those files. Once a file catches the change, no more files need to run for that
-mutant.
+test files reach each mutant. By default, each mutant then runs in isolation,
+using only those files. Once a file catches the change, no more files need to
+run for that mutant.
 
 Select a mutant to follow its connections in this example:
 
 <TestSelection />
 
-Mootant builds the mutants into your code in memory, behind switches, and turns
-them on one at a time. Your source files stay untouched.
+Mootant builds the mutants into your code in memory, behind switches. It does
+not rewrite your source files to apply them.
 
 ## Keep the answers you already have
 

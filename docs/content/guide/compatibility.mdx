@@ -18,10 +18,10 @@ Mootant runs with **Vitest 5, Jest 29.7 or later, or Node Test**, the test
 runner built into Node.js. It uses your existing tests and configuration, and
 checks that the tests pass without mutants before testing any changes.
 
-Tests run in the project's own directory. A mutant in code that writes or
-deletes project files, such as a build script that a test runs, changes those
-files for the tests after it, and the change stays. Keep such code out with an
-[ignore comment](/mutators#ignore-mutants).
+Tests run in your project directory, and their file changes are not rolled back.
+If a test runs code that writes or deletes project files, such as a build
+script, a mutant can affect later tests and leave changes on disk. Keep such
+code out with an [ignore comment](/mutators#ignore-mutants).
 
 A test whose path depends on timing, such as a timer that races the test's own
 waits, can reach a mutant in one run and miss it in the next. Such a mutant may
@@ -34,19 +34,28 @@ Mootant supports Node.js 20 from 20.19.0, and Node.js 22.12.0 or later:
 `^22.12.0 || ^24.0.0 || >=26.0.0`, so Node.js 20 works only with Jest and Node
 Test.
 
-From Node.js 22.8, the Vitest and Node Test processes that run the tests keep
-Node's module compile cache in a temporary directory of the run, so a process
-reuses the code an earlier one compiled. The cache is removed with that
-directory when the run ends. Processes that the tests start get no cache, and
-`module.getCompileCacheDir()` in a test gives a directory instead of
-`undefined`. `NODE_DISABLE_COMPILE_CACHE=1` turns the cache off, and a
-`NODE_COMPILE_CACHE` you set is used as it is.
-
 The installer of the [agent skill](/agent-skill), `npx skills`, needs Node.js
 22.20 or later. On an older version, copy `skills/mootant` from the
 [repository](https://github.com/azat-io/mootant) to `.claude/skills/mootant` for
 Claude Code, or to `.agents/skills/mootant` for Codex, Cursor and GitHub
 Copilot.
+
+<details>
+<summary>Module compile cache</summary>
+
+From Node.js 22.8, the Vitest and Node Test processes that run the tests reuse
+code compiled by earlier processes. By default, Mootant stores this module
+compile cache in a temporary directory and removes it when the run ends.
+
+This changes what tests observe:
+
+- `module.getCompileCacheDir()` returns a directory instead of `undefined`.
+- Child processes started by tests get no compile cache.
+
+Set `NODE_DISABLE_COMPILE_CACHE=1` to turn the cache off. If you set
+`NODE_COMPILE_CACHE`, Mootant uses that directory as it is.
+
+</details>
 
 ## Source files
 
@@ -145,8 +154,8 @@ can affect later mutants on the same worker. Enable `freshWorkers` in
 of a test file. This prevents process state from leaking between runs, but is
 slower. Global setup and files on disk remain shared.
 
-A worker uses about 600 MB with a large module graph. Lower `--concurrency` to
-use fewer workers. `--fast` and `--parallel-units` have no effect with Jest.
+If workers use too much memory, lower `--concurrency` to run fewer at once.
+`--fast` and `--parallel-units` have no effect with Jest.
 
 ### Mutation limits
 
@@ -184,18 +193,28 @@ environment variables explicitly.
 ## Node Test
 
 Mootant detects Node Test when test scripts use `node --test`, `tsx --test`,
-`bnt` or `borp`, or test files import `node:test`. If runners are equally
-likely, such as tests that import `node:test` in a project with Vitest
-installed, Mootant uses the first of Vitest, Jest and Node Test and prints a
-note; set [`run.runner`](/guide/configuration#runner) to choose. Each mutant
-runs a test file in its own process, which may start before the mutant is known,
-but loads no code of the project until then; `process.uptime()` and
-`performance.now()` count from its start. `--fast` has no effect with this
-runner.
+`bnt` or `borp`, or test files import `node:test`.
 
-TypeScript needs Node.js type stripping or tsx. Other loaders, such as ts-node,
-and tsx with `.cts` files or with `.ts` files whose nearest `package.json` lacks
-`"type": "module"`, stop the run with an error.
+If runners are equally likely, Mootant chooses Vitest first, then Jest, then
+Node Test, and prints a note. This can happen when tests import `node:test` but
+the project also has Vitest installed. Set
+[`run.runner`](/guide/configuration#runner) to choose a runner explicitly.
+
+### TypeScript
+
+TypeScript needs Node.js type stripping or tsx. The run stops with an error in
+these cases:
+
+- A loader other than tsx, such as ts-node.
+- tsx with `.cts` files.
+- tsx with `.ts` files whose nearest `package.json` lacks `"type": "module"`.
+
+### Processes and timeouts
+
+Each mutant runs a test file in its own process. The process may start before
+the mutant is known, but it loads no project code until then. `process.uptime()`
+and `performance.now()` count from the process's start. `--fast` has no effect
+with Node Test.
 
 Child processes and workers started by a test run the original code. Tests
 slower than 60 seconds need the `--test-timeout` flag of Node.js in a

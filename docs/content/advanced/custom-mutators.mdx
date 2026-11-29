@@ -24,11 +24,11 @@ Each [mutator](/mutators) makes one kind of change and stands for one kind of
 mistake. **When your code can go wrong in a way that no built-in mutator stands
 for, write your own.**
 
-This guide writes `date-setter`, which calls the setter of a neighboring unit of
-a date, such as `setMinutes` in place of `setHours`. By the end, the mutator
-runs with your tests, has an option and skips calls on objects that are not
-dates. It lives in a TypeScript file of your project, so you need Node.js 22.18
-or later, or the `jiti` package, as for a
+You'll write `date-setter`, a mutator that replaces a date setter with one for a
+neighboring unit, such as `setHours` with `setMinutes`. You'll run it with your
+tests, add an option and add a heuristic for skipping calls on objects created
+from another class. The mutator lives in a TypeScript file of your project, so
+you need Node.js 22.18 or later, or the `jiti` package, as for a
 [TypeScript configuration](/guide/configuration#configuration-file).
 
 ## Pick a mistake
@@ -64,9 +64,12 @@ mutant:
 
 ## Find the nodes
 
-Mootant parses each file into a tree of nodes in the ESTree format, and a
-mutator names the types of nodes it visits. Here are the nodes of the changed
-line, each with the condition that finds it:
+Mootant uses the [Oxc parser](https://oxc.rs/docs/guide/usage/parser.html),
+written in Rust, to read JavaScript and TypeScript as syntax trees in the ESTree
+format. These trees let mutators target operators, values and statements. Each
+mutator names the types of nodes it visits.
+
+Here are the nodes of the changed line, each with the condition that finds it:
 
 <NodeExplorer code="pickup.setHours(pickup.getHours() + 2)" />
 
@@ -302,11 +305,14 @@ export function createPickupInput(hours: number): TimeInput {
 }
 ```
 
-`TimeInput` has its own `setHours`, and `setMinutes` in its place tells nothing
-about how the code handles dates. When the receiver is a local made with `new`
-of another class, the mutator still returns the replacement, but with `skip`. A
-skipped replacement never becomes a mutant, and `list --skipped` shows it with
-its reason.
+`TimeInput` has its own `setHours`, and replacing it with `setMinutes` tells
+nothing about how the code handles dates. If a local variable is initialized
+with `new TimeInput()`, the mutator marks the replacement as skipped. It does
+the same for other constructor names except `Date`, as long as the variable is
+not reassigned.
+
+A skipped replacement never becomes a mutant. `list --skipped` shows it with its
+reason.
 
 This function finds the class. `context.sourceCode.getBinding` returns the
 declaration of a local:
@@ -590,11 +596,11 @@ each method.
 
 ### `meta`
 
-| Field               | What it does                                                                                                                                                                                                              |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `description`       | One sentence about the mistake that the mutator stands for. Required                                                                                                                                                      |
-| `defaultOptions`    | Options of the mutator when the configuration gives none. Options from the configuration are merged over them, key by key                                                                                                 |
-| `countsForSolitary` | Whether the mutants of the mutator count for the [solitary rule](/guide/configuration#coarsemutants). `true` when omitted: in `recommended`, the `date-setter` mutant drops the removal of `pickup.setHours(…)` as coarse |
+| Field               | What it does                                                                                                                                                                                                                                           |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `description`       | One sentence about the mistake that the mutator stands for. Required                                                                                                                                                                                   |
+| `defaultOptions`    | Options of the mutator when the configuration gives none. Options from the configuration are merged over them, key by key                                                                                                                              |
+| `countsForSolitary` | Whether this mutator counts for the [solitary rule](/guide/configuration#coarsemutants). Defaults to `true`. In `recommended`, Mootant skips removing the whole `pickup.setHours(…)` call because `date-setter` already makes a finer change inside it |
 
 ### `context`
 
