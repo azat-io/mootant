@@ -7,10 +7,16 @@
 /404
   Vary: Accept
 
+/advanced
+  Vary: Accept
+
 /advanced/*
   Vary: Accept
 
 /agent-skill
+  Vary: Accept
+
+/community
   Vary: Accept
 
 /community/*
@@ -23,6 +29,9 @@
   Vary: Accept
 
 /mutators/*
+  Vary: Accept
+
+/reports
   Vary: Accept
 
 /reports/*

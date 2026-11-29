@@ -1,0 +1,63 @@
+---
+title: Community
+description:
+  Ask questions, report bugs, follow the releases of Mootant and find its brand
+  files and license.
+keywords:
+  - mutation testing
+  - community
+  - open source
+  - changelog
+  - mit license
+---
+
+import IconPullRequest from '../icons/git-pull-request.svg'
+import IconHistory from '../icons/history.svg'
+import IconPalette from '../icons/palette.svg'
+import Cards from '../components/Cards.astro'
+import Card from '../components/Card.astro'
+
+**Mootant is open source and grows on GitHub.** Questions, bug reports and pull
+requests are welcome.
+
+<Cards>
+  <Card
+    href="/community/contributing"
+    icon={IconPullRequest}
+    title="Contributing"
+  >
+    Report a problem, suggest a mutator or send a pull request.
+  </Card>
+  <Card
+    href="/community/changelog"
+    icon={IconHistory}
+    title="Changelog"
+  >
+    What changed in every release.
+  </Card>
+  <Card
+    href="/community/branding"
+    icon={IconPalette}
+    title="Branding"
+  >
+    The logo, wordmark, colors and typefaces of Mootant.
+  </Card>
+</Cards>
+
+## Get help
+
+Ask a question or report a bug in
+[GitHub issues](https://github.com/azat-io/mootant/issues).
+[Contributing](/community/contributing) lists what a bug report needs and how to
+report a security problem privately.
+
+## Releases
+
+New versions appear on [npm](https://www.npmjs.com/package/mootant) and in
+[GitHub releases](https://github.com/azat-io/mootant/releases). The
+[changelog](/community/changelog) lists what each one changed.
+
+## License
+
+Mootant is free software under the
+[MIT license](https://github.com/azat-io/mootant/blob/main/license.md).

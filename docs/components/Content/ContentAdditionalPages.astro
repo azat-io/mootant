@@ -6,7 +6,9 @@ import { getPageUrl, pages } from '../../utils/pages'
 
 let url = getPageUrl(Astro.url.pathname)
 let links = pages.flatMap(({ links: sectionLinks, url: sectionUrl, title }) =>
-  sectionUrl ? [{ url: sectionUrl, title }, ...sectionLinks] : sectionLinks,
+  sectionUrl && sectionLinks.every(link => link.url !== sectionUrl) ?
+    [{ url: sectionUrl, title }, ...sectionLinks]
+  : sectionLinks,
 )
 let index = links.findIndex(link => link.url === url)
 /* On the first page and on pages missing from the list, `index - 1` is

@@ -17,8 +17,8 @@ let mutators = await getCollection('mutators')
 
 /**
  * Sections of the docs sidebar in reading order. A section with a URL has a
- * page of its own, which comes before its links. Previous and next page links
- * follow the same order.
+ * page of its own, which comes before its links, or opens its first link when
+ * the URL is that link's. Previous and next page links follow the same order.
  */
 export let pages: Section[] = [
   {
@@ -40,6 +40,7 @@ export let pages: Section[] = [
         title: 'Compatibility',
       },
     ],
+    url: '/guide/getting-started',
     title: 'Guide',
   },
   {
@@ -59,8 +60,13 @@ export let pages: Section[] = [
         title: 'JSON report',
         url: '/reports/json',
       },
+      {
+        url: '/reports/diagnostics',
+        title: 'Diagnostics',
+      },
     ],
     title: 'Reports',
+    url: '/reports',
   },
   {
     title: 'Agent skill',
@@ -79,6 +85,7 @@ export let pages: Section[] = [
       },
     ],
     title: 'Advanced',
+    url: '/advanced',
   },
   {
     links: [
@@ -90,6 +97,7 @@ export let pages: Section[] = [
       url,
     })),
     title: 'Community',
+    url: '/community',
   },
 ]
 

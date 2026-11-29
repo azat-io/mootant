@@ -13,7 +13,8 @@
  * - `batch-survivor`: it passed every batch try that reached it; batch passes are
  *   not trusted, so a fresh module graph with its whole covering test files
  *   decides whether it survives;
- * - `recovery`: batch tries went missing twice;
+ * - `recovery`: its batch tries were still missing after two recovery runs, or
+ *   went missing in the confirmation run;
  * - `no-batch`: in fast mode, the adapter has no batch mode.
  */
 export type IsolatedReason =

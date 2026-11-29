@@ -9,16 +9,17 @@ import type { SearchDocument } from '../utils/search-document'
 import { frontmatter as brandingPage } from '../content/community/branding.mdx'
 import { frontmatter as agentSkillPage } from '../content/agent-skill.mdx'
 import { frontmatter as contributingPage } from '../../contributing.md'
+import { frontmatter as communityPage } from '../content/community.mdx'
+import { frontmatter as advancedPage } from '../content/advanced.mdx'
 import { frontmatter as mutatorsPage } from '../content/mutators.mdx'
+import { frontmatter as reportsPage } from '../content/reports.mdx'
 import { frontmatter as changelogPage } from '../../changelog.md'
 import { communityPages } from '../utils/community-pages'
 import { pages } from '../utils/pages'
 
 /**
- * Builds the index that the docs search loads: every section of every guide,
- * report, mutator and Advanced page, of the page that lists the mutators and of
- * the agent skill page and Community, as the `rehypeSearchSections` plugin
- * splits them.
+ * Builds the index that the docs search loads: every section of every page of
+ * the sidebar, as the `rehypeSearchSections` plugin splits them.
  *
  * @returns JSON array of search documents.
  */
@@ -35,20 +36,13 @@ export const GET: APIRoute = async () => {
     ),
     ...advanced.map(page => getEntryDocuments(page, `/advanced/${page.id}`)),
   ])
-  let listDocuments = getDocuments(
-    mutatorsPage['searchSections'] as SearchSection[],
-    '/mutators',
-    [String(mutatorsPage['title'])],
-  )
-  let skillDocuments = getDocuments(
-    agentSkillPage['searchSections'] as SearchSection[],
-    '/agent-skill',
-    [String(agentSkillPage['title'])],
-  )
   return Response.json([
     ...documents.flat(),
-    ...listDocuments,
-    ...skillDocuments,
+    ...getPageDocuments(mutatorsPage, '/mutators'),
+    ...getPageDocuments(reportsPage, '/reports'),
+    ...getPageDocuments(agentSkillPage, '/agent-skill'),
+    ...getPageDocuments(advancedPage, '/advanced'),
+    ...getPageDocuments(communityPage, '/community'),
     ...getDocuments(
       brandingPage['searchSections'] as SearchSection[],
       communityPages.branding.url,
@@ -111,4 +105,22 @@ function getDocuments(
     url: id ? `${url}#${id}` : url,
     text,
   }))
+}
+
+/**
+ * Turns the sections of a page whose MDX file is not in a collection into
+ * search documents under the title of the page.
+ *
+ * @param frontmatter - Data at the top of the MDX file with the sections that
+ *   the `rehypeSearchSections` plugin adds.
+ * @param url - Address of the page.
+ * @returns Search documents of the page, in its order.
+ */
+function getPageDocuments(
+  frontmatter: Record<string, unknown>,
+  url: string,
+): SearchDocument[] {
+  return getDocuments(frontmatter['searchSections'] as SearchSection[], url, [
+    String(frontmatter['title']),
+  ])
 }

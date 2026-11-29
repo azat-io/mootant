@@ -16,7 +16,9 @@ interface Link {
 
 let { links, title, url } = Astro.props
 
-let isActive = getPageUrl(Astro.url.pathname) === url
+let isActive =
+  getPageUrl(Astro.url.pathname) === url &&
+  links.every(link => link.url !== url)
 ---
 
 <div>

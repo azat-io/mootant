@@ -84,7 +84,10 @@ let files: Record<string, undefined | string> = {
   [communityPages.contributing.url]: 'contributing.md',
   [communityPages.changelog.url]: 'changelog.md',
   '/agent-skill': 'docs/content/agent-skill.mdx',
+  '/community': 'docs/content/community.mdx',
+  '/advanced': 'docs/content/advanced.mdx',
   '/mutators': 'docs/content/mutators.mdx',
+  '/reports': 'docs/content/reports.mdx',
 }
 
 /**
@@ -113,7 +116,7 @@ export async function getMarkdownSections(): Promise<MarkdownSection[]> {
   return Promise.all(
     pages.map(async ({ links, title, url }) => ({
       pages: await Promise.all(
-        [url, ...links.map(link => link.url)]
+        [...new Set([url, ...links.map(link => link.url)])]
           .filter(pageUrl => pageUrl !== undefined)
           .map(pageUrl => getPage(pageUrl, guides, mutators)),
       ),

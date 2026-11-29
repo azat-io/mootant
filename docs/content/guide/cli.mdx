@@ -60,10 +60,8 @@ the report of the whole run.
 
 ### Mutation score and exit code
 
-The mutation score is the percentage of scored mutants that were killed or timed
-out. Surviving and uncovered mutants count against the score; `Ignored` and
-`Error` are excluded from it. The report also shows a `covered` score, which
-leaves out uncovered mutants; the threshold applies to the full score.
+[Score](/reports#score) explains how Mootant computes the mutation score and the
+covered score. The threshold applies to the mutation score.
 
 The exit code is 1 when a run has errors or its score falls below the threshold.
 Surviving or uncovered mutants alone do not fail a run without a threshold.

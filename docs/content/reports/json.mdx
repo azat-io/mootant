@@ -214,14 +214,9 @@ you need the exact edit.
 
 ### Statuses
 
-| Status       | Meaning                                                       | Effect on the score     |
-| ------------ | ------------------------------------------------------------- | ----------------------- |
-| `Killed`     | A test, hook or other checked failure detected the mutant     | Detected                |
-| `Timeout`    | The mutant exceeded a time or hit limit, confirmed by a retry | Detected                |
-| `Survived`   | Tests reached the mutant and still passed                     | Undetected              |
-| `NoCoverage` | No test reached the mutant                                    | Undetected              |
-| `Ignored`    | An ignore comment excluded the mutant                         | Excluded                |
-| `Error`      | Mootant could not decide the mutant                           | Excluded; fails the run |
+A run gives `status` one of the values `Killed`, `Timeout`, `Survived`,
+`NoCoverage`, `Ignored` and `Error`. [Statuses](/reports#statuses) explains each
+one and how it counts in the score.
 
 With `--all`, an ignored mutant includes `ignoredBy`, the directive and its
 position, and `reason` when the comment gives one. It has no re-check command.
@@ -302,16 +297,10 @@ leaves out killed, timed-out and ignored mutants.
 | `duration.total`                    | Duration of the whole run in milliseconds                                 |
 | `totalBatch`                        | Mutants killed or timed out in batch attempts; present in fast mode       |
 
-The full score is:
-
-```text
-100 × (Killed + Timeout) / (Killed + Timeout + Survived + NoCoverage)
-```
-
-`coveredScore` leaves `NoCoverage` out of the denominator. `Ignored` and `Error`
-never enter either score. A score with no denominator is absent in the compact
-report and `null` in the full one. With no mutants to score, any threshold
-passes, though errors still fail the run.
+[Score](/reports#score) gives the formula of `score` and `coveredScore`. A score
+with no denominator is absent in the compact report and `null` in the full one.
+With no mutants to score, any threshold passes, though errors still fail the
+run.
 
 <details>
 <summary>Full summary details</summary>

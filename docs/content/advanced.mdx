@@ -1,0 +1,87 @@
+---
+title: Advanced
+description:
+  How a run lists, switches and tests mutants, where its verdicts can be wrong,
+  and how plugins and custom mutators extend Mootant.
+keywords:
+  - mutation testing
+  - how it works
+  - mutant schemata
+  - plugins
+  - custom mutators
+---
+
+import IconPuzzle from '../icons/puzzle.svg'
+import Cards from '../components/Cards.astro'
+import Card from '../components/Card.astro'
+import IconDna from '../icons/dna.svg'
+
+These pages are for when the defaults are not enough. **Knowing how a run works
+helps you trust its verdicts and choose its settings,** and plugins add the
+mutators and presets that Mootant does not ship.
+
+<Cards>
+  <Card
+    href="/advanced/plugins"
+    icon={IconPuzzle}
+    title="Plugins"
+  >
+    Add mutators, presets and skip rules from a package or a file of your
+    project.
+  </Card>
+  <Card
+    href="/advanced/custom-mutators"
+    icon={IconDna}
+    title="Custom mutators"
+  >
+    Write a mutator for a mistake that the built-in mutators don't make.
+  </Card>
+</Cards>
+
+## How a run works
+
+1. **List.** Mootant parses every file in the paths and collects the changes of
+   the mutators that the presets turn on. It [skips](/mutators#skipped-changes)
+   the changes that cannot change behavior, repeat another mutant or may hang a
+   run, and marks the mutants that [ignore comments](/mutators#ignore-mutants)
+   exclude.
+2. **Switch.** All mutants of a file go into one copy of its code, in memory,
+   each behind a switch. Your files stay untouched, and a run turns on one
+   mutant at a time.
+3. **Dry run.** The test files related to the mutated files run with every
+   switch off, and they must pass. Mootant records which tests reach each
+   mutant, how long they take and how often they run its code. A mutant that no
+   test reaches gets `NoCoverage` and never runs.
+4. **Isolated runs.** Each covered mutant runs alone, on a fresh module graph,
+   with every test file that reaches it. A failing test or hook kills it. Past
+   the [time limit](/guide/configuration#timeout) or the
+   [hit limit](/guide/configuration#hitlimit), its test file runs again with
+   more time, and a second stop gives `Timeout`. A mutant that passes every test
+   survives.
+5. **Cache.** Mootant [saves](/guide/configuration#cache) the verdicts, and the
+   next run reuses those whose code and tests did not change.
+
+## Where verdicts can be wrong
+
+By default, a mutant gets the verdict that a plain run of its tests with the
+mutant written in would give, except in these cases:
+
+- A mutant that only slows the tests down, or runs mutated code far more often,
+  such as by turning off a cache, can exceed the raised time or hit limit. It
+  counts as detected, though the tests would pass without the limit.
+- A flaky test can kill a mutant by chance. Mootant warns about tests that
+  behave differently without mutants with
+  [`unrepeatable-test`](/reports/diagnostics#test-runner).
+- [Compatibility](/guide/compatibility) lists what each test runner can hide,
+  such as child processes, which run the original code.
+
+The settings that make runs faster bring their own:
+
+- [Fast mode](/guide/configuration#fast) tries many mutants in one test run, and
+  state left by an earlier try can fail a test, so a kill may be false. Its
+  survivors still run isolated.
+- [Parallel units](/guide/configuration#parallelunits) run a test file for
+  several mutants at once. Tests that share a file, port or database can disturb
+  each other.
+- [Incremental runs](/guide/configuration#incremental) reuse verdicts after
+  changes elsewhere, so a verdict may be stale.
