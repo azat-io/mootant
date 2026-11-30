@@ -18,7 +18,12 @@ let { label, list, more } = AGENTS
   >
     {list.map(({ title, icon }) => (
       <li class="item">
-        <Badge {icon}>{title}</Badge>
+        <Badge
+          font="base"
+          {icon}
+        >
+          {title}
+        </Badge>
       </li>
     ))}
     <li class="more">
@@ -55,7 +60,7 @@ let { label, list, more } = AGENTS
   .item {
     display: inline-flex;
     flex-flow: row nowrap;
-    margin-block: calc(var(--space-xs) / 2);
+    margin-block: calc(var(--space-xs) / 1.5);
     margin-inline: 0 var(--space-xs);
     vertical-align: middle;
   }
@@ -65,6 +70,7 @@ let { label, list, more } = AGENTS
   }
 
   .link {
+    line-height: 2.5;
     color: var(--color-content-secondary);
     text-decoration-color: var(--color-border-secondary);
 

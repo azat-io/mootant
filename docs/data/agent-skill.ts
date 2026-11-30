@@ -33,7 +33,7 @@ export const AGENTS = {
   ],
   more: {
     url: 'https://github.com/vercel-labs/skills/blob/main/docs/agents.md',
-    text: 'and every other agent skills.sh supports',
+    text: 'and\u{A0}every other agent skills.sh supports',
   },
   label: 'Works in',
 }
