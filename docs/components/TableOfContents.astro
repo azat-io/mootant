@@ -249,8 +249,8 @@ let items = headings.filter(({ depth }) => depth === 2 || depth === 3)
 
   .content {
     position: sticky;
-    inset-block-start: 0;
-    max-block-size: 100dvb;
+    inset-block-start: var(--header-block-size);
+    max-block-size: calc(100dvb - var(--header-block-size));
     padding-block: var(--space-l);
     margin-inline-start: calc(0px - var(--space-xs));
     overflow-block: auto;

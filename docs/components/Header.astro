@@ -93,6 +93,12 @@ let links = [
     /* The menu fills the screen below the header, whose bottom moves with the
        banner above it and with the scroll position. */
     if (open && header) {
+      let { top } = header.getBoundingClientRect()
+      /* Scroll the remaining banner away before opening the menu locks the
+         page. Measure the bottom afterwards in case scrolling was limited. */
+      if (!isMenuOpen() && top > 0) {
+        globalThis.scrollBy({ behavior: 'instant', top })
+      }
       header.style.setProperty(
         '--header-bottom',
         `${header.getBoundingClientRect().bottom}px`,
@@ -167,12 +173,19 @@ let links = [
   }
 
   .header {
-    position: relative;
+    position: sticky;
+    inset-block-start: 0;
+    z-index: 2;
+    flex-shrink: 0;
+    block-size: var(--header-block-size);
     padding-block: var(--space-xs);
+    background: var(--color-background-primary);
     border-block-end: 1px solid var(--color-border-primary);
 
     @media (prefers-reduced-motion: no-preference) {
-      transition: border-color 300ms;
+      transition:
+        background 200ms ease-in-out,
+        border-color 300ms;
     }
   }
 

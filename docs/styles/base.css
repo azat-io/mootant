@@ -12,7 +12,7 @@
 }
 
 html {
-  scroll-padding-block-start: var(--header-block-size);
+  scroll-padding-block-start: calc(var(--header-block-size) + var(--space-l));
   background: var(--color-background-primary);
 
   @media (prefers-reduced-motion: no-preference) {
