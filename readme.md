@@ -9,8 +9,6 @@
   />
 </a>
 
-<!-- npm:exclude:start -->
-
 <a href="https://raw.githubusercontent.com/azat-io/mootant/main/assets/logo-dark.svg#gh-dark-mode-only">
   <img
     src="https://raw.githubusercontent.com/azat-io/mootant/main/assets/logo-dark.svg"
@@ -19,8 +17,6 @@
     width="160"
   />
 </a>
-
-<!-- npm:exclude:end -->
 
 [![Version](https://img.shields.io/npm/v/mootant.svg?color=b8f12a&labelColor=f4f2ec)](https://npmjs.com/package/mootant)
 [![Code Coverage](https://img.shields.io/codecov/c/github/azat-io/mootant.svg?color=b8f12a&labelColor=f4f2ec)](https://codecov.io/gh/azat-io/mootant)
@@ -152,8 +148,6 @@ source code.
   />
 </a>
 
-<!-- npm:exclude:start -->
-
 <a href="https://mootant.org/reports/html/demo#gh-dark-mode-only">
   <img
     src="https://raw.githubusercontent.com/azat-io/mootant/main/docs/public/report-overview-dark.webp"
@@ -161,8 +155,6 @@ source code.
     width="900"
   />
 </a>
-
-<!-- npm:exclude:end -->
 
 ## Contributing
 
