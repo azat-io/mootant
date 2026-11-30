@@ -1,5 +1,58 @@
 # Changelog
 
+## v0.3.0
+
+[compare changes](https://github.com/azat-io/mootant/compare/v0.2.0...v0.3.0)
+
+### 🚀 Features
+
+- Add option for parallel runs of a test file
+  ([1fe508b](https://github.com/azat-io/mootant/commit/1fe508b))
+
+### 🏎 Performance Improvements
+
+- Reuse the last dry run when nothing changed
+  ([70c99d6](https://github.com/azat-io/mootant/commit/70c99d6))
+- Record test locations only in dry runs
+  ([86313ff](https://github.com/azat-io/mootant/commit/86313ff))
+- Start test processes before their units
+  ([abc0607](https://github.com/azat-io/mootant/commit/abc0607))
+- Cache compiled modules in test processes
+  ([2e52f65](https://github.com/azat-io/mootant/commit/2e52f65))
+
+### 🐞 Bug Fixes
+
+- Load typescript configs of commonjs packages
+  ([46b789f](https://github.com/azat-io/mootant/commit/46b789f))
+- Keep cached verdicts after a reinstall
+  ([2e928f4](https://github.com/azat-io/mootant/commit/2e928f4))
+- Track files of installed packages
+  ([2701ab6](https://github.com/azat-io/mootant/commit/2701ab6))
+- Stop test processes and clean up on signals
+  ([219f4ab](https://github.com/azat-io/mootant/commit/219f4ab))
+- Run a unit again when its process dies
+  ([f17e4be](https://github.com/azat-io/mootant/commit/f17e4be))
+- Track provided and defined values tests read
+  ([dbab6e1](https://github.com/azat-io/mootant/commit/dbab6e1))
+- Track referenced typescript configs
+  ([11b6f0a](https://github.com/azat-io/mootant/commit/11b6f0a))
+- Stop hung workers without ps
+  ([1264a06](https://github.com/azat-io/mootant/commit/1264a06))
+- Raise a signal windows supports on interrupts
+  ([b2a17c0](https://github.com/azat-io/mootant/commit/b2a17c0))
+- Let plugins declare their own skip rules
+  ([5dfc73e](https://github.com/azat-io/mootant/commit/5dfc73e))
+- Export the types of the plugin api
+  ([06abaa5](https://github.com/azat-io/mootant/commit/06abaa5))
+- Exit when something keeps the process running
+  ([08c7a7f](https://github.com/azat-io/mootant/commit/08c7a7f))
+- Run a unit again when its tests stop early
+  ([7459a1b](https://github.com/azat-io/mootant/commit/7459a1b))
+
+### ❤️ Contributors
+
+- Azat S. ([@azat-io](https://github.com/azat-io))
+
 ## v0.2.0
 
 [compare changes](https://github.com/azat-io/mootant/compare/v0.1.0...v0.2.0)
