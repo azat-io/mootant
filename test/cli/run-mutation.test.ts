@@ -298,6 +298,84 @@ describe('runMutation', () => {
     expect(consoleWarnSpy).not.toHaveBeenCalled()
   })
 
+  it('prints what the project writes to stdout in JSON mode to stderr', async () => {
+    let stdoutWrite = vi
+      .spyOn(process.stdout, 'write')
+      .mockImplementation(() => true)
+    let stderrWrite = vi
+      .spyOn(process.stderr, 'write')
+      .mockImplementation(() => true)
+    let writeAtReport: unknown = null
+    consoleInfoSpy.mockImplementation(() => {
+      writeAtReport = process.stdout.write
+    })
+    vi.mocked(runMutants).mockImplementation(() => {
+      process.stdout.write('[dotenv@17.2.3] injecting env (1) from .env\n')
+      return Promise.resolve(createPassingResult())
+    })
+
+    await runSource({ json: true })
+
+    expect(stdoutWrite).not.toHaveBeenCalled()
+    expect(stderrWrite).toHaveBeenCalledExactlyOnceWith(
+      '[dotenv@17.2.3] injecting env (1) from .env\n',
+    )
+    expect(consoleInfoSpy).toHaveBeenCalledExactlyOnceWith(
+      JSON.stringify(
+        slimRunReport(
+          buildRunReport(createPassingResult(), {
+            recheck: 'mootant run src',
+            all: false,
+          }),
+        ),
+      ),
+    )
+    expect(writeAtReport).toBe(stdoutWrite)
+    expect(process.stdout.write).toBe(stdoutWrite)
+  })
+
+  it('puts stdout back once a run in JSON mode fails', async () => {
+    let stdoutWrite = vi
+      .spyOn(process.stdout, 'write')
+      .mockImplementation(() => true)
+    let stderrWrite = vi
+      .spyOn(process.stderr, 'write')
+      .mockImplementation(() => true)
+    vi.mocked(runMutants).mockImplementation(async () => {
+      await Promise.resolve()
+      process.stdout.write('[from globalSetup teardown] console.log\n')
+      throw new Error('Tests fail without mutants; fix them first.')
+    })
+
+    await runSource({ verbose: true, json: true })
+
+    expect(stdoutWrite).not.toHaveBeenCalled()
+    expect(stderrWrite).toHaveBeenCalledExactlyOnceWith(
+      '[from globalSetup teardown] console.log\n',
+    )
+    expect(process.stdout.write).toBe(stdoutWrite)
+    expect(consoleErrorSpy).toHaveBeenCalledExactlyOnceWith(
+      'Error: Tests fail without mutants; fix them first.',
+    )
+    expect(process.exitCode).toBe(1)
+  })
+
+  it('leaves what the project writes to stdout there in text mode', async () => {
+    let stdoutWrite = vi
+      .spyOn(process.stdout, 'write')
+      .mockImplementation(() => true)
+    vi.mocked(runMutants).mockImplementation(() => {
+      process.stdout.write('[from vitest.config] console.log at load\n')
+      return Promise.resolve(createPassingResult())
+    })
+
+    await runSource()
+
+    expect(stdoutWrite).toHaveBeenCalledExactlyOnceWith(
+      '[from vitest.config] console.log at load\n',
+    )
+  })
+
   it('sets exit code 1 when the run does not pass', async () => {
     vi.mocked(runMutants).mockResolvedValue(createRunResult())
 

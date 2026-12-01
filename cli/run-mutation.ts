@@ -8,6 +8,7 @@ import { getShortIdLength } from './report/get-short-id-length'
 import { printDiagnostics } from './report/print-diagnostics'
 import { formatRunReport } from './report/format-run-report'
 import { getBuiltInAdapters } from './get-built-in-adapters'
+import { redirectStdout } from './terminal/redirect-stdout'
 import { buildHtmlReport } from './html/build-html-report'
 import { writeHtmlReport } from './html/write-html-report'
 import { readProjectName } from './html/read-project-name'
@@ -36,7 +37,9 @@ import { version } from '../package.json'
  * progress at once, without the line of the running phase, and interrupts the
  * run, which stops its test processes and removes its files; then nothing is
  * printed and the process ends by that signal, after 5 seconds even when the
- * cleanup did not end.
+ * cleanup did not end. With `--json`, what the project's code writes to stdout
+ * during the run, such as a configuration's `console.log`, goes to stderr
+ * (`redirectStdout`).
  *
  * @param options - Options of the run command.
  */
@@ -49,15 +52,21 @@ export async function runMutation(options: RunOptions): Promise<void> {
     progress.stop()
   })
   try {
-    let result = await runMutants({
-      onProgress: event => {
-        progress.handle(event)
-      },
-      builtIns: getBuiltInAdapters(),
-      signal: interrupts.signal,
-      ...settings,
-      cwd: process.cwd(),
-    })
+    let restore = json ? redirectStdout() : () => {}
+    let result: RunResult
+    try {
+      result = await runMutants({
+        onProgress: event => {
+          progress.handle(event)
+        },
+        builtIns: getBuiltInAdapters(),
+        signal: interrupts.signal,
+        ...settings,
+        cwd: process.cwd(),
+      })
+    } finally {
+      restore()
+    }
     if (interrupts.end()) {
       return
     }
