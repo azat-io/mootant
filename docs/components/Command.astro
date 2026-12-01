@@ -1,4 +1,5 @@
 ---
+import { getCopyEvent } from '../utils/get-copy-event'
 import IconCopyCheck from '../icons/copy-check.svg'
 import IconCopy from '../icons/copy.svg'
 
@@ -19,6 +20,7 @@ let { class: className, command, ...props } = Astro.props
     {command}
   </code>
   <button
+    data-event={getCopyEvent(command)}
     aria-label="Copy command"
     data-command={command}
     class="copy-button"
@@ -30,6 +32,8 @@ let { class: className, command, ...props } = Astro.props
 </div>
 
 <script>
+  import { track } from '../utils/track'
+
   let resetTimers = new WeakMap<
     HTMLButtonElement,
     ReturnType<typeof setTimeout>
@@ -42,6 +46,7 @@ let { class: className, command, ...props } = Astro.props
     } catch {
       return
     }
+    track(button.dataset['event']!)
     button.dataset['copied'] = ''
     clearTimeout(resetTimers.get(button))
     resetTimers.set(

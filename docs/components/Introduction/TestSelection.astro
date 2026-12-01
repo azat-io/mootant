@@ -81,6 +81,7 @@ let selected = TEST_SELECTION.mutants[0]!
 
 <script>
   import { TEST_SELECTION } from '../../data/introduction'
+  import { trackOnce } from '../../utils/track-once'
 
   let select = (figure: HTMLElement, id: string): void => {
     let mutant = TEST_SELECTION.mutants.find(current => current.id === id)!
@@ -117,6 +118,7 @@ let selected = TEST_SELECTION.mutants[0]!
       )) {
         button.addEventListener('click', () => {
           select(figure, button.dataset['mutant']!)
+          trackOnce('widget: test selection used', figure)
         })
       }
     }

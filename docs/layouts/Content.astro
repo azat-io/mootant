@@ -56,6 +56,8 @@ let { keywords = [], headings = [], description, editLink, title } = Astro.props
 </Html>
 
 <script>
+  import { track } from '../utils/track'
+
   let resetTimers = new WeakMap<
     HTMLButtonElement,
     ReturnType<typeof setTimeout>
@@ -78,6 +80,7 @@ let { keywords = [], headings = [], description, editLink, title } = Astro.props
     } catch {
       return
     }
+    track(button.dataset['event']!)
     button.dataset['copied'] = ''
     clearTimeout(resetTimers.get(button))
     resetTimers.set(

@@ -279,4 +279,30 @@ let isProduction = import.meta.env.PROD
   <ClientRouter />
 
   {isProduction && <Analytics />}
+
+  <script>
+    import { track } from '../utils/track'
+
+    /* Links and buttons name their event in `data-track`, so listeners on the
+       document serve them on every page. */
+    let trackElement = (target: EventTarget | null, selector: string): void => {
+      let name = (target as Element).closest<HTMLElement>(selector)?.dataset[
+        'track'
+      ]
+      if (name) {
+        track(name)
+      }
+    }
+
+    document.addEventListener('click', event => {
+      trackElement(event.target, '[data-track]')
+    })
+
+    /* A middle click opens a link in a new tab and sends no click. */
+    document.addEventListener('auxclick', event => {
+      if (event.button === 1) {
+        trackElement(event.target, 'a[data-track]')
+      }
+    })
+  </script>
 </head>

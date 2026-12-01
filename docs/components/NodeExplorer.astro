@@ -38,6 +38,8 @@ let { segments, nodes } = getNodeTree(code)
 </figure>
 
 <script>
+  import { trackOnce } from '../utils/track-once'
+
   let show = (explorer: HTMLElement, node: string): void => {
     for (let segment of explorer.querySelectorAll<HTMLElement>('.segment')) {
       segment.classList.toggle(
@@ -80,6 +82,7 @@ let { segments, nodes } = getNodeTree(code)
         })
         element.addEventListener('click', () => {
           pin(explorer, node)
+          trackOnce('widget: node explorer pinned', explorer)
         })
       }
       explorer.addEventListener('mouseleave', () => {

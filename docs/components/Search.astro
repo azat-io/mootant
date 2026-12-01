@@ -64,6 +64,8 @@ import IconCross from '../icons/cross.svg'
 <script>
   import type { SearchDocument } from '../utils/search-document'
 
+  import { track } from '../utils/track'
+
   interface SearchResult {
     section: SearchDocument
     terms: string[]
@@ -97,6 +99,14 @@ import IconCross from '../icons/cross.svg'
   /* The client router moves the dialog to the next page together with the
      listeners it got on its first opening. */
   let dialogsWithListeners = new WeakSet<HTMLDialogElement>()
+
+  /* A search with nothing found counts when the dialog closes on it, so a typo
+     fixed on the way does not count. */
+  let nothingFound = false
+
+  /* Without a connection every input loads the index again and fails, so the
+     failure counts once until the page reloads. */
+  let failureTracked = false
 
   let createFind = async (): Promise<Find> => {
     let [{ default: MiniSearch }, response] = await Promise.all([
@@ -211,6 +221,7 @@ import IconCross from '../icons/cross.svg'
     link.className = 'link'
     link.href = section.url
     link.tabIndex = -1
+    link.dataset['track'] = 'search: result opened'
     link.append(
       createPart('path', section.titles.join(' › ')),
       createPart('title', highlight(section.title, pattern)),
@@ -254,6 +265,7 @@ import IconCross from '../icons/cross.svg'
   let update = async (dialog: HTMLDialogElement): Promise<void> => {
     let input = dialog.querySelector('input')!
     let query = input.value.trim()
+    nothingFound = false
     if (!query) {
       render(dialog, [], '')
       return
@@ -268,6 +280,7 @@ import IconCross from '../icons/cross.svg'
         return
       }
       let results = search(query)
+      nothingFound = results.length === 0
       render(
         dialog,
         results,
@@ -279,6 +292,10 @@ import IconCross from '../icons/cross.svg'
         [],
         'Search failed to load. Check the connection and try again.',
       )
+      if (!failureTracked) {
+        failureTracked = true
+        track('search: failed')
+      }
     }
   }
 
@@ -340,6 +357,12 @@ import IconCross from '../icons/cross.svg'
         dialog.close()
       }
     })
+    dialog.addEventListener('close', () => {
+      if (nothingFound) {
+        nothingFound = false
+        track('search: nothing found')
+      }
+    })
     /* A pointer that moves over a result selects it. Moves only, so a list
        that scrolls under a resting pointer keeps the selection of the
        keyboard. */
@@ -364,6 +387,7 @@ import IconCross from '../icons/cross.svg'
     }
     if (!dialog.open) {
       dialog.showModal()
+      track('search: opened')
     }
     dialog.querySelector('input')!.select()
     load().catch(() => undefined)

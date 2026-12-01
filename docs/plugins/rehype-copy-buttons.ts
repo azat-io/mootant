@@ -2,6 +2,7 @@ import type { RehypePlugin } from '@astrojs/markdown-remark'
 
 import type { HastNode } from './wrap-elements'
 
+import { getCopyEvent } from '../utils/get-copy-event'
 import { wrapElements } from './wrap-elements'
 import { readIcon } from './read-icon'
 import { getText } from './get-text'
@@ -13,8 +14,8 @@ let icons = ['copy', 'copy-check'].map(name => readIcon(name))
 
 /**
  * Puts a copy button next to every code block. The content layout copies the
- * code when the button is clicked. A single shell line gets the class of a
- * command, as on the home page.
+ * code when the button is clicked and sends the event named on the button. A
+ * single shell line gets the class of a command, as on the home page.
  *
  * @returns Transformer that adds the buttons to a page.
  */
@@ -27,6 +28,7 @@ export let rehypeCopyButtons: RehypePlugin = () => tree => {
         code,
         {
           properties: {
+            dataEvent: getCopyEvent(getText(code).trim()),
             className: ['copy-button'],
             ariaLabel: 'Copy code',
             type: 'button',

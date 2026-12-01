@@ -1,4 +1,5 @@
 import IconGitPullRequest from '../icons/git-pull-request.svg'
+import { INSTALL_COMMAND, SKILL_COMMAND } from './commands'
 import IconFilter from '../icons/filter.svg'
 import IconShield from '../icons/shield.svg'
 import IconPuzzle from '../icons/puzzle.svg'
@@ -16,7 +17,7 @@ export const HERO = {
     'Mootant makes small changes to your code and runs your tests. Surviving mutants show changes they missed. Review them for missing cases or assertions, or ask your agent to help with the Mootant skill.',
   slogan: 'Mutation testing for JavaScript and\u{A0}TypeScript',
   title: 'Find the tests that test nothing.',
-  install: 'npm install -D mootant',
+  install: INSTALL_COMMAND,
 }
 
 /**
@@ -145,8 +146,8 @@ export const SKILL = {
     'The skill reads the report, writes the missing tests and asks Mootant to confirm each kill. You review the new tests.',
     'Ask your agent to investigate one survivor, check a source file, or look for test gaps in a pull request.',
   ],
-  install: 'npx skills add azat-io/mootant',
   title: 'Ships with an agent skill',
+  install: SKILL_COMMAND,
 }
 
 /**

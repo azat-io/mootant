@@ -61,6 +61,7 @@
 
 <script>
   import { getProbeResult } from '../utils/get-probe-result'
+  import { trackOnce } from '../utils/track-once'
 
   let update = (probe: HTMLElement, total: number): void => {
     let { original, mutant, killed } = getProbeResult(total)
@@ -84,6 +85,7 @@
       let input = probe.querySelector('input')!
       input.addEventListener('input', () => {
         update(probe, input.valueAsNumber)
+        trackOnce('widget: discount probe used', probe)
       })
       update(probe, input.valueAsNumber)
     }

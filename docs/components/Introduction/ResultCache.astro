@@ -72,6 +72,7 @@ let selected = RESULT_CACHE.states[0]!
 
 <script>
   import { RESULT_CACHE } from '../../data/introduction'
+  import { trackOnce } from '../../utils/track-once'
 
   let select = (figure: HTMLElement, id: string): void => {
     let state = RESULT_CACHE.states.find(current => current.id === id)!
@@ -108,6 +109,7 @@ let selected = RESULT_CACHE.states[0]!
       )) {
         button.addEventListener('click', () => {
           select(figure, button.dataset['cacheState']!)
+          trackOnce('widget: result cache used', figure)
         })
       }
     }

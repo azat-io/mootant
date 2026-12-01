@@ -74,11 +74,14 @@ let links = [
 </header>
 
 <script>
+  import { track } from '../utils/track'
+
   let toggleTheme = (): void => {
     let theme =
       document.documentElement.dataset['theme'] === 'dark' ? 'light' : 'dark'
     document.documentElement.dataset['theme'] = theme
     localStorage.setItem('theme', theme)
+    track(`theme: ${theme}`)
   }
 
   let getMenuButton = (): HTMLButtonElement | null =>
