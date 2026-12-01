@@ -15,6 +15,24 @@ import { readNodeRuntime } from '../../../adapters/node-test/read-node-runtime'
 let directory = ''
 
 /**
+ * Module for `NODE_OPTIONS` that prints a line, a line without its end and one
+ * more on exit.
+ */
+let printing = path.resolve(
+  import.meta.dirname,
+  '../../fixtures/node-test/preloads/print.cjs',
+)
+
+/**
+ * Module for `NODE_OPTIONS` that prints a line to each stream and ends Node
+ * with code 0.
+ */
+let ending = path.resolve(
+  import.meta.dirname,
+  '../../fixtures/node-test/preloads/exit.cjs',
+)
+
+/**
  * Whether the running Node has `registerHooks`, so that the probe imports a
  * CommonJS module.
  */
@@ -75,6 +93,20 @@ async function wrapNode(lines: string[]): Promise<string> {
 }
 
 /**
+ * Makes a stand-in Node binary that runs a shell command in place of the probe
+ * that asks whether CommonJS compiles, the one whose third argument is the
+ * probe's module, and runs Node for the other probe.
+ *
+ * @param command - Shell command run in place of that probe.
+ * @returns Absolute path of the stand-in.
+ */
+async function replaceCompileProbe(command: string): Promise<string> {
+  return writeNode(
+    `if [ "$3" = "${path.join(directory, 'probe.cjs')}" ]; then ${command}; else exec "${process.execPath}" "$@"; fi`,
+  )
+}
+
+/**
  * Makes a stand-in Node binary, a shell script.
  *
  * @param body - Lines of the script after its first.
@@ -100,6 +132,19 @@ describe('readNodeRuntime', () => {
       readNodeRuntime(process.execPath, directory),
     ).resolves.toStrictEqual({
       typescript: typeof process.features.typescript === 'string',
+      compiles: await observeCompile(),
+      version: process.version,
+    })
+  })
+
+  it('reads the answers when a module that NODE_OPTIONS loads prints', async () => {
+    directory = await mkdtemp(path.join(tmpdir(), 'mootant-runtime-'))
+    vi.stubEnv('NODE_OPTIONS', `--require=${JSON.stringify(printing)}`)
+
+    await expect(
+      readNodeRuntime(process.execPath, directory),
+    ).resolves.toStrictEqual({
+      typescript: expect.any(Boolean) as boolean,
       compiles: await observeCompile(),
       version: process.version,
     })
@@ -178,9 +223,7 @@ describe('readNodeRuntime', () => {
 
   it('tells how a probe that printed nothing ended', async () => {
     directory = await mkdtemp(path.join(tmpdir(), 'mootant-runtime-'))
-    let exits = await writeNode(
-      `if [ "$1" = "-e" ]; then exit 3; fi\nexec "${process.execPath}" "$@"`,
-    )
+    let exits = await replaceCompileProbe('exit 3')
 
     await expect(readNodeRuntime(exits, directory)).rejects.toThrow(
       new Error(
@@ -188,13 +231,47 @@ describe('readNodeRuntime', () => {
       ),
     )
 
-    let killed = await writeNode(
-      `if [ "$1" = "-e" ]; then kill -KILL $$; fi\nexec "${process.execPath}" "$@"`,
-    )
+    let killed = await replaceCompileProbe('kill -KILL $$')
 
     await expect(readNodeRuntime(killed, directory)).rejects.toThrow(
       new Error(
         `mootant cannot ask Node at ${killed} whether it compiles CommonJS modules through Module.prototype._compile: it was stopped by SIGKILL`,
+      ),
+    )
+  })
+
+  it('rejects when a module that NODE_OPTIONS loads ends Node first', async () => {
+    directory = await mkdtemp(path.join(tmpdir(), 'mootant-runtime-'))
+    vi.stubEnv('NODE_OPTIONS', `--require=${JSON.stringify(ending)}`)
+    let node = process.execPath
+
+    await expect(readNodeRuntime(node, directory)).rejects.toThrow(
+      new Error(
+        `mootant cannot run Node at ${node}: it ended without an answer; check the modules that NODE_OPTIONS loads: ${ending}; it printed: [preload] stdout\n[preload] stderr`,
+      ),
+    )
+  })
+
+  it('gives what a binary printed in place of an answer', async () => {
+    directory = await mkdtemp(path.join(tmpdir(), 'mootant-runtime-'))
+    vi.stubEnv('NODE_OPTIONS', '--max-old-space-size=4096')
+    let echo = await writeNode('echo not node')
+
+    await expect(readNodeRuntime(echo, directory)).rejects.toThrow(
+      new Error(
+        `mootant cannot run Node at ${echo}: it ended without an answer; it printed: not node`,
+      ),
+    )
+  })
+
+  it('names no modules of NODE_OPTIONS for the probe that runs without them', async () => {
+    directory = await mkdtemp(path.join(tmpdir(), 'mootant-runtime-'))
+    vi.stubEnv('NODE_OPTIONS', `--require=${JSON.stringify(printing)}`)
+    let node = await replaceCompileProbe('exit 0')
+
+    await expect(readNodeRuntime(node, directory)).rejects.toThrow(
+      new Error(
+        `mootant cannot ask Node at ${node} whether it compiles CommonJS modules through Module.prototype._compile: it ended without an answer`,
       ),
     )
   })

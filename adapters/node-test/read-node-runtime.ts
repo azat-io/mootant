@@ -1,30 +1,36 @@
 import type { ExecFileException } from 'node:child_process'
 
+import { writeFileSync, readFileSync } from 'node:fs'
 import { execFile } from 'node:child_process'
-import { writeFileSync } from 'node:fs'
 import path from 'node:path'
 
-/**
- * Script that prints the version of Node and whether it strips TypeScript types
- * without flags.
- */
-const RUNTIME_PROBE =
-  'JSON.stringify([process.version, typeof process.features.typescript === "string"])'
+import { readNodeOptions } from '../shared/read-node-options'
+import { listFlagValues } from '../shared/list-flag-values'
+import { LOADER_FLAGS } from '../shared/loader-flags'
 
 /**
- * Script that prints whether Node compiles CommonJS modules through
- * `Module.prototype._compile` once a synchronous module hook is registered: it
- * patches `_compile`, registers a `load` hook that changes nothing and imports
- * the empty CommonJS file its argument names, by its real path, which is the
- * one `_compile` gets. Without `registerHooks` the test processes register no
- * synchronous hook, so `_compile` sees every CommonJS module and nothing is
- * imported. A failed import ends the script with an error.
+ * Script that writes to the file its argument names the version of Node and
+ * whether it strips TypeScript types without flags.
+ */
+const RUNTIME_PROBE =
+  'require("fs").writeFileSync(process.argv[1], JSON.stringify([process.version, typeof process.features.typescript === "string"]))'
+
+/**
+ * Script that writes to the file its second argument names whether Node
+ * compiles CommonJS modules through `Module.prototype._compile` once a
+ * synchronous module hook is registered: it patches `_compile`, registers a
+ * `load` hook that changes nothing and imports the empty CommonJS file its
+ * first argument names, by its real path, which is the one `_compile` gets.
+ * Without `registerHooks` the test processes register no synchronous hook, so
+ * `_compile` sees every CommonJS module and nothing is imported. A failed
+ * import ends the script with an error.
  */
 const COMPILE_PROBE = `
 let api = require('module')
-let probe = require('fs').realpathSync(process.argv[1])
+let fs = require('fs')
+let probe = fs.realpathSync(process.argv[1])
 if (typeof api.registerHooks !== 'function') {
-  console.log(true)
+  fs.writeFileSync(process.argv[2], 'true')
 } else {
   let compiles = false
   let compile = api.Module.prototype._compile
@@ -36,7 +42,7 @@ if (typeof api.registerHooks !== 'function') {
   }
   api.registerHooks({ load: (url, context, next) => next(url, context) })
   import(require('url').pathToFileURL(probe).href).then(() => {
-    console.log(compiles)
+    fs.writeFileSync(process.argv[2], String(compiles))
   })
 }
 `
@@ -48,9 +54,12 @@ if (typeof api.registerHooks !== 'function') {
  * synchronous module hook is registered, which some versions do not do, such as
  * Node 22.15 to 22.22.2 and 24.0 to 24.11.0. The last question goes to the
  * binary itself, without `NODE_OPTIONS`, whose loaders could make the import of
- * its empty CommonJS file fail or change; that file goes to the work directory.
- * The error of a binary that cannot answer names the question and gives what
- * the binary printed, else how it ended or why it did not start.
+ * its empty CommonJS file fail or change; that file goes to the work directory,
+ * and so do the answers (`askNode`). The error of a binary that cannot answer
+ * names the question and gives what the binary printed to its standard error,
+ * else how it ended or why it did not start; one that ends without an answer is
+ * told so, with the modules its `NODE_OPTIONS` loads, which can end it first,
+ * and what it printed.
  *
  * @param node - Path or name of the Node binary.
  * @param directory - Work directory of the run.
@@ -62,24 +71,22 @@ export async function readNodeRuntime(
   node: string,
   directory: string,
 ): Promise<{ typescript: boolean; compiles: boolean; version: string }> {
-  let [version, typescript] = JSON.parse(
-    await runNode(node, {
-      failure: `mootant cannot run Node at ${node}`,
-      flags: ['-p', RUNTIME_PROBE],
-      env: process.env,
-    }),
-  ) as [string, boolean]
+  let [version, typescript] = (await askNode(node, {
+    failure: `mootant cannot run Node at ${node}`,
+    answer: path.join(directory, 'runtime.json'),
+    flags: ['-e', RUNTIME_PROBE],
+    env: process.env,
+  })) as [string, boolean]
   let probe = path.join(directory, 'probe.cjs')
   writeFileSync(probe, '')
   let environment = { ...process.env }
   delete environment['NODE_OPTIONS']
-  let compiles = JSON.parse(
-    await runNode(node, {
-      failure: `mootant cannot ask Node at ${node} whether it compiles CommonJS modules through Module.prototype._compile`,
-      flags: ['-e', COMPILE_PROBE, probe],
-      env: environment,
-    }),
-  ) as boolean
+  let compiles = (await askNode(node, {
+    failure: `mootant cannot ask Node at ${node} whether it compiles CommonJS modules through Module.prototype._compile`,
+    answer: path.join(directory, 'compiles.json'),
+    flags: ['-e', COMPILE_PROBE, probe],
+    env: environment,
+  })) as boolean
   return { typescript, compiles, version }
 }
 
@@ -91,7 +98,7 @@ export async function readNodeRuntime(
  * @param run.flags - Arguments of the binary.
  * @param run.env - Environment variables of the process.
  * @param run.failure - Start of the error message.
- * @returns Standard output of the process.
+ * @returns Standard output and then standard error of the process, trimmed.
  * @throws {Error} When the binary cannot start or exits with an error, with its
  *   standard error, else how it ended or the reason it did not start.
  */
@@ -102,7 +109,7 @@ function runNode(
   return new Promise((resolve, reject) => {
     execFile(node, run.flags, { env: run.env }, (error, stdout, stderr) => {
       if (error === null) {
-        resolve(stdout)
+        resolve(`${stdout.trim()}\n${stderr.trim()}`.trim())
       } else {
         let printed = stderr.trim()
         reject(
@@ -113,6 +120,63 @@ function runNode(
       }
     })
   })
+}
+
+/**
+ * Runs a Node binary with a script that writes its answer, as JSON, to the file
+ * it gets as its last argument, and reads that answer. A file carries it, not
+ * the standard output, where the modules the binary loads first can print
+ * before and after the answer, replace `console.log` or fill the pipe.
+ *
+ * @param node - Path or name of the Node binary.
+ * @param question - Arguments, environment, answer file and the start of the
+ *   error message.
+ * @param question.answer - File the script writes its answer to.
+ * @param question.flags - Arguments of the binary before that file.
+ * @param question.env - Environment variables of the process.
+ * @param question.failure - Start of the error message.
+ * @returns The answer.
+ * @throws {Error} When the binary cannot start, exits with an error or ends
+ *   without an answer.
+ */
+async function askNode(
+  node: string,
+  question: {
+    env: NodeJS.ProcessEnv
+    failure: string
+    flags: string[]
+    answer: string
+  },
+): Promise<unknown> {
+  let printed = await runNode(node, {
+    ...question,
+    flags: [...question.flags, question.answer],
+  })
+  try {
+    return JSON.parse(readFileSync(question.answer, 'utf8'))
+  } catch {
+    throw new Error(
+      `${question.failure}: ${describeNoAnswer(printed, question.env['NODE_OPTIONS'])}`,
+    )
+  }
+}
+
+/**
+ * Tells how a Node process that exited without an error gave no answer.
+ *
+ * @param printed - What the process printed.
+ * @param nodeOptions - `NODE_OPTIONS` of the process, whose modules can end it
+ *   before its script answers.
+ * @returns That it ended without an answer, the modules `NODE_OPTIONS` loads,
+ *   to check, when it loads any, and what it printed.
+ */
+function describeNoAnswer(printed: string, nodeOptions = ''): string {
+  let modules = listFlagValues(readNodeOptions(nodeOptions), LOADER_FLAGS)
+  let advice =
+    modules.length === 0 ?
+      ''
+    : `; check the modules that NODE_OPTIONS loads: ${modules.join(', ')}`
+  return `it ended without an answer${advice}${printed === '' ? '' : `; it printed: ${printed}`}`
 }
 
 /**
