@@ -121,6 +121,17 @@ let compileCacheRoot = path.resolve(
 )
 
 /**
+ * Root of a fixture project whose Vitest projects get a Vite server of their
+ * own in several ways. Its configuration `vitest.vm.ts` declares one project,
+ * with its own root, on the `vmThreads` pool; in `vitest.inject.ts` a plugin
+ * adds the project `injected` as Vitest starts.
+ */
+let projectsRoot = path.resolve(
+  import.meta.dirname,
+  '../../fixtures/equivalence/projects',
+)
+
+/**
  * Summarizes a verdict for comparison.
  *
  * @param result - Verdict of a mutant.
@@ -402,6 +413,40 @@ describe('vitestAdapter', () => {
     expect(quick.results.map(summarizeVerdict)).toStrictEqual([
       'src/sum.ts | arithmetic-operator | left - right | Survived | isolated | batch-survivor | -',
     ])
+  }, 30_000)
+
+  it('rejects an unsupported setting of a project with a Vite server of its own', async () => {
+    await expect(
+      runMutants({
+        builtIns: createBuiltIns(
+          'vitest',
+          vitestAdapter({ config: 'vitest.vm.ts' }),
+        ),
+        paths: ['packages/a/src'],
+        cwd: projectsRoot,
+        concurrency: 2,
+        cache: false,
+      }),
+    ).rejects.toThrow(
+      'mootant needs the forks or threads pool; project "a" uses the vmThreads pool.',
+    )
+  }, 30_000)
+
+  it('rejects a project that a plugin adds as Vitest starts', async () => {
+    await expect(
+      runMutants({
+        builtIns: createBuiltIns(
+          'vitest',
+          vitestAdapter({ config: 'vitest.inject.ts' }),
+        ),
+        paths: ['shared/src'],
+        cwd: projectsRoot,
+        concurrency: 2,
+        cache: false,
+      }),
+    ).rejects.toThrow(
+      'Vitest did not hand project "injected" to mootant, as happens to projects that plugins add with injectTestProjects; set vitestAdapter({ config }) to a configuration without them.',
+    )
   }, 30_000)
 
   it('runs a unit once more when a test running out of time or a failed suite hook kept its tests from reaching the mutant, and takes the verdict of that run', async () => {

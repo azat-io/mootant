@@ -17,6 +17,7 @@ import path from 'node:path'
 
 import type { AdapterContext } from '../../../types/adapter/adapter-context'
 
+import { checkProjectsReached } from '../../../adapters/vitest/check-projects-reached'
 import { installMutantRuntime } from '../../../core/runtime/install-mutant-runtime'
 import { startVitestSession } from '../../../adapters/vitest/start-vitest-session'
 import { checkVitestCopy } from '../../../adapters/vitest/check-vitest-copy'
@@ -32,6 +33,10 @@ vi.mock(import('../../../adapters/vitest/detect-vitest'), () => ({
 
 vi.mock(import('../../../adapters/vitest/check-vitest-copy'), () => ({
   checkVitestCopy: vi.fn(),
+}))
+
+vi.mock(import('../../../adapters/vitest/check-projects-reached'), () => ({
+  checkProjectsReached: vi.fn(() => null),
 }))
 
 vi.mock(import('../../../adapters/vitest/run-dry'), () => ({
@@ -174,6 +179,7 @@ describe('startVitestSession', () => {
       files: [],
     })
     let [handle] = vi.mocked(runDry).mock.calls[0]!
+    let [projects, reached] = vi.mocked(checkProjectsReached).mock.lastCall!
     let worker = handle.state.pool.createPoolWorker({
       distPath: '/vitest/dist',
       execArgv: [],
@@ -188,6 +194,8 @@ describe('startVitestSession', () => {
       handle.state.environment,
     )
     expect(handle.vitest).toBe(vitest)
+    expect(projects).toBe(vitest.projects)
+    expect(reached).toBe(handle.state.reached)
     expect(vitest.config.sequence.sequencer).not.toBe(BaseSequencer)
     expect(installMutantRuntime().coverage).toBe(handle.state.outside)
     /**
@@ -378,6 +386,17 @@ describe('startVitestSession', () => {
 
     await expect(startVitestSession(context, {})).rejects.toThrow(
       'browser mode',
+    )
+    expect(vitest.close).toHaveBeenCalledExactlyOnceWith()
+  })
+
+  it('closes Vitest when it did not hand a project to the plugin', async () => {
+    vi.mocked(checkProjectsReached).mockReturnValueOnce(
+      'Vitest did not hand project "a" to mootant.',
+    )
+
+    await expect(startVitestSession(context, {})).rejects.toThrow(
+      'Vitest did not hand project "a" to mootant.',
     )
     expect(vitest.close).toHaveBeenCalledExactlyOnceWith()
   })

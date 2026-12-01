@@ -1,4 +1,5 @@
 import type { TestProject } from 'vitest/node'
+import type { Plugin } from 'vitest/config'
 
 import { describe, expect, it, vi } from 'vitest'
 
@@ -88,5 +89,24 @@ describe('createMootantPlugin', () => {
 
     expect(plugin).toMatchObject({ name: 'mootant', enforce: 'pre' })
     expect(configureProject).toHaveBeenCalledWith(project, state)
+    expect(state.reached.size).toBe(1)
+    expect(state.reached.has(project)).toBe(true)
+  })
+
+  it('adds itself without its server hook to projects with a Vite server of their own', () => {
+    let { context, state } = setup()
+    let plugin = createMootantPlugin(context, state)
+    let own = { plugins: [] as Plugin[], environments: {} }
+    let hook = plugin.configureServer as (server: { config: object }) => void
+    hook({ config: { test: { resolvedProjects: [{ viteConfig: own }] } } })
+
+    expect(own.plugins).toStrictEqual([
+      {
+        configureVitest: plugin.configureVitest,
+        transform: plugin.transform,
+        name: 'mootant',
+        enforce: 'pre',
+      },
+    ])
   })
 })

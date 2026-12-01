@@ -21,6 +21,7 @@ export function createVitestSessionState(): VitestSessionState {
     mismatched: new Set(),
     instrumented: true,
     outside: new Set(),
+    reached: new Set(),
     spawns: new Map(),
     served: new Set(),
     environment: {},

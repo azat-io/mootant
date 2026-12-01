@@ -5,6 +5,7 @@ import type { AdapterContext } from '../../types/adapter/adapter-context'
 import type { VitestSessionState } from './types/vitest-session-state'
 
 import { resolveSwitchedText } from '../../core/instrument/resolve-switched-text'
+import { addPluginToProjects } from './add-plugin-to-projects'
 import { indexSwitchedFiles } from './index-switched-files'
 import { getSwitchablePath } from './get-switchable-path'
 import { configureProject } from './configure-project'
@@ -18,7 +19,10 @@ import { getFileKey } from './get-file-key'
  * found changed. Virtual modules and ids with a query, such as `?raw`, are left
  * as they are, except the external script of a Vue component. Vue and Svelte
  * components are switched before their framework plugin compiles them. Each
- * Vitest project is configured for mootant's runner when Vitest starts.
+ * Vitest project is configured for mootant's runner when Vitest starts. As the
+ * root Vite server starts (`configureServer`), the plugin adds itself without
+ * that hook to the configuration of every project with a Vite server of its own
+ * (`addPluginToProjects`).
  *
  * @param context - Context of the session; its files are read on first use.
  * @param state - Session state shared with the plugin.
@@ -28,7 +32,7 @@ export function createMootantPlugin(
   context: AdapterContext,
   state: VitestSessionState,
 ): Plugin {
-  return {
+  let plugin: Plugin = {
     transform: {
       handler(code, id) {
         let file = getSwitchablePath(id)
@@ -51,9 +55,16 @@ export function createMootantPlugin(
       order: 'pre',
     },
     configureVitest({ project }: { project: TestProject }) {
+      state.reached.add(project)
       configureProject(project, state)
     },
     name: 'mootant',
     enforce: 'pre',
+  }
+  return {
+    ...plugin,
+    configureServer(server) {
+      addPluginToProjects(server.config, plugin)
+    },
   }
 }

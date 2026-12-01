@@ -1,4 +1,4 @@
-import type { Vitest } from 'vitest/node'
+import type { TestProject, Vitest } from 'vitest/node'
 
 import type { AdapterContext } from '../../../types/adapter/adapter-context'
 import type { SwitchedFile } from '../../../types/adapter/switched-file'
@@ -27,6 +27,11 @@ export interface VitestSessionState {
    * process, by process id (`createForksPool`).
    */
   spawns: Map<number, number>
+
+  /**
+   * Vitest projects that Vitest handed to the plugin to set up.
+   */
+  reached: Set<TestProject>
 
   /**
    * Real paths of the module ids the plugin has seen, by id.

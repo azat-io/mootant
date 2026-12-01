@@ -18,6 +18,7 @@ import type { AdapterContext } from '../../types/adapter/adapter-context'
 import { installMutantRuntime } from '../../core/runtime/install-mutant-runtime'
 import { createInterleavedSequencer } from './create-interleaved-sequencer'
 import { readPreforkSwitch } from '../shared/read-prefork-switch'
+import { checkProjectsReached } from './check-projects-reached'
 import { createOutputReporter } from './create-output-reporter'
 import { dropSignalListeners } from './drop-signal-listeners'
 import { createMootantPlugin } from './create-mootant-plugin'
@@ -50,10 +51,10 @@ import { runDry } from './run-dry'
  * @param options - Options of the adapter.
  * @returns Session whose methods run the tests.
  * @throws {Error} When Vitest is missing or not version 5, when mootant would
- *   load another copy of Vitest, when a project uses an unsupported setting, or
- *   when no test file matches the include patterns, which Vitest itself would
- *   pass, since mootant runs it with `passWithNoTests` for the units it
- *   filters.
+ *   load another copy of Vitest, when a project uses an unsupported setting or
+ *   was not handed to mootant's plugin, or when no test file matches the
+ *   include patterns, which Vitest itself would pass, since mootant runs it
+ *   with `passWithNoTests` for the units it filters.
  */
 export async function startVitestSession(
   context: AdapterContext,
@@ -84,6 +85,7 @@ export async function startVitestSession(
     mismatched: new Set(),
     instrumented: true,
     outside: new Set(),
+    reached: new Set(),
     served: new Set(),
     environment: {},
     keys: new Map(),
@@ -133,9 +135,11 @@ export async function startVitestSession(
     ),
   )
   instance = vitest
-  if (state.error !== null) {
+  let problem =
+    state.error ?? checkProjectsReached(vitest.projects, state.reached)
+  if (problem !== null) {
     await vitest.close()
-    throw new Error(state.error)
+    throw new Error(problem)
   }
   if ((await vitest.globTestSpecifications()).length === 0) {
     await vitest.close()

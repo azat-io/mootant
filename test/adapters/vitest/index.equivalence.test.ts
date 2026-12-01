@@ -87,7 +87,7 @@ interface Row {
  *
  * @param directory - Root of the fixture project.
  * @param files - Source files the untouched copy relates its tests to.
- * @param options - How the reference runs.
+ * @param options - What the runs test and how the reference runs.
  * @param options.separate - Whether the reference runs every copy in its own
  *   Vitest run and counts every error of that run, teardown included.
  * @param options.config - Text of the Vitest configuration of the shared
@@ -95,6 +95,7 @@ interface Row {
  * @param options.hangs - Tells the mutants a plain run never finishes with,
  *   such as a synchronous endless loop; the reference leaves them out as
  *   `hangs`.
+ * @param options.paths - Paths whose mutants the runs test, `src` by default.
  * @returns Both runs, whether the untouched copy passed, and a row per mutant.
  */
 async function runAllPaths(
@@ -103,6 +104,7 @@ async function runAllPaths(
   options: {
     hangs?(result: MutantResult): boolean
     separate?: boolean
+    paths?: string[]
     config?: string
   } = {},
 ): Promise<{
@@ -111,22 +113,27 @@ async function runAllPaths(
   original: boolean
   rows: Row[]
 }> {
-  let { hangs = () => false, separate = false, config } = options
+  let {
+    hangs = () => false,
+    separate = false,
+    paths = ['src'],
+    config,
+  } = options
   let builtIns = createBuiltIns('vitest', vitestAdapter())
   let isolated = await runMutants({
     cwd: directory,
-    paths: ['src'],
     concurrency: 2,
     cache: false,
     builtIns,
+    paths,
   })
   let fast = await runMutants({
     cwd: directory,
-    paths: ['src'],
     concurrency: 2,
     cache: false,
     fast: true,
     builtIns,
+    paths,
   })
   let reference = await runReferenceMutants(
     directory,
@@ -1190,4 +1197,31 @@ describe('vitestAdapter', () => {
       'NoCoverage',
     ])
   }, 60_000)
+
+  it('agrees with mutants applied by hand in Vitest projects with a Vite server of their own', async () => {
+    /**
+     * Vitest gives a Vite server of its own to the projects `a` (a folder of
+     * `packages/*`), `b` (a configuration file in such a folder), `rooted` (its
+     * own root) and `plugged` (its own plugins); only `shared` runs on the root
+     * server. The tests of `a` miss two mutants.
+     */
+    let files = [
+      'packages/a/src/adult.ts',
+      'packages/b/src/multiply.ts',
+      'plugged/src/divide.ts',
+      'rooted/src/subtract.ts',
+      'shared/src/add.ts',
+    ]
+    let { original, isolated, fast, rows } = await runAllPaths(
+      path.join(equivalenceRoot, 'projects'),
+      files,
+      { separate: true, paths: files },
+    )
+
+    expect(original).toBe(true)
+    expect(isolated.diagnostics).toStrictEqual([])
+    expect(fast.diagnostics).toStrictEqual([])
+    expectAgreement(rows)
+    expect(getKilledFiles(rows)).toStrictEqual(new Set(files))
+  }, 120_000)
 })
