@@ -1,6 +1,6 @@
+import { ChildProcess, execFileSync, spawn } from 'node:child_process'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { writeFile, mkdtemp, rm } from 'node:fs/promises'
-import { execFileSync } from 'node:child_process'
 import * as moduleApi from 'node:module'
 import { pathToFileURL } from 'node:url'
 import { existsSync } from 'node:fs'
@@ -8,6 +8,11 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 
 import { readNodeRuntime } from '../../../adapters/node-test/read-node-runtime'
+
+vi.mock(import('node:child_process'), async importOriginal => {
+  let actual = await importOriginal()
+  return { ...actual, spawn: vi.fn(actual.spawn) as never }
+})
 
 /**
  * Directory of the current test.
@@ -30,6 +35,14 @@ let printing = path.resolve(
 let ending = path.resolve(
   import.meta.dirname,
   '../../fixtures/node-test/preloads/exit.cjs',
+)
+
+/**
+ * Module for `NODE_OPTIONS` that prints two megabytes to each stream.
+ */
+let flooding = path.resolve(
+  import.meta.dirname,
+  '../../fixtures/node-test/preloads/flood.cjs',
 )
 
 /**
@@ -148,6 +161,15 @@ describe('readNodeRuntime', () => {
       compiles: await observeCompile(),
       version: process.version,
     })
+  })
+
+  it('reads the answers when a module that NODE_OPTIONS loads prints megabytes', async () => {
+    directory = await mkdtemp(path.join(tmpdir(), 'mootant-runtime-'))
+    vi.stubEnv('NODE_OPTIONS', `--require=${JSON.stringify(flooding)}`)
+
+    await expect(
+      readNodeRuntime(process.execPath, directory),
+    ).resolves.toMatchObject({ version: process.version })
   })
 
   it('asks Node itself whether CommonJS compiles, without NODE_OPTIONS', async () => {
@@ -273,6 +295,49 @@ describe('readNodeRuntime', () => {
       new Error(
         `mootant cannot ask Node at ${node} whether it compiles CommonJS modules through Module.prototype._compile: it ended without an answer`,
       ),
+    )
+  })
+
+  it('keeps only the end of what a binary printed', async () => {
+    directory = await mkdtemp(path.join(tmpdir(), 'mootant-runtime-'))
+    vi.stubEnv('NODE_OPTIONS', undefined)
+    let chatty = await writeNode(
+      `exec "${process.execPath}" -e "process.stdout.write('start' + 'a'.repeat(5000) + 'end')"`,
+    )
+
+    await expect(readNodeRuntime(chatty, directory)).rejects.toThrow(
+      new Error(
+        `mootant cannot run Node at ${chatty}: it ended without an answer; it printed: ...${'a'.repeat(4093)}end`,
+      ),
+    )
+
+    let failing = await writeNode(
+      `exec "${process.execPath}" -e "process.stderr.write('a'.repeat(5000) + 'the cause'); process.exit(1)"`,
+    )
+
+    await expect(readNodeRuntime(failing, directory)).rejects.toThrow(
+      new Error(
+        `mootant cannot run Node at ${failing}: ...${'a'.repeat(4087)}the cause`,
+      ),
+    )
+  })
+
+  it('rejects when file descriptors run out before the process has streams', async () => {
+    directory = await mkdtemp(path.join(tmpdir(), 'mootant-runtime-'))
+    vi.mocked(spawn).mockImplementationOnce(() => {
+      let child = new ChildProcess()
+      process.nextTick(() => {
+        child.emit(
+          'error',
+          Object.assign(new Error('spawn node EMFILE'), { code: 'EMFILE' }),
+        )
+        child.emit('close', -24, null)
+      })
+      return child
+    })
+
+    await expect(readNodeRuntime('node', directory)).rejects.toThrow(
+      new Error('mootant cannot run Node at node: spawn node EMFILE'),
     )
   })
 

@@ -1,12 +1,19 @@
-import type { ExecFileException } from 'node:child_process'
+import type { Readable } from 'node:stream'
 
 import { writeFileSync, readFileSync } from 'node:fs'
-import { execFile } from 'node:child_process'
+import { spawn } from 'node:child_process'
 import path from 'node:path'
 
 import { readNodeOptions } from '../shared/read-node-options'
 import { listFlagValues } from '../shared/list-flag-values'
 import { LOADER_FLAGS } from '../shared/loader-flags'
+
+/**
+ * Characters that the error of a probe keeps of each stream the process prints
+ * to: the last ones, since the modules it loads first can print without end and
+ * a crash prints its error last.
+ */
+const KEPT_OUTPUT = 4096
 
 /**
  * Script that writes to the file its argument names the version of Node and
@@ -91,30 +98,43 @@ export async function readNodeRuntime(
 }
 
 /**
- * Runs a Node binary and gives what it printed.
+ * Runs a Node binary and gives what it printed. Only the end of each stream is
+ * kept (`keepEnd`), so the modules it loads first can print any amount without
+ * stopping it or filling memory.
  *
  * @param node - Path or name of the Node binary.
  * @param run - Arguments, environment and the start of the error message.
  * @param run.flags - Arguments of the binary.
  * @param run.env - Environment variables of the process.
  * @param run.failure - Start of the error message.
- * @returns Standard output and then standard error of the process, trimmed.
- * @throws {Error} When the binary cannot start or exits with an error, with its
- *   standard error, else how it ended or the reason it did not start.
+ * @returns The end of the standard output and then of the standard error of the
+ *   process.
+ * @throws {Error} When the binary cannot start or exits with an error, with the
+ *   end of its standard error, else how it ended or the reason it did not
+ *   start.
  */
 function runNode(
   node: string,
   run: { env: NodeJS.ProcessEnv; failure: string; flags: string[] },
 ): Promise<string> {
   return new Promise((resolve, reject) => {
-    execFile(node, run.flags, { env: run.env }, (error, stdout, stderr) => {
-      if (error === null) {
-        resolve(`${stdout.trim()}\n${stderr.trim()}`.trim())
+    let child = spawn(node, run.flags, {
+      stdio: ['ignore', 'pipe', 'pipe'],
+      env: run.env,
+    })
+    child.on('error', error => {
+      reject(new Error(`${run.failure}: ${error.message}`))
+    })
+    let stdout = keepEnd(child.stdout)
+    let stderr = keepEnd(child.stderr)
+    child.on('close', (code, signal) => {
+      if (code === 0) {
+        resolve(`${stdout()}\n${stderr()}`.trim())
       } else {
-        let printed = stderr.trim()
+        let printed = stderr()
         reject(
           new Error(
-            `${run.failure}: ${printed === '' ? describeFailure(error) : printed}`,
+            `${run.failure}: ${printed === '' ? describeFailure(code, signal) : printed}`,
           ),
         )
       }
@@ -180,17 +200,36 @@ function describeNoAnswer(printed: string, nodeOptions = ''): string {
 }
 
 /**
+ * Reads what a process prints to a stream and keeps only its last `KEPT_OUTPUT`
+ * characters.
+ *
+ * @param stream - Standard output or standard error of the process; missing
+ *   when `spawn` ran out of file descriptors before it made the streams, and
+ *   then the process emits `error` on the next tick.
+ * @returns Gives the kept text, trimmed, after `...` when its start was
+ *   dropped.
+ */
+function keepEnd(stream: undefined | Readable): () => string {
+  let kept = ''
+  stream?.setEncoding('utf8')
+  stream?.on('data', (text: string) => {
+    kept = `${kept}${text}`.slice(-KEPT_OUTPUT - 1)
+  })
+  return () => (kept.length > KEPT_OUTPUT ? `...${kept.slice(1)}` : kept).trim()
+}
+
+/**
  * Tells how a Node process that printed nothing to its standard error failed.
  *
- * @param error - Error of `execFile`.
- * @returns The signal or exit code that ended the process, or the reason it did
- *   not start.
+ * @param code - Exit code, or null when a signal ended the process.
+ * @param signal - Signal that ended the process, or null.
+ * @returns The signal or exit code that ended the process.
  */
-function describeFailure(error: ExecFileException): string {
-  if (typeof error.signal === 'string') {
-    return `it was stopped by ${error.signal}`
-  }
-  return typeof error.code === 'number' ?
-      `it exited with code ${error.code}`
-    : error.message
+function describeFailure(
+  code: number | null,
+  signal: NodeJS.Signals | null,
+): string {
+  return code === null ?
+      `it was stopped by ${signal}`
+    : `it exited with code ${code}`
 }
