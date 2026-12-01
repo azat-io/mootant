@@ -17,20 +17,33 @@ const WIDE_PATTERN =
 const ZERO_WIDTH_PATTERN = /^[\p{Cc}\p{Cf}\p{Mn}]+$/u
 
 /**
+ * A character other than printable ASCII. Text without one takes a column per
+ * character. Searching for one such character, unlike matching the whole text,
+ * cannot overflow the regular expression stack of Node.js 20 to 24 on text of
+ * millions of characters.
+ */
+const NOT_PRINTABLE_ASCII_PATTERN = /[^\u{20}-\u{7E}]/u
+
+/**
  * Splits text into the characters people see.
  */
 let segmenter = new Intl.Segmenter()
 
 /**
  * Counts the terminal columns a text takes, ignoring color codes, so columns
- * with Chinese, Japanese, Korean text or emoji line up.
+ * with Chinese, Japanese, Korean text or emoji line up. Printable ASCII, the
+ * common case, is counted by its length without splitting it into graphemes.
  *
  * @param text - Text, possibly with colors.
  * @returns Columns of the text.
  */
 export function getDisplayWidth(text: string): number {
+  let plain = stripAnsi(text)
+  if (!NOT_PRINTABLE_ASCII_PATTERN.test(plain)) {
+    return plain.length
+  }
   let width = 0
-  let graphemes = splitGraphemes(stripAnsi(text))
+  let graphemes = splitGraphemes(plain)
   for (let grapheme of graphemes) {
     width += getGraphemeWidth(grapheme)
   }
