@@ -3,6 +3,7 @@ import type { WorkerChannel } from '../types/worker-channel'
 import type { VmSide } from '../types/vm-side'
 
 import { createEnvironmentProxy } from '../../shared/create-environment-proxy'
+import { CI_RUN_VARIABLES } from '../../../core/cache/ci-run-variables'
 import { RUNTIME_GLOBAL } from '../../../core/runtime/runtime-global'
 
 /**
@@ -93,8 +94,9 @@ export function installVmSide(input: VmSideInput): void {
     record: name => {
       seen.add(name)
     },
+    byName: CI_RUN_VARIABLES,
     ignored: new Set(),
-    listing: false,
+    listing: null,
   })
 
   runtime.active = unit.mutant

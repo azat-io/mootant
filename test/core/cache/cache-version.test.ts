@@ -5,7 +5,7 @@ import { CACHE_VERSION } from '../../../core/cache/cache-version'
 
 describe('CACHE_VERSION', () => {
   it('names the version in the cache file name', () => {
-    expect(CACHE_VERSION).toBe(8)
-    expect(getCachePath('/p')).toMatch(/run-v8\.json$/u)
+    expect(CACHE_VERSION).toBe(9)
+    expect(getCachePath('/p')).toMatch(/run-v9\.json$/u)
   })
 })

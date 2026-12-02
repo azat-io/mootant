@@ -50,4 +50,15 @@ describe('listVariableHashes', () => {
     expect(hashAll({ OTHER: 'x', NEW: '' })).not.toBe(first)
     expect(hashAll({})).not.toBe(first)
   })
+
+  it('keeps the variables of a CI run in *, as the configuration of the test runner may read them', () => {
+    let first = hashAll({ INVOCATION_ID: '1', GITHUB_RUN_ID: '1', OTHER: 'x' })
+
+    expect(
+      hashAll({ INVOCATION_ID: '1', GITHUB_RUN_ID: '2', OTHER: 'x' }),
+    ).not.toBe(first)
+    expect(
+      hashAll({ INVOCATION_ID: '2', GITHUB_RUN_ID: '1', OTHER: 'x' }),
+    ).not.toBe(first)
+  })
 })

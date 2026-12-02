@@ -1,5 +1,6 @@
 import type { EnvironmentProxyState } from './types/environment-proxy-state'
 
+import { CI_RUN_VARIABLES } from '../../core/cache/ci-run-variables'
 import { createEnvironmentProxy } from './create-environment-proxy'
 import { ENVIRONMENT_SLOT } from './environment-slot'
 import { trackSpawners } from './track-spawners'
@@ -45,15 +46,19 @@ interface EnvironmentSlot extends EnvironmentProxyState {
  * `process.env` by name but lists the variables behind it. Reading a variable,
  * asking whether it exists or for its descriptor reports its name; listing the
  * variables, as spreading them does, reports `*`, since the code may depend on
- * all of them, and the names read in the same synchronous run after it are part
- * of that listing and are not reported, so variables left out of `*` do not
- * come back by name. Starting a child process that gets the variables of the
- * process reports `*` too, since Node may pass them on without reading
- * `process.env` (`trackSpawners`). A promisified `execFile` or `exec` made
- * before the first call, which Node keeps and hands out again, starts processes
- * without the wrappers, so then every receiver gets `*` at once. Variables
- * Node's module loader reads and those the test runner names as ignored are
- * never reported. Writes go through unchanged and report nothing.
+ * all of them, and the descriptors and values the listing reads one by one are
+ * part of it and are not reported, so variables left out of `*` do not come
+ * back by name, while a variable read by name right after still is
+ * (`createEnvironmentProxy`). Starting a child process that gets the variables
+ * of the process reports `*` too, since Node may pass them on without reading
+ * `process.env` (`trackSpawners`); when Node does read them, it lists them.
+ * Reads a listing defers until it goes through every name are reported to the
+ * receiver they were made for before the next one takes over. A promisified
+ * `execFile` or `exec` made before the first call, which Node keeps and hands
+ * out again, starts processes without the wrappers, so then every receiver gets
+ * `*` at once. Variables Node's module loader reads and those the test runner
+ * names as ignored are never reported. Writes go through unchanged and report
+ * nothing.
  *
  * @param options - Holder of `metaEnv`, if any, and the variables to ignore;
  *   the ignored ones of the latest call apply.
@@ -69,13 +74,21 @@ export function trackEnvironment(
   let slot = global[ENVIRONMENT_SLOT]
   if (slot === undefined) {
     slot = {
+      byName: CI_RUN_VARIABLES,
       ignored: new Set(),
       real: process.env,
-      listing: false,
+      listing: null,
       record: null,
     }
     global[ENVIRONMENT_SLOT] = slot
     process.env = createEnvironmentProxy(slot.real, slot) as NodeJS.ProcessEnv
+  }
+  let { listing } = slot
+  if (listing !== null) {
+    for (let name of listing.deferred) {
+      slot.record?.(name)
+    }
+    listing.deferred = []
   }
   let early = trackSpawners(slot.real, record)
   slot.ignored = new Set([...LOADER_VARIABLES, ...options.ignored])

@@ -38,9 +38,9 @@ const INSPECT_OPTIONS = {
  * and the files of every project (`addProjectFiles`); the resolved settings of
  * every project that change verdicts (`describeProjectSettings`); and the
  * hashes of the environment variables the workers of each project saw, with `*`
- * for all of them but those that change from shell to shell, and of the values
- * of `provide` and `define` of each project (`hashValues`), which count only
- * for the test files that read them.
+ * for all of them but those that change from one shell to another or only tell
+ * which CI run it is, and of the values of `provide` and `define` of each
+ * project (`hashValues`), which count only for the test files that read them.
  *
  * @param vitest - Vitest instance of the session.
  * @param variables - Hashes of the environment variables of each project's

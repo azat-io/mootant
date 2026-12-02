@@ -1671,6 +1671,13 @@ describe('runMutants', () => {
             'Reused the dry run of an earlier run, as nothing it depended on changed, so the test runner did not start.',
           ],
         ])
+
+        vi.stubEnv('GITHUB_RUN_ID', 'other')
+
+        await expect(getMiss()).resolves.toStrictEqual([
+          true,
+          [missed('an environment variable changed')],
+        ])
       } finally {
         /* Cspell:disable-next-line */
         vi.unstubAllEnvs()

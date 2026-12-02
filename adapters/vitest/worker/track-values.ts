@@ -87,7 +87,8 @@ export function trackValues(
         created.record(`${VALUE_PREFIXES.provide}${name}`)
       },
       ignored: new Set(['mootant']),
-      listing: false,
+      byName: new Set(),
+      listing: null,
     })
     state.ctx.providedContext = state.providedContext
     let defines = [

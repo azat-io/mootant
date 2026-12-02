@@ -74,9 +74,10 @@ let runtimeFixture = path.resolve(
  * read and adds and removes a file of a directory it lists
  * (`test/golden.test.ts`), one copies a fixture directory with `cpSync` and
  * lists a directory it creates with `mkdirSync` when missing
- * (`test/copy.test.ts`), and one reads values Vite's `define` and a global
- * setup file's `provide` take from environment variables
- * (`test/config.test.ts`).
+ * (`test/copy.test.ts`), one reads values Vite's `define` and a global setup
+ * file's `provide` take from environment variables (`test/config.test.ts`), and
+ * one reads `GITHUB_SHA` right after it lists the environment variables
+ * (`test/stamp.test.ts`).
  */
 let effectsFixture = path.resolve(
   import.meta.dirname,
@@ -194,12 +195,15 @@ let volatileFixture = path.resolve(
  */
 let variables = Object.fromEntries(
   [
+    'GITHUB_RUN_NUMBER',
     'TERM_SESSION_ID',
     'MOOTANT_PROVIDE',
     'MOOTANT_TIMEOUT',
     'MOOTANT_FIXTURE',
     'MOOTANT_DEFINE',
+    'GITHUB_RUN_ID',
     'MOOTANT_CHILD',
+    'GITHUB_SHA',
     'OLDPWD',
     'SHLVL',
   ].map(name => [name, process.env[name]]),
@@ -1197,11 +1201,20 @@ describe('vitestAdapter', () => {
       'src/copy.ts',
       'src/golden.ts',
       'src/listing.ts',
+      'src/stamp.ts',
     ]
-    let readers = ['src/child.ts', 'src/config.ts', 'src/listing.ts']
+    let readers = [
+      'src/child.ts',
+      'src/config.ts',
+      'src/listing.ts',
+      'src/stamp.ts',
+    ]
     process.env['MOOTANT_PROVIDE'] = 'p'
     process.env['MOOTANT_DEFINE'] = 'd'
     process.env['MOOTANT_CHILD'] = 'a'
+    process.env['GITHUB_RUN_NUMBER'] = '1'
+    process.env['GITHUB_RUN_ID'] = '1'
+    process.env['GITHUB_SHA'] = '1'.repeat(40)
     let first = await run(root)
     let unchanged = await run(root)
 
@@ -1219,12 +1232,27 @@ describe('vitestAdapter', () => {
 
     expect(splitCached(volatile.result).ran).toStrictEqual([])
 
+    let replayed = await run(root, { replay: true })
+    process.env['GITHUB_RUN_NUMBER'] = '2'
+    process.env['GITHUB_RUN_ID'] = '2'
+    let ci = await run(root, { replay: true })
+
+    expect(replayed.result.runs).toStrictEqual({})
+    expect(ci.result.runs).toMatchObject({ dry: 1 })
+    expect(splitCached(ci.result).ran).toStrictEqual([])
+
+    process.env['GITHUB_SHA'] = '2'.repeat(40)
+    let commit = await run(root)
+
+    expect(splitCached(commit.result).ran).toStrictEqual(['src/stamp.ts'])
+
     process.env['MOOTANT_CHILD'] = 'b'
     let child = await run(root)
 
     expect(splitCached(child.result).ran).toStrictEqual([
       'src/child.ts',
       'src/listing.ts',
+      'src/stamp.ts',
     ])
 
     await writeFile(

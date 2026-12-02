@@ -34,6 +34,26 @@ describe('indexEnvironmentHashes', () => {
     ])
   })
 
+  it('leaves the variables CI changes on every run out of the hash of all of them', () => {
+    let hashes = indexEnvironmentHashes(
+      [
+        ['GITHUB_RUN_NUMBER', 'n'],
+        ['GITHUB_RUN_ID', 'r'],
+        ['GITHUB_SHA', 's'],
+        ['A', 'a'],
+      ],
+      [],
+    )
+
+    expect(hashes).toStrictEqual({
+      '*': createDigest([['A', 'a']]),
+      GITHUB_RUN_NUMBER: 'n',
+      GITHUB_RUN_ID: 'r',
+      GITHUB_SHA: 's',
+      A: 'a',
+    })
+  })
+
   it('hashes no variables at all', () => {
     expect(indexEnvironmentHashes([], [])).toStrictEqual({
       '*': createDigest([]),

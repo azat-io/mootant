@@ -24,6 +24,7 @@ describe('trackEnvironment', () => {
       },
     )
     process.env['MOOTANT_SET'] = 'value'
+    process.env['GITHUB_SHA'] = 'commit'
 
     expect(process.env['MOOTANT_SET']).toBe('value')
     expect('MOOTANT_HAS' in process.env).toBe(false)
@@ -42,7 +43,8 @@ describe('trackEnvironment', () => {
     expect(Object.entries(process.env).length).toBeGreaterThan(0)
     expect(JSON.stringify(process.env)).toContain('MOOTANT_SET')
     expect(process.env['MOOTANT_SET']).toBe('value')
-    expect(names).toStrictEqual(['*', '*', '*', '*'])
+    expect(process.env['GITHUB_SHA']).toBe('commit')
+    expect(names).toStrictEqual(['*', '*', '*', '*', 'GITHUB_SHA'])
 
     await nextRun()
     names.length = 0
@@ -60,6 +62,7 @@ describe('trackEnvironment', () => {
     expect(names).toStrictEqual(['MOOTANT_SET'])
 
     delete process.env['MOOTANT_SET']
+    delete process.env['GITHUB_SHA']
   })
 
   it('reports all variables when a child process gets those of the worker', async () => {
@@ -89,6 +92,17 @@ describe('trackEnvironment', () => {
     expect(new Set(names)).toStrictEqual(new Set(['*']))
 
     names.length = 0
+
+    expect(String(execFileSync(node, ['-e', '0']))).toBe('')
+
+    let run = process.env['GITHUB_RUN_ID']
+
+    expect(run === undefined || typeof run === 'string').toBe(true)
+    expect(names.at(-1)).toBe('GITHUB_RUN_ID')
+    expect(new Set(names.slice(0, -1))).toStrictEqual(new Set(['*']))
+
+    await nextRun()
+    names.length = 0
     let execute = Reflect.get(childProcess.execFile, promisify.custom) as (
       file: string,
       parameters: string[],
@@ -99,6 +113,35 @@ describe('trackEnvironment', () => {
     expect(names[0]).toBe('*')
 
     trackEnvironment({ ignored: [] }, null)
+  })
+
+  it('reports a read held back as the start of a listing to the receiver it was made for', () => {
+    let first: string[] = []
+    let second: string[] = []
+    let state = { metaEnv: { GITHUB_SHA: 'commit', MODE: 'test' } as object }
+    trackEnvironment({ holder: state, ignored: [] }, name => {
+      first.push(name)
+    })
+    let { metaEnv } = state
+
+    expect(Object.getOwnPropertyNames(metaEnv)).toStrictEqual([
+      'GITHUB_SHA',
+      'MODE',
+    ])
+    expect(Object.getOwnPropertyDescriptor(metaEnv, 'GITHUB_SHA')?.value).toBe(
+      'commit',
+    )
+    expect(first).toStrictEqual(['*'])
+
+    trackEnvironment({ holder: state, ignored: [] }, other => {
+      second.push(other)
+    })
+
+    expect(first).toStrictEqual(['*', 'GITHUB_SHA'])
+
+    trackEnvironment({ holder: state, ignored: [] }, null)
+
+    expect(second).toStrictEqual([])
   })
 
   it('tracks process.env alone without a holder and applies the latest ignored list', async () => {
