@@ -8,6 +8,13 @@ import type { Mutant } from '../../types/mutant/mutant'
 import { applyMutant } from './apply-mutant'
 
 /**
+ * How many times the time limit of a mutant's run the run without a mutant may
+ * take: it passes the test files of all mutants at once, and nothing in it is
+ * meant to hang.
+ */
+const ORIGINAL_TIME_FACTOR = 5
+
+/**
  * Settings of the reference run.
  */
 interface ReferenceOptions {
@@ -20,7 +27,8 @@ interface ReferenceOptions {
   testFiles(file: string): string[]
 
   /**
-   * Milliseconds a run may take before it counts as `Timeout`.
+   * Milliseconds a mutant's run may take before it counts as `Timeout`; the run
+   * without a mutant may take five times as long.
    */
   timeout: number
 
@@ -81,8 +89,8 @@ export async function runReference(
     )
     let original =
       (await runTests(copies[0]!, options.node, {
+        timeout: options.timeout * ORIGINAL_TIME_FACTOR,
         args: [...options.args, ...files],
-        timeout: options.timeout,
       })) === 'survived'
     let verdicts = new Map<string, string>()
     let queue = [...mutants]

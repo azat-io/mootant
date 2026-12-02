@@ -147,6 +147,7 @@ parentPort!.on('message', (job: ProgramJob) => {
     parentPort!.postMessage(output)
   })
 })
+parentPort!.postMessage('ready')
 
 /**
  * Runs a fresh instance of a program on one input and describes what it

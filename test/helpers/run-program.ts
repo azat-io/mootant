@@ -3,15 +3,15 @@ import { transformWithOxc } from 'vite'
 
 /**
  * Longest time one run may take, its async work included, before it counts as
- * hung and its worker is ended.
+ * hung and its worker is ended. The start of a new worker does not count.
  */
 const TIME_LIMIT = 1000
 
 /**
  * Worker that runs programs, created on the first run and again after a run
- * hangs.
+ * hangs; it resolves once the worker has loaded its modules.
  */
-let worker: Worker | null = null
+let worker: Promise<Worker> | null = null
 
 /**
  * End of the last run asked for; runs go to the worker one at a time.
@@ -76,9 +76,9 @@ export async function runProgram(
  * @param input - Arguments of `f`.
  * @returns Canonical text of the output, or `hung`.
  */
-function runInput(code: string, input: unknown[]): Promise<string> {
+async function runInput(code: string, input: unknown[]): Promise<string> {
   worker ??= createWorker()
-  let current = worker
+  let current = await worker
   return new Promise(resolve => {
     let timer = setTimeout(() => {
       current.removeAllListeners('message')
@@ -113,10 +113,15 @@ async function runInputs(code: string, inputs: unknown[][]): Promise<string[]> {
 /**
  * Starts a worker that runs programs; it does not keep the process alive.
  *
- * @returns Worker that takes one run at a time.
+ * @returns Worker that takes one run at a time, once its first message says it
+ *   has loaded its modules.
  */
-function createWorker(): Worker {
+function createWorker(): Promise<Worker> {
   let created = new Worker(new URL('program-worker.ts', import.meta.url))
   created.unref()
-  return created
+  return new Promise(resolve => {
+    created.once('message', () => {
+      resolve(created)
+    })
+  })
 }

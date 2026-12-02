@@ -39,6 +39,7 @@ export default defineConfig(
       },
       exclude: [...configDefaults.exclude, 'test/fixtures/**', 'docs/demo/**'],
       css: { include: [/\.css\?raw$/u] },
+      testTimeout: 20_000,
     },
   }),
 )
