@@ -7,6 +7,7 @@ import type { AdapterSession } from '../../types/adapter/adapter-session'
 import type { AdapterContext } from '../../types/adapter/adapter-context'
 import type { NodeTestHandle } from './types/node-test-handle'
 
+import { writeMainThreadPreload } from './write-main-thread-preload'
 import { readPreforkSwitch } from '../shared/read-prefork-switch'
 import { stopProcessGroup } from '../shared/stop-process-group'
 import { readNodeOptions } from '../shared/read-node-options'
@@ -53,19 +54,21 @@ const TEST_CONTEXT = 'mootant'
  * their TypeScript (`checkTypeScript`; dry runs check the switched files), with
  * the loaders of `NODE_OPTIONS` and of the flags; a legacy `--loader` gets a
  * warning. Every test process runs `node`, mootant's preload placed before the
- * modules the project loads first (`placePreload`), the filtered flags and the
- * extra flags of the options, mootant's reporter and the spec reporter, then
- * one test file, in the project root, with the variables of mootant's process,
- * the command and the options, and mootant's own `NODE_TEST_CONTEXT`. A test
- * process gets its unit through file descriptor 3, except on Windows, where it
- * gets it in a variable. Isolated runs start spare test processes
- * (`createSpareProcesses`), up to the cores the running units leave free
- * (`getSpareLimit`), unless `MOOTANT_PREFORK=0` (`readPreforkSwitch`), Windows,
- * a legacy loader, whose code runs before mootant's preload, or flags that load
- * code from a file first or watch the process (`allowsSpares`) rule them out.
- * Closing the session stops the test processes that still run, spares too, and
- * so does an interrupt of the run (`AdapterContext.signal`), after which no
- * test process starts.
+ * modules the project loads first (`placePreload`), or with a legacy loader a
+ * module that requires it in the main thread only, as the first `--require` of
+ * the command line, after the modules `NODE_OPTIONS` requires
+ * (`writeMainThreadPreload`), the filtered flags and the extra flags of the
+ * options, mootant's reporter and the spec reporter, then one test file, in the
+ * project root, with the variables of mootant's process, the command and the
+ * options, and mootant's own `NODE_TEST_CONTEXT`. A test process gets its unit
+ * through file descriptor 3, except on Windows, where it gets it in a variable.
+ * Isolated runs start spare test processes (`createSpareProcesses`), up to the
+ * cores the running units leave free (`getSpareLimit`), unless
+ * `MOOTANT_PREFORK=0` (`readPreforkSwitch`), Windows, a legacy loader, whose
+ * code runs before mootant's preload, or flags that load code from a file first
+ * or watch the process (`allowsSpares`) rule them out. Closing the session
+ * stops the test processes that still run, spares too, and so does an interrupt
+ * of the run (`AdapterContext.signal`), after which no test process starts.
  *
  * @param context - Switched files, work directory, concurrency and root.
  * @param options - Options of the adapter.
@@ -137,7 +140,7 @@ export async function startNodeTestSession(
   let legacy = listFlagValues(flags, LEGACY_LOADER_FLAGS)
   for (let loader of legacy) {
     diagnostics.push({
-      message: `The loader ${loader} runs before mootant's module hooks, so mootant cannot switch the modules it changes.`,
+      message: `The loader ${loader} runs before mootant's module hooks, so mootant cannot switch the modules whose text that loader changes.`,
       code: 'config-overridden',
       severity: 'warning',
       column: null,
@@ -176,11 +179,17 @@ export async function startNodeTestSession(
     tsx,
   })
   let preload = getPreloadPath()
-  let placed = placePreload(
-    preload,
-    execArgv,
-    environment['NODE_OPTIONS'] ?? '',
-  )
+  let placed =
+    legacy.length > 0 ?
+      {
+        args: [
+          '--require',
+          writeMainThreadPreload(context.workDirectory, preload),
+          ...execArgv,
+        ],
+        nodeOptions: '',
+      }
+    : placePreload(preload, execArgv, environment['NODE_OPTIONS'] ?? '')
   if (placed.nodeOptions !== '') {
     environment['NODE_OPTIONS'] = placed.nodeOptions
   }

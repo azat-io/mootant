@@ -222,6 +222,16 @@ slower than 60 seconds need the `--test-timeout` flag of Node.js in a
 `node --test` or `tsx --test` command or in the adapter's `execArgv`, or
 `--timeout` in a `borp` command. These are not Mootant CLI options.
 
+With a loader set by `--loader` or `--experimental-loader`, such as the one Yarn
+Plug'n'Play adds, the modules that `NODE_OPTIONS` requires run before Mootant in
+each test process. Mutants in files they load at that point stay uncovered.
+Delete the [cache](/guide/configuration#cache) directory after changing a file
+or environment variable that only they read.
+
+With Yarn Plug'n'Play, Node Test needs Node.js 22.15 or later. On older
+versions, test processes cannot load Mootant from Yarn's archives, and the run
+stops with an error. `nodeLinker: node-modules` in `.yarnrc.yml` avoids this.
+
 Use [`nodeTestAdapter`](/guide/configuration#runner) to set another test
 command, test files, Node.js flags or environment variables.
 

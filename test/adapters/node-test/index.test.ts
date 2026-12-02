@@ -139,12 +139,14 @@ interface Row {
  *   file.
  * @param options.extension - Extension of the test files.
  * @param options.fast - Whether mootant's run asks for fast mode.
+ * @param options.env - Variables of the test processes of mootant's run.
  * @returns Mootant's run, its progress events, whether the untouched copy
  *   passed, and a row per mutant.
  */
 async function runBothWays(
   root: string,
   options: {
+    env?: Record<string, string>
     extension: string
     command?: string
     fast?: boolean
@@ -160,7 +162,7 @@ async function runBothWays(
   let result = await runMutants({
     builtIns: createBuiltIns(
       'node-test',
-      nodeTestAdapter({ command: options.command, node }),
+      nodeTestAdapter({ command: options.command, env: options.env, node }),
     ),
     onProgress: event => {
       events.push(event)
@@ -495,6 +497,26 @@ describe('nodeTestAdapter', () => {
       )
     }, 30_000)
 
+    it('stops when test processes end before mootant sets up its module hooks', async () => {
+      let original = preload.path
+      preload.path = path.join(path.dirname(original), 'missing.js')
+      try {
+        await expect(
+          runMutants({
+            builtIns: createBuiltIns('node-test', nodeTestAdapter({ node })),
+            cwd: path.join(fixtures, 'hot'),
+            paths: ['src'],
+            concurrency: 1,
+            cache: false,
+          }),
+        ).rejects.toThrow(
+          'The test process of test/fib.test.js exited with code 1 before mootant set up its module hooks.',
+        )
+      } finally {
+        preload.path = original
+      }
+    }, 30_000)
+
     it('stops on a test that hangs without mutants and names it', async () => {
       await expect(
         runMutants({
@@ -702,6 +724,45 @@ describe('nodeTestAdapter', () => {
         'src/tally.js | arithmetic-operator | value / 2 | Killed | hook-error | -',
       ])
     }, 120_000)
+
+    it('agrees with mutants applied by hand under a legacy loader that loads the modules itself, with a setup file that loads one', async () => {
+      /**
+       * Yarn's Plug'n'Play runs tests so, its loader in NODE_OPTIONS. Node runs
+       * the modules of --require flags again in the thread of the loader's
+       * hooks, where some versions, such as 22.15 to 22.23 and 24.11, cannot
+       * require() mootant's preload, so a module that requires it in the main
+       * thread only goes first.
+       */
+      let flags = [
+        '--require',
+        './setup.cjs',
+        '--experimental-loader',
+        './loader.mjs',
+      ]
+      let { original, result, rows } = await runBothWays(
+        path.join(fixtures, 'loader'),
+        {
+          env: { NODE_OPTIONS: '--experimental-loader ./loader.mjs' },
+          command: 'node --require ./setup.cjs --test',
+          args: [...flags, '--test'],
+          extension: '.js',
+        },
+      )
+
+      expect(original).toBe(true)
+      expect(
+        result.diagnostics.map(diagnostic => diagnostic.code),
+      ).toStrictEqual(['config-overridden'])
+      expect(rows).toStrictEqual(
+        rows.map(row => ({ ...row, verdict: row.reference })),
+      )
+      expect(new Set(rows.map(row => row.reference))).toStrictEqual(
+        new Set(['survived', 'killed']),
+      )
+      expect(
+        new Set(rows.map(row => row.mutant.split(' | ', 1)[0])),
+      ).toStrictEqual(new Set(['src/label.cjs', 'src/age.js']))
+    }, 60_000)
 
     it('keeps the names CommonJS exports through descriptors and reexports', async () => {
       /**

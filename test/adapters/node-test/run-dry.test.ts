@@ -116,6 +116,7 @@ describe('runDry', () => {
     mockRuns({
       '/p/a.test.js': [
         [
+          createStart('sync'),
           { file: '/p/src/a.js', kind: 'load' },
           { file: '/p/src/a.js', kind: 'served' },
           { file: '/p/src/c.js', kind: 'mismatched' },
@@ -124,7 +125,10 @@ describe('runDry', () => {
           createNodeTestEnd(),
         ],
       ],
-      '/p/b.test.js': [[createNodeTestTry({ name: 'b', seq: 0 })], { code: 1 }],
+      '/p/b.test.js': [
+        [createStart('sync'), createNodeTestTry({ name: 'b', seq: 0 })],
+        { code: 1 },
+      ],
     })
 
     let result = await runDry(handle, createRequest())
@@ -169,9 +173,16 @@ describe('runDry', () => {
     handle.files.push('/p/c.test.js')
     mockRuns({
       '/p/a.test.js': [
-        [{ file: '/p/src/a.js', kind: 'load' }, createNodeTestEnd()],
+        [
+          createStart('sync'),
+          { file: '/p/src/a.js', kind: 'load' },
+          createNodeTestEnd(),
+        ],
       ],
-      '/p/c.test.js': [[], { signal: 'SIGKILL', code: null, hung: true }],
+      '/p/c.test.js': [
+        [createStart('sync')],
+        { signal: 'SIGKILL', code: null, hung: true },
+      ],
     })
 
     let result = await runDry(handle, createRequest())
@@ -200,7 +211,10 @@ describe('runDry', () => {
     handle.testTimeout = 2000
     mockRuns({
       '/p/a.test.js': [
-        [{ occurrence: 0, kind: 'open', name: 'a', seq: 0 }],
+        [
+          createStart('sync'),
+          { occurrence: 0, kind: 'open', name: 'a', seq: 0 },
+        ],
         { signal: 'SIGKILL', code: null, hung: true },
       ],
     })
@@ -256,7 +270,7 @@ describe('runDry', () => {
 
   it('runs selected files as given, without switching when asked', async () => {
     let handle = await createHandle()
-    mockRuns({ '/p/b.test.js': [[createNodeTestEnd()]] })
+    mockRuns({ '/p/b.test.js': [[createStart('sync'), createNodeTestEnd()]] })
 
     let result = await runDry(
       handle,
@@ -272,6 +286,44 @@ describe('runDry', () => {
     ]
     expect(JSON.parse(readFileSync(plan, 'utf8'))).toStrictEqual({})
     expect(handle.state.plan).toBeNull()
+  })
+
+  it('stops the run when a test process ended before mootant set up its module hooks, and starts no test file after it', async () => {
+    let handle = await createHandle()
+    let started: NodeTestRecord[] = [createStart('sync'), createNodeTestEnd()]
+    handle.workers = 1
+    mockRuns({
+      '/p/b.test.js': [[], { code: 1 }],
+      '/p/a.test.js': [started],
+    })
+
+    await expect(runDry(handle, createRequest())).rejects.toThrow(
+      'The test process of b.test.js exited with code 1 before mootant set up its module hooks.',
+    )
+    expect(
+      vi.mocked(runTestFile).mock.calls.map(call => call[1].file),
+    ).toStrictEqual(['/p/b.test.js'])
+
+    mockRuns({ '/p/a.test.js': [[], { signal: 'SIGTERM', code: null }] })
+
+    await expect(
+      runDry(
+        handle,
+        createRequest({ files: [{ file: '/p/a.test.js', project: '' }] }),
+      ),
+    ).rejects.toThrow(
+      'The test process of a.test.js was stopped by SIGTERM before mootant set up its module hooks.',
+    )
+
+    handle.testTimeout = 2000
+    mockRuns({
+      '/p/b.test.js': [[], { signal: 'SIGKILL', code: null, hung: true }],
+      '/p/a.test.js': [started],
+    })
+
+    await expect(runDry(handle, createRequest())).rejects.toThrow(
+      'The test process of b.test.js ran past its time limit of 3 s and was stopped before mootant set up its module hooks.',
+    )
   })
 
   it('rejects switched files mootant cannot switch', async () => {

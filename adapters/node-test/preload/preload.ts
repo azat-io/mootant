@@ -27,15 +27,17 @@ const NODE_TEST_VARIABLES = ['NODE_TEST_CONTEXT', 'FORCE_COLOR']
  * Preload of mootant's node:test processes, the first `--import` of a test
  * process, or its first `--require` when the project's flags require modules,
  * since Node runs every `--require` before any `--import`; it has no top-level
- * `await`, so `require()` can load it. In the process of a unit it captures the
- * clock, reads the unit, which the process may wait for (`readUnit`), and only
- * then turns the compile cache on (`enableCompileCache`), which Node writes as
- * the process exits, notes the start, sets the mutant runtime up, installs the
- * module hooks that switch modules, starts recording what the code reads, takes
- * the records of mootant's reporter, passing its todo tests to the tracker, and
- * registers a root `beforeEach` hook that tracks tries and listeners for
- * uncaught errors and the exit. In any other process or thread that loads it,
- * such as one the test code forked, it does nothing.
+ * `await`, so `require()` can load it. With a legacy loader, the first
+ * `--require` of the command line is a module that requires it in the main
+ * thread only (`writeMainThreadPreload`). In the process of a unit it captures
+ * the clock, reads the unit, which the process may wait for (`readUnit`), and
+ * only then turns the compile cache on (`enableCompileCache`), which Node
+ * writes as the process exits, notes the start, sets the mutant runtime up,
+ * installs the module hooks that switch modules, starts recording what the code
+ * reads, takes the records of mootant's reporter, passing its todo tests to the
+ * tracker, and registers a root `beforeEach` hook that tracks tries and
+ * listeners for uncaught errors and the exit. In any other process or thread
+ * that loads it, such as one the test code forked, it does nothing.
  */
 let clock = captureClock()
 let unit = readUnit(process, isMainThread)

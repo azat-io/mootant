@@ -383,6 +383,28 @@ describe('startNodeTestSession', () => {
 
   it('requires the preload first when the project requires modules', async () => {
     let context = await createProject(
+      { scripts: { test: 'node --test --require ./setup.cjs' } },
+      ['a.test.js'],
+    )
+    mockRuntime('v26.11.1', true)
+
+    let session = await startNodeTestSession(context, {})
+
+    expect(session.diagnostics).toStrictEqual([])
+
+    let handle = await readHandle(context)
+
+    expect(handle.args).toStrictEqual([
+      '--require',
+      getPreloadPath(),
+      '--require',
+      './setup.cjs',
+      ...REPORTERS,
+    ])
+  })
+
+  it('requires the preload in the main thread only, first on the command line, with a legacy loader', async () => {
+    let context = await createProject(
       {
         scripts: {
           test: 'node --test --require ./setup.cjs --loader ./loader.mjs',
@@ -397,7 +419,7 @@ describe('startNodeTestSession', () => {
     expect(session.diagnostics).toStrictEqual([
       {
         message:
-          "The loader ./loader.mjs runs before mootant's module hooks, so mootant cannot switch the modules it changes.",
+          "The loader ./loader.mjs runs before mootant's module hooks, so mootant cannot switch the modules whose text that loader changes.",
         code: 'config-overridden',
         severity: 'warning',
         column: null,
@@ -407,16 +429,25 @@ describe('startNodeTestSession', () => {
     ])
 
     let handle = await readHandle(context)
+    let shim = path.join(context.workDirectory, 'preload.cjs')
 
     expect(handle.args).toStrictEqual([
       '--require',
-      getPreloadPath(),
+      shim,
       '--require',
       './setup.cjs',
       '--loader',
       './loader.mjs',
       ...REPORTERS,
     ])
+
+    let pnp =
+      '--require /p/.pnp.cjs --experimental-loader file:///p/.pnp.loader.mjs'
+    process.env['NODE_OPTIONS'] = pnp
+    handle = await readHandle(context, { command: 'node --test' })
+
+    expect(handle.args).toStrictEqual(['--require', shim, ...REPORTERS])
+    expect(handle.env['NODE_OPTIONS']).toBe(pnp)
   })
 
   it('reads the loaders of NODE_OPTIONS as Node does, quotes included', async () => {
