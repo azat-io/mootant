@@ -104,10 +104,10 @@ let taskLocationRoot = path.resolve(
 /**
  * Root of a fixture project whose test files stop before their tests reach the
  * mutant the second time they load, in the first unit of its mutant: one runs a
- * test into its own timeout before the test that kills the mutant, the other
- * fails its suite hook. Another test file reaches both mutants and checks
- * nothing. Each load adds a line to a file named after its test file in the
- * directory `MOOTANT_LOADS` names.
+ * test into its own timeout before the test that kills the mutant, another
+ * fails its suite hook, and a third fails to load. Another test file reaches
+ * the mutants of the first two and checks nothing. Each load adds a line to a
+ * file named after its test file in the directory `MOOTANT_LOADS` names.
  */
 let stoppedRoot = path.resolve(import.meta.dirname, '../../fixtures/stopped')
 
@@ -449,7 +449,7 @@ describe('vitestAdapter', () => {
     )
   }, 30_000)
 
-  it('runs a unit once more when a test running out of time or a failed suite hook kept its tests from reaching the mutant, and takes the verdict of that run', async () => {
+  it('runs a unit once more when a test running out of time, a failed suite hook or a failed load kept its tests from reaching the mutant, and takes the verdict of that run', async () => {
     let loads = await mkdtemp(path.join(tmpdir(), 'mootant-loads-'))
     vi.stubEnv('MOOTANT_LOADS', loads)
     try {
@@ -464,16 +464,21 @@ describe('vitestAdapter', () => {
       expect(result.diagnostics).toStrictEqual([])
       expect(result.runs).toStrictEqual({ isolated: 2, dry: 1 })
       expect(result.results.map(summarizeVerdict).toSorted()).toStrictEqual([
+        'src/difference.ts | arithmetic-operator | left + right | Killed | isolated | - | assertion',
         'src/product.ts | arithmetic-operator | left / right | Killed | isolated | - | assertion',
         'src/sum.ts | arithmetic-operator | left - right | Killed | isolated | - | assertion',
       ])
       await expect(
         Promise.all(
-          ['sum', 'product'].map(name =>
+          ['sum', 'product', 'difference'].map(name =>
             readFile(path.join(loads, name), 'utf8'),
           ),
         ),
-      ).resolves.toStrictEqual(['load\nload\nload\n', 'load\nload\nload\n'])
+      ).resolves.toStrictEqual([
+        'load\nload\nload\n',
+        'load\nload\nload\n',
+        'load\nload\nload\n',
+      ])
     } finally {
       /* Cspell:disable-next-line */
       vi.unstubAllEnvs()

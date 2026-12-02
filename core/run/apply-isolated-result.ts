@@ -23,26 +23,26 @@ const UNREPORTED = 'The test runner did not report this mutant.'
  * time, and past the hit limit with a raised one, or is final when the unit was
  * one (`getUnitEvidence`); a crash runs the unit once more with the limits it
  * had and kills only when an earlier unit of the mutant in the test file
- * crashed too, as something else can end its process; a load error, a failed
- * suite hook or file teardown in a unit that reached the mutant, or a test that
- * failed or threw a stray error after the mutant was reached kills; a unit that
- * reached the mutant and passed is survived evidence. The dry run had no failed
- * suite hook, since one fails the dry run. Stray errors of tests and test files
- * that had them in the dry run prove nothing. A unit without facts is planned
- * once more, then gives an `Error` verdict unless another file has evidence. So
- * does an inconclusive unit, which something else stopped before the tests that
- * reach the mutant got to it (`readIsolatedUnit`): it runs once more with the
- * limits it had, and a second inconclusive unit of the mutant in the test file
- * gives its `Error` and a `tests-stopped-early` warning. The verdict of a
- * mutant follows `decideEvidence`: the kill or timeout of its first test file
- * in the order of `routeIsolated` that has one, once every file before it is
- * done; a timeout waiting for its confirmation, a crash waiting for one more
- * run or a unit waiting for its retry holds back the evidence of later files,
- * so the verdict does not depend on which files ran together. Kills, reached
- * passes and final timeouts go to the cache of the run, which keeps only what
- * it may reuse; a timeout or a crash that waits for another run does not, and
- * the cache never keeps an `Error`. The cost of a unit counts the start of its
- * process too.
+ * crashed too, as something else can end its process; a load error, failed
+ * suite hook or file teardown in a unit that reached the mutant, a load error
+ * of a static mutant, or a test that failed or threw a stray error after the
+ * mutant was reached kills; a unit that reached the mutant and passed is
+ * survived evidence. The dry run had no failed suite hook, since one fails the
+ * dry run. Stray errors of tests and test files that had them in the dry run
+ * prove nothing. A unit without facts is planned once more, then gives an
+ * `Error` verdict unless another file has evidence. So does an inconclusive
+ * unit, which something else stopped before the tests that reach the mutant got
+ * to it (`readIsolatedUnit`): it runs once more with the limits it had, and a
+ * second inconclusive unit of the mutant in the test file gives its `Error` and
+ * a `tests-stopped-early` warning. The verdict of a mutant follows
+ * `decideEvidence`: the kill or timeout of its first test file in the order of
+ * `routeIsolated` that has one, once every file before it is done; a timeout
+ * waiting for its confirmation, a crash waiting for one more run or a unit
+ * waiting for its retry holds back the evidence of later files, so the verdict
+ * does not depend on which files ran together. Kills, reached passes and final
+ * timeouts go to the cache of the run, which keeps only what it may reuse; a
+ * timeout or a crash that waits for another run does not, and the cache never
+ * keeps an `Error`. The cost of a unit counts the start of its process too.
  *
  * @param state - State of the run, updated in place.
  * @param planned - The plan the run executed and the requests it was built

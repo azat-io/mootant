@@ -859,13 +859,14 @@ describe('nodeTestAdapter', () => {
       }
     }, 60_000)
 
-    it('runs a unit once more when a failed suite hook kept its tests from reaching the mutant, and takes the verdict of that run', async () => {
+    it('runs a unit once more when a failed suite hook or a failed load kept its tests from reaching the mutant, and takes the verdict of that run', async () => {
       let loads = await mkdtemp(path.join(tmpdir(), 'mootant-loads-'))
       try {
         /**
-         * The suite hook of the test file that kills the mutant fails in the
-         * first unit, as a busy port would make it; another test file reaches
-         * the mutant and checks nothing.
+         * In the first unit of each mutant, the suite hook of sum.test.js
+         * fails, as a busy port would make it, and difference.test.js fails to
+         * load, as a service that is down would make it; both.test.js reaches
+         * the mutant of `sum` and checks nothing.
          */
         let result = await runMutants({
           builtIns: createBuiltIns(
@@ -885,13 +886,22 @@ describe('nodeTestAdapter', () => {
             entry.cause,
           ]),
         ).toStrictEqual([
+          [
+            'src/difference.js | arithmetic-operator | left + right',
+            'Killed',
+            'assertion',
+          ],
           ['src/sum.js | arithmetic-operator | left', 'Killed', 'assertion'],
         ])
         expect(result.diagnostics).toStrictEqual([])
         expect(result.runs).toStrictEqual({ isolated: 2, dry: 1 })
-        await expect(readFile(path.join(loads, 'sum'), 'utf8')).resolves.toBe(
-          'load\nload\nload\n',
-        )
+        await expect(
+          Promise.all(
+            ['sum', 'difference'].map(name =>
+              readFile(path.join(loads, name), 'utf8'),
+            ),
+          ),
+        ).resolves.toStrictEqual(['load\nload\nload\n', 'load\nload\nload\n'])
       } finally {
         await rm(loads, { recursive: true, force: true })
       }

@@ -101,6 +101,46 @@ describe('previewIsolatedUnit', () => {
     ])
   })
 
+  it('counts no kill for a test file that failed to load before anything reached the mutant, until its rerun', async () => {
+    let { session, state, fake } = await createTestRun(
+      {
+        onIsolated: (result, _plan, call) => ({
+          units: result.units.map(facts =>
+            call === 1 ?
+              {
+                ...facts,
+                loadError: 'connect ECONNREFUSED 127.0.0.1:5432',
+                reached: false,
+                tests: [],
+              }
+            : facts,
+          ),
+        }),
+        tests: [{ file: '/t/a.test.ts', covers: ['m'], id: 'a1' }],
+      },
+      { mutants: ['m'], isolate: true },
+    )
+    let events: (RunEvent | string)[] = []
+    state.report = event => {
+      events.push(event.kind === 'run-start' ? `run ${event.round}` : event)
+    }
+    fake.context!.onUnitEnd = end => {
+      events.push(`end ${end!.unit}`)
+      previewIsolatedUnit(state, end!)
+    }
+
+    await runIsolatedRounds(session, state)
+
+    expect(events).toStrictEqual([
+      { kind: 'verdicts', survived: 0, timeout: 0, killed: 0, error: 0 },
+      'run 1',
+      'end 0',
+      'run 2',
+      'end 0',
+      { kind: 'verdicts', survived: 1, timeout: 0, killed: 0, error: 0 },
+    ])
+  })
+
   it('counts nothing without facts or a running isolated run', async () => {
     let { state } = await createTestRun(
       { tests: [{ file: '/t/a.test.ts', covers: ['m'], id: 'a1' }] },

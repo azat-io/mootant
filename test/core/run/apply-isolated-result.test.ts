@@ -778,6 +778,45 @@ describe('applyIsolatedResult', () => {
     ])
   })
 
+  it('runs a unit once more when its test file failed to load before anything reached the mutant, even after a test passed under a name the dry run did not have', async () => {
+    let { state, next } = await apply(
+      {
+        tests: [
+          { file: '/t/a.test.ts', id: 'a1' },
+          { file: '/t/a.test.ts', covers: ['m1'], id: 'a2' },
+        ],
+      },
+      ['m1'],
+      {
+        change: facts => ({
+          ...facts,
+          tests: facts.tests
+            .filter(test => test.test === 'a1')
+            .map(test => ({ ...test, test: 'a1 at 12:00' })),
+          loadError: 'connect ECONNREFUSED 127.0.0.1:5432',
+          reached: false,
+        }),
+      },
+    )
+
+    expect(next).toStrictEqual([
+      {
+        file: '/t/a.test.ts',
+        inconclusive: true,
+        confirming: false,
+        crashed: false,
+        retried: false,
+        raised: false,
+        mutant: 'm1',
+      },
+    ])
+    expect(state.mutants.get('m1')).toMatchObject({
+      evidence: new Map([['/t/a.test.ts', 'retrying']]),
+      survived: false,
+      verdict: null,
+    })
+  })
+
   it('takes a stray error for what stopped a unit only when its test file had none in the dry run', async () => {
     let tests: FakeWorld['tests'] = [
       { file: '/t/a.test.ts', covers: ['m1'], id: 'a1' },
@@ -852,6 +891,16 @@ describe('applyIsolatedResult', () => {
         tests: [],
       }),
       '2 tests in t/a.test.ts that reach this mutant did not run: listen EADDRINUSE: address already in use :::4000',
+    ],
+    [
+      'the test file failed to load before anything reached the mutant',
+      facts => ({
+        ...facts,
+        loadError: 'connect ECONNREFUSED 127.0.0.1:5432',
+        reached: false,
+        tests: [],
+      }),
+      't/a.test.ts failed to load before it reached this mutant: connect ECONNREFUSED 127.0.0.1:5432',
     ],
     [
       'a test before them ran out of time and the rest of the file was skipped',
@@ -1314,5 +1363,70 @@ describe('applyIsolatedResult', () => {
       survived: false,
       verdict: null,
     })
+  })
+
+  it('kills on a load error once the unit reached the mutant or the mutant is static, and otherwise runs the unit once more and gives the cache no kill', async () => {
+    let recordUnit = vi.fn<RunCache['recordUnit']>()
+    let { state, next } = await apply(
+      {
+        tests: [
+          {
+            covers: ['reached', 'static', 'unreached'],
+            file: '/t/a.test.ts',
+            id: 'a1',
+          },
+          { file: '/t/b.test.ts', id: 'b1' },
+        ],
+        files: [
+          {
+            loadKills: ['reached', 'static', 'unreached'],
+            file: '/t/a.test.ts',
+          },
+          { loadCovers: ['static'], file: '/t/b.test.ts' },
+        ],
+      },
+      ['reached', 'static', 'unreached'],
+      {
+        change: facts =>
+          facts.unit === 0 ? { ...facts, reached: true } : facts,
+        cache: createFakeCache({ recordUnit }),
+      },
+    )
+    let kill = {
+      file: '/t/a.test.ts',
+      message: 'load boom',
+      cause: 'load-error',
+      status: 'Killed',
+      test: null,
+    }
+
+    expect(state.mutants.get('reached')!.verdict).toStrictEqual(kill)
+    expect(state.mutants.get('static')!.verdict).toStrictEqual(kill)
+    expect(state.mutants.get('unreached')).toMatchObject({
+      evidence: new Map([['/t/a.test.ts', 'retrying']]),
+      survived: false,
+      verdict: null,
+    })
+    expect(next).toStrictEqual([
+      {
+        file: '/t/a.test.ts',
+        mutant: 'unreached',
+        inconclusive: true,
+        confirming: false,
+        crashed: false,
+        retried: false,
+        raised: false,
+      },
+    ])
+    expect(
+      recordUnit.mock.calls.map(([mutant, , { verdict }]) => [
+        mutant.mutant.id,
+        typeof verdict === 'string' ? verdict : [verdict.status, verdict.cause],
+      ]),
+    ).toStrictEqual([
+      ['reached', ['Killed', 'load-error']],
+      ['static', ['Killed', 'load-error']],
+      ['unreached', ['Error', null]],
+    ])
   })
 })

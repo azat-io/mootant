@@ -2062,6 +2062,17 @@ describe('runMutants', () => {
         }),
         ['Error', null],
       ],
+      [
+        'failed to load before anything reached the mutant',
+        unit => ({
+          ...unit,
+          loadError: 'connect ECONNREFUSED 127.0.0.1:5432',
+          reached: false,
+          tests: [],
+          hits: 0,
+        }),
+        ['Error', null],
+      ],
     ])(
       'caches no timeout whose confirmation %s',
       async (_name, change, verdict) => {

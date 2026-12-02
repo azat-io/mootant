@@ -63,12 +63,33 @@ function failHook(facts: IsolatedFacts): IsolatedFacts {
   }
 }
 
+/**
+ * Makes a unit end as after its test file failed to load before anything
+ * reached the mutant, as when a service it connects to while loading is down.
+ *
+ * @param facts - Facts of a unit.
+ * @returns The facts of the unit with its tests not run.
+ */
+function failLoad(facts: IsolatedFacts): IsolatedFacts {
+  return {
+    ...facts,
+    loadError: 'connect ECONNREFUSED 127.0.0.1:5432',
+    reached: false,
+    tests: [],
+  }
+}
+
 describe('runIsolatedRounds', () => {
   it('runs the files of a mutant in order and takes the first kill', async () => {
     let { session, state, fake } = await createTestRun(
       {
         tests: [
-          { covers: ['early', 'late'], file: '/t/a.test.ts', id: 'a1' },
+          {
+            covers: ['early', 'late'],
+            kills: { early: 'boom' },
+            file: '/t/a.test.ts',
+            id: 'a1',
+          },
           {
             covers: ['early', 'late'],
             kills: { late: 'boom' },
@@ -78,7 +99,6 @@ describe('runIsolatedRounds', () => {
           },
           { file: '/t/c.test.ts', covers: ['late'], duration: 9, id: 'c1' },
         ],
-        files: [{ file: '/t/a.test.ts', loadKills: ['early'] }],
       },
       { mutants: ['early', 'late', 'none'], isolate: true },
     )
@@ -597,19 +617,24 @@ describe('runIsolatedRounds', () => {
 
   it.each<[string, (facts: IsolatedFacts) => IsolatedFacts]>([
     [
-      'after its tests reached the mutant and passed',
+      'its process died after its tests reached the mutant and passed',
       facts => ({ ...facts, incomplete: 'crash' }),
     ],
     [
-      'before any test reached the mutant',
+      'its process died before any test reached the mutant',
       facts => ({ ...facts, incomplete: 'crash', reached: false, tests: [] }),
     ],
+    [
+      'its test file failed to load before anything reached the mutant',
+      failLoad,
+    ],
   ])(
-    'runs a unit once more when its process died %s, and takes the verdict of that run',
-    async (_name, crash) => {
+    'runs a unit once more when %s, and takes the verdict of that run',
+    async (_name, stop) => {
       /**
-       * Something else killed the process, such as the OOM killer: `c2` reaches
-       * the mutant and checks nothing, so a plain run passes.
+       * Something else stopped the unit, such as the OOM killer or a service
+       * the test file connects to while loading: `c2` reaches the mutant and
+       * checks nothing, so a plain run passes.
        */
       let { session, state, fake } = await createTestRun(
         {
@@ -618,7 +643,7 @@ describe('runIsolatedRounds', () => {
             { file: '/t/c.test.ts', covers: ['m'], id: 'c2' },
           ],
           onIsolated: (result, _plan, call) =>
-            call === 1 ? { units: result.units.map(crash) } : result,
+            call === 1 ? { units: result.units.map(stop) } : result,
         },
         { mutants: ['m'], isolate: true },
       )
@@ -809,6 +834,7 @@ describe('runIsolatedRounds', () => {
       }),
     ],
     ['a suite hook failed', failHook],
+    ['the test file failed to load', failLoad],
     [
       'a suite hook ran out of time',
       facts => ({
@@ -884,37 +910,49 @@ describe('runIsolatedRounds', () => {
     expect(getFinalStatus(state.mutants.get('m')!)).toBe('Killed')
   })
 
-  it('gives Error and a warning when the tests that reach the mutant did not run in two runs of their test file', async () => {
-    let { session, state } = await createTestRun(
-      { onIsolated: spoilFile([1, 2], failHook), tests: STOPPED_TESTS },
-      { mutants: ['m'], isolate: true },
-    )
+  it.each<[string, (facts: IsolatedFacts) => IsolatedFacts, string]>([
+    [
+      'a suite hook failed',
+      failHook,
+      '1 test in t/a.test.ts that reaches this mutant did not run: listen EADDRINUSE: address already in use :::4000',
+    ],
+    [
+      'the test file failed to load',
+      failLoad,
+      't/a.test.ts failed to load before it reached this mutant: connect ECONNREFUSED 127.0.0.1:5432',
+    ],
+  ])(
+    'gives Error and a warning when the tests that reach the mutant did not run in two runs of their test file, as %s',
+    async (_name, stop, message) => {
+      let { session, state } = await createTestRun(
+        { onIsolated: spoilFile([1, 2], stop), tests: STOPPED_TESTS },
+        { mutants: ['m'], isolate: true },
+      )
 
-    await runIsolatedRounds(session, state)
+      await runIsolatedRounds(session, state)
 
-    let mutant = state.mutants.get('m')!
-    let message =
-      '1 test in t/a.test.ts that reaches this mutant did not run: listen EADDRINUSE: address already in use :::4000'
+      let mutant = state.mutants.get('m')!
 
-    expect(mutant.verdict).toStrictEqual({
-      status: 'Error',
-      cause: null,
-      file: null,
-      test: null,
-      message,
-    })
-    expect(getFinalStatus(mutant)).toBe('Error')
-    expect(state.diagnostics).toStrictEqual([
-      {
-        message: `The test file t/a.test.ts gave mutant m no verdict in two runs. ${message}`,
-        code: 'tests-stopped-early',
-        file: 't/a.test.ts',
-        severity: 'warning',
-        column: null,
-        line: null,
-      },
-    ])
-  })
+      expect(mutant.verdict).toStrictEqual({
+        status: 'Error',
+        cause: null,
+        file: null,
+        test: null,
+        message,
+      })
+      expect(getFinalStatus(mutant)).toBe('Error')
+      expect(state.diagnostics).toStrictEqual([
+        {
+          message: `The test file t/a.test.ts gave mutant m no verdict in two runs. ${message}`,
+          code: 'tests-stopped-early',
+          file: 't/a.test.ts',
+          severity: 'warning',
+          column: null,
+          line: null,
+        },
+      ])
+    },
+  )
 
   it('takes the kill of a later file over the Error of a file whose tests that reach the mutant did not run twice, and keeps its warning', async () => {
     let { session, state } = await createTestRun(

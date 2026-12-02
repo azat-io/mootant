@@ -18,9 +18,14 @@ import { classifyTry } from './classify-try'
  * of the overrun, and one after it throws at its first site, as the count of
  * the unit stays over the limit. With no failed test, the limit stopped the
  * load or a hook, whose error is the message. A hang names no test, as no
- * adapter reports the try that hung. A unit without a kill or a timeout is
- * inconclusive when something else stopped the tests that reach the mutant
- * before they got to it (`readUndecidedUnit`).
+ * adapter reports the try that hung. A load error kills once the unit reached
+ * the mutant, and a static mutant at once, as a Node Test process that a load
+ * error ends reports nothing it reached. With any other mutant the unit is
+ * inconclusive, an `Error` verdict that names the load error: the load of the
+ * dry run did not reach that mutant either, and an active mutant changes
+ * nothing before its site returns true, so something else stopped the load. A
+ * unit without a kill or a timeout is inconclusive when something else stopped
+ * the tests that reach the mutant before they got to it (`readUndecidedUnit`).
  *
  * @param state - State of the run.
  * @param mutant - State of the unit's mutant.
@@ -100,13 +105,21 @@ export function readIsolatedUnit(
       : readUndecidedUnit(state, mutant, ran)
   }
   if (facts.loadError !== null) {
-    return {
-      message: facts.loadError,
-      cause: 'load-error',
-      status: 'Killed',
-      file: unit.file,
-      test: null,
-    }
+    return facts.reached || mutant.static ?
+        {
+          message: facts.loadError,
+          cause: 'load-error',
+          status: 'Killed',
+          file: unit.file,
+          test: null,
+        }
+      : {
+          message: `${getDisplayPath(unit.file, state.root)} failed to load before it reached this mutant: ${facts.loadError}`,
+          status: 'Error',
+          cause: null,
+          file: null,
+          test: null,
+        }
   }
   if (facts.reached && facts.hookError !== null) {
     return {

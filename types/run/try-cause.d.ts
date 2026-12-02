@@ -4,7 +4,9 @@
  * - `assertion`: a test or hook failed;
  * - `stray-error`: an unhandled error that the test runner counts (isolated path
  *   only; in batch it makes the try doubtful);
- * - `load-error`: the test file failed to load with the mutant active;
+ * - `load-error`: the test file failed to load with the mutant active, in a unit
+ *   that reached the mutant or for a mutant that a test file reaches while
+ *   loading;
  * - `hook-error`: a suite hook (such as `beforeAll`/`before`, `afterAll`/`after`,
  *   `aroundAll`) or the file teardown, such as the cleanup of a worker-scoped
  *   fixture or the teardown of the test environment, failed with the mutant
