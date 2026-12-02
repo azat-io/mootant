@@ -1,6 +1,6 @@
+import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest'
 import { writeFile, mkdtemp, mkdir, rm } from 'node:fs/promises'
 import { type ChildProcess, spawn } from 'node:child_process'
-import { afterEach, describe, expect, it, vi } from 'vitest'
 import { availableParallelism, tmpdir } from 'node:os'
 import { pathToFileURL } from 'node:url'
 import { realpathSync } from 'node:fs'
@@ -166,6 +166,10 @@ function mockRuntime(
 }
 
 describe('startNodeTestSession', () => {
+  beforeEach(() => {
+    delete process.env['NODE_OPTIONS']
+  })
+
   afterEach(async () => {
     vi.mocked(readNodeRuntime).mockReset()
     vi.mocked(runDry).mockReset()
@@ -368,6 +372,22 @@ describe('startNodeTestSession', () => {
     await expect(readHandle(context)).resolves.toMatchObject({
       commonjs: true,
     })
+  })
+
+  it('leaves NODE_OPTIONS unset when the environment has none', async () => {
+    let context = await createProject({ type: 'module' }, ['a.test.js'])
+    mockRuntime('v26.11.1', true)
+
+    let session = await startNodeTestSession(context, {})
+
+    await expect(session.cacheInputs!()).resolves.toMatchObject({
+      settings: { nodeOptions: null },
+    })
+
+    let handle = await readHandle(context)
+
+    expect(handle.args).toStrictEqual(['--import', PRELOAD, ...REPORTERS])
+    expect(handle.env['NODE_OPTIONS']).toBeUndefined()
   })
 
   it('puts the preload into NODE_OPTIONS when they load modules', async () => {
