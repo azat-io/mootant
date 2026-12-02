@@ -511,7 +511,7 @@ describe('nodeTestAdapter', () => {
           cache: false,
         }),
       ).rejects.toThrow(
-        'Tests hang without mutants: "waits forever" in test/wait.test.js',
+        'Tests hang without mutants: "waits forever" in test/wait.test.js did not finish, and its worker was stopped after 0.5 s, not counting the timeout option of tests, suites and hooks; if they need longer, set --test-timeout in a node --test or tsx --test command or in nodeTestAdapter({ execArgv }), or --timeout in a borp command.',
       )
     }, 30_000)
   })

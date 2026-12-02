@@ -35,7 +35,8 @@ const REQUIRED_ESM =
  * first dry run of a session is all of them; of those, only the files that
  * loaded a related file, or hung, are reported, so a test file that loads none
  * of them cannot fail the run. A watchdog stops a process past the request's
- * budgets (`getDryDeadline`) and reports it in `hung`. The modules and the
+ * budgets (`getDryDeadline`) and reports it in `hung`, with the time it had and
+ * where to set `--test-timeout` (`describeBudget`). The modules and the
  * expected failures of every file that ran, and whether it reported a todo test
  * or suite, are kept for later runs. A switched file in the `require` cache of
  * a process whose module hooks run in a thread of their own, never served nor
@@ -138,7 +139,15 @@ export async function runDry(
     result.files.push(report.entry)
     result.tests.push(...report.tests)
     if (report.hung !== null) {
-      result.hung.push({ ...report.hung, file })
+      let budget =
+        report.hung.name === null ?
+          request.timeouts.file
+        : request.timeouts.test
+      result.hung.push({
+        ...report.hung,
+        budget: describeBudget(budget, handle.testTimeout),
+        file,
+      })
     }
   }
   let { mismatched, required, served } = found
@@ -224,4 +233,24 @@ function writeDryPlan(handle: NodeTestHandle, instrumented: boolean): string {
   )
   state.plan = plan
   return plan
+}
+
+/**
+ * Names the time a test process of a dry run had before the watchdog stopped it
+ * (`getDryDeadline`), as the end of a sentence (`DryRunResult.hung`), and where
+ * to give tests more: the budget grows by `--test-timeout`, but not by the
+ * timeout option of tests, suites and hooks, which mootant cannot see.
+ *
+ * @param budget - Milliseconds of the request's budget that applied.
+ * @param testTimeout - Milliseconds of `--test-timeout`, or 0 without it.
+ * @returns The time and where to set `--test-timeout`, after a semicolon.
+ */
+function describeBudget(budget: number, testTimeout: number): string {
+  let time = `${budget / 1000} s`
+  let verb = 'set'
+  if (testTimeout > 0) {
+    time += ` plus the --test-timeout of ${testTimeout / 1000} s`
+    verb = 'raise'
+  }
+  return `${time}, not counting the timeout option of tests, suites and hooks; if they need longer, ${verb} --test-timeout in a node --test or tsx --test command or in nodeTestAdapter({ execArgv }), or --timeout in a borp command`
 }

@@ -13,6 +13,7 @@ import { createTestProcessOutcome } from '../../helpers/create-test-process-outc
 import { runTestFile } from '../../../adapters/node-test/run-test-file'
 import { createNodeTestEnd } from '../../helpers/create-node-test-end'
 import { createNodeTestTry } from '../../helpers/create-node-test-try'
+import { getTestId } from '../../../adapters/shared/get-test-id'
 import { runDry } from '../../../adapters/node-test/run-dry'
 
 vi.mock(import('../../../adapters/node-test/run-test-file'), () => ({
@@ -183,9 +184,41 @@ describe('runDry', () => {
       '/p/c.test.js',
     ])
     expect(result.hung).toStrictEqual([
-      { file: '/p/c.test.js', name: null, test: null },
+      {
+        budget:
+          '1 s, not counting the timeout option of tests, suites and hooks; if they need longer, set --test-timeout in a node --test or tsx --test command or in nodeTestAdapter({ execArgv }), or --timeout in a borp command',
+        file: '/p/c.test.js',
+        name: null,
+        test: null,
+      },
     ])
     expect(result.files[1]!.dependencies).toBeNull()
+  })
+
+  it('names the time a hung test had with the --test-timeout of the project', async () => {
+    let handle = await createHandle()
+    handle.testTimeout = 2000
+    mockRuns({
+      '/p/a.test.js': [
+        [{ occurrence: 0, kind: 'open', name: 'a', seq: 0 }],
+        { signal: 'SIGKILL', code: null, hung: true },
+      ],
+    })
+
+    let result = await runDry(
+      handle,
+      createRequest({ files: [{ file: '/p/a.test.js', project: '' }] }),
+    )
+
+    expect(result.hung).toStrictEqual([
+      {
+        budget:
+          '0.1 s plus the --test-timeout of 2 s, not counting the timeout option of tests, suites and hooks; if they need longer, raise --test-timeout in a node --test or tsx --test command or in nodeTestAdapter({ execArgv }), or --timeout in a borp command',
+        test: getTestId('/p', '/p/a.test.js', { occurrence: 0, name: 'a' }),
+        file: '/p/a.test.js',
+        name: 'a',
+      },
+    ])
   })
 
   it('reports switched files that require() of an ES module loaded', async () => {

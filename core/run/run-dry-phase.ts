@@ -134,11 +134,11 @@ const LISTED_FAILURES = 10
 
 /**
  * Watchdog budgets of a dry run in milliseconds, on top of the test runner's
- * own timeouts, which do not stop a synchronous loop: an attempt of a test may
- * take a minute plus its own timeout and the timeouts of the hooks around it;
- * loading a test file may take a minute, and its work between two tests a
- * minute plus the timeouts of all its suite hooks. A timeout the project turned
- * off makes the budget unlimited.
+ * own timeouts that the adapter can see, which do not stop a synchronous loop:
+ * an attempt of a test may take a minute plus those of the test and the hooks
+ * around it; loading a test file may take a minute, and its work between two
+ * tests a minute plus those of all its suite hooks. A timeout the adapter
+ * treats as turned off makes the budget unlimited.
  */
 const DRY_TIMEOUTS = { file: 60_000, test: 60_000 }
 
@@ -649,10 +649,18 @@ async function runDry(
   let [hung] = dry.hung
   if (hung !== undefined) {
     let display = getDisplayPath(hung.file, root)
-    throw new Error(
+    let [what, budget] =
       hung.name === null ?
-        `Tests hang without mutants: ${display} did not finish loading or its suite hooks within ${DRY_TIMEOUTS.file / 1000} s plus the timeouts of its suite hooks, and its worker was stopped.`
-      : `Tests hang without mutants: "${hung.name}" in ${display} did not finish within ${DRY_TIMEOUTS.test / 1000} s plus its own timeout and the timeouts of its hooks, and its worker was stopped.`,
+        [
+          `${display} did not finish loading or its suite hooks`,
+          `${DRY_TIMEOUTS.file / 1000} s plus the timeouts of those hooks`,
+        ]
+      : [
+          `"${hung.name}" in ${display} did not finish`,
+          `${DRY_TIMEOUTS.test / 1000} s plus the timeouts of the test and its hooks`,
+        ]
+    throw new Error(
+      `Tests hang without mutants: ${what}, and its worker was stopped after ${hung.budget ?? budget}.`,
     )
   }
   return dry

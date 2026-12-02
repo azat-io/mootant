@@ -1180,7 +1180,28 @@ describe('runDryPhase', () => {
         tests: [{ file: '/t/a.test.ts', covers: ['a1'], id: 't1' }],
       }),
     ).rejects.toThrow(
-      'Tests hang without mutants: "suite > loops" in t/a.test.ts did not finish within 60 s plus its own timeout and the timeouts of its hooks, and its worker was stopped.',
+      'Tests hang without mutants: "suite > loops" in t/a.test.ts did not finish, and its worker was stopped after 60 s plus the timeouts of the test and its hooks.',
+    )
+  })
+
+  it('stops with the time the adapter names for a hung test', async () => {
+    await expect(
+      run({
+        onDry: result => ({
+          ...result,
+          hung: [
+            {
+              name: 'suite > loops',
+              budget: '7 s; a hint',
+              file: '/t/a.test.ts',
+              test: 't1',
+            },
+          ],
+        }),
+        tests: [{ file: '/t/a.test.ts', covers: ['a1'], id: 't1' }],
+      }),
+    ).rejects.toThrow(
+      'Tests hang without mutants: "suite > loops" in t/a.test.ts did not finish, and its worker was stopped after 7 s; a hint.',
     )
   })
 
@@ -1199,7 +1220,28 @@ describe('runDryPhase', () => {
         ],
       }),
     ).rejects.toThrow(
-      'Tests hang without mutants: t/b.test.ts did not finish loading or its suite hooks within 60 s plus the timeouts of its suite hooks, and its worker was stopped.',
+      'Tests hang without mutants: t/b.test.ts did not finish loading or its suite hooks, and its worker was stopped after 60 s plus the timeouts of those hooks.',
+    )
+  })
+
+  it('stops with the time the adapter names for a hung test file', async () => {
+    await expect(
+      run({
+        onDry: result => ({
+          ...result,
+          hung: [
+            {
+              budget: '9 s; another hint',
+              file: '/t/b.test.ts',
+              name: null,
+              test: null,
+            },
+          ],
+        }),
+        tests: [{ file: '/t/a.test.ts', covers: ['a1'], id: 't1' }],
+      }),
+    ).rejects.toThrow(
+      'Tests hang without mutants: t/b.test.ts did not finish loading or its suite hooks, and its worker was stopped after 9 s; another hint.',
     )
   })
 })

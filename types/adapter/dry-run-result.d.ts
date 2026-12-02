@@ -7,10 +7,18 @@ import type { DryTest } from './dry-test'
 export interface DryRunResult {
   /**
    * Workers the adapter stopped because a try or the work outside tries ran
-   * past `DryRunRequest.timeouts`: the test file, and the id and full name of
-   * the test, or null outside tests.
+   * past `DryRunRequest.timeouts`: the test file, the id and full name of the
+   * test, or null outside tests, and optionally the end of a sentence that
+   * names the time the worker had (`budget`), such as `60 s`; without it the
+   * core says the budget plus the timeouts of the test and its hooks, or of its
+   * suite hooks outside tests, so an adapter whose watchdog adds less sets it.
    */
-  hung: { test: string | null; name: string | null; file: string }[]
+  hung: {
+    test: string | null
+    name: string | null
+    budget?: string
+    file: string
+  }[]
 
   /**
    * Switched files the tests loaded past the adapter, so it could not serve

@@ -8,9 +8,9 @@ import type { TestAdapter } from '../../types/adapter/test-adapter'
  * @param adapter - Adapter to wrap.
  * @param timeouts - Budgets of the dry runs.
  * @param timeouts.file - Milliseconds for loading a test file and the work
- *   outside tries, before suite hook timeouts.
- * @param timeouts.test - Milliseconds for an attempt of a test, before its own
- *   timeout and the timeouts of its hooks.
+ *   outside tries, before the suite hook timeouts the adapter can see.
+ * @param timeouts.test - Milliseconds for an attempt of a test, before the
+ *   timeouts of the test and its hooks that the adapter can see.
  * @returns Adapter with the shortened dry runs.
  */
 export function shortenDryRuns(
