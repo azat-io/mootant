@@ -1,3 +1,10 @@
+/*
+  Content-Security-Policy: default-src 'self'; script-src 'self' cdn.usefathom.com 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; connect-src 'self' cdn.usefathom.com; img-src 'self' data: cdn.usefathom.com; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none';
+  Strict-Transport-Security: max-age=63072000; includeSubDomains; preload;
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Cross-Origin-Opener-Policy: same-origin
+
 /
   Link: </llms.txt>; rel="describedby"; type="text/plain"
   Link: </index.md>; rel="alternate"; type="text/markdown"
@@ -66,3 +73,27 @@
 
 /fonts/*
   cache-control: max-age=31536000, immutable
+
+/apple-touch-icon.png
+  cache-control: max-age=86400
+
+/favicon-dark.ico
+  cache-control: max-age=86400
+
+/favicon-dark.svg
+  cache-control: max-age=86400
+
+/favicon-light.ico
+  cache-control: max-age=86400
+
+/favicon-light.svg
+  cache-control: max-age=86400
+
+/icon-192.png
+  cache-control: max-age=86400
+
+/icon-512.png
+  cache-control: max-age=86400
+
+/manifest.webmanifest
+  cache-control: max-age=86400

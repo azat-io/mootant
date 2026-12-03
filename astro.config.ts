@@ -11,6 +11,7 @@ import browserslist from 'browserslist'
 import sitemap from '@astrojs/sitemap'
 import mdx from '@astrojs/mdx'
 
+import { getInlineScriptHashes } from './docs/plugins/get-inline-script-hashes'
 import { rehypeSearchSections } from './docs/plugins/rehype-search-sections'
 import { rehypeHeadingAnchors } from './docs/plugins/rehype-heading-anchors'
 import { rehypeMutantChanges } from './docs/plugins/rehype-mutant-changes'
@@ -64,6 +65,19 @@ export default defineConfig({
       theme: shikiTheme,
     },
   },
+  security: {
+    csp: {
+      scriptDirective: {
+        hashes: getInlineScriptHashes(
+          new URL('docs/inline-scripts/', import.meta.url),
+        ),
+        resources: ["'self'", 'cdn.usefathom.com'],
+      },
+      styleDirective: {
+        resources: ["'self'", "'unsafe-inline'"],
+      },
+    },
+  },
   vite: {
     css: {
       lightningcss: {
@@ -80,14 +94,15 @@ export default defineConfig({
     svgOptimizer: svgoOptimizer(),
     clientPrerender: true,
   },
+  prefetch: {
+    defaultStrategy: 'hover',
+    prefetchAll: true,
+  },
   build: {
     inlineStylesheets: 'always',
     format: 'file',
   },
   integrations: [sitemap(), reportDemo(), watchMarkdown(), mdx()],
-  prefetch: {
-    defaultStrategy: 'hover',
-  },
   server: {
     port: 3000,
     host: true,

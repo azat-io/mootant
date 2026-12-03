@@ -104,25 +104,17 @@ let selected = TEST_SELECTION.mutants[0]!
       `${mutant.tests.length} of ${TEST_SELECTION.files.length} test files selected for the mutant in ${mutant.file}.`
   }
 
-  document.addEventListener('astro:page-load', () => {
-    for (let figure of document.querySelectorAll<HTMLElement>(
-      '[data-test-selection]',
-    )) {
-      if (figure.dataset['ready']) {
-        continue
-      }
-      figure.dataset['ready'] = 'true'
-      figure.querySelector<HTMLElement>('.controls')!.hidden = false
-      for (let button of figure.querySelectorAll<HTMLElement>(
-        '[data-mutant]',
-      )) {
-        button.addEventListener('click', () => {
-          select(figure, button.dataset['mutant']!)
-          trackOnce('widget: test selection used', figure)
-        })
-      }
+  for (let figure of document.querySelectorAll<HTMLElement>(
+    '[data-test-selection]',
+  )) {
+    figure.querySelector<HTMLElement>('.controls')!.hidden = false
+    for (let button of figure.querySelectorAll<HTMLElement>('[data-mutant]')) {
+      button.addEventListener('click', () => {
+        select(figure, button.dataset['mutant']!)
+        trackOnce('widget: test selection used', figure)
+      })
     }
-  })
+  }
 </script>
 
 <style>

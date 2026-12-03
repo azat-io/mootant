@@ -16,7 +16,6 @@ import IconCross from '../icons/cross.svg'
   <kbd class="key">/</kbd>
 </button>
 <dialog
-  transition:persist="search"
   aria-label="Search"
   id="docs-search"
   class="dialog"
@@ -91,14 +90,9 @@ import IconCross from '../icons/cross.svg'
    */
   const SNIPPET_LENGTH = 140
 
-  /* The index loads on the first search and stays for the next pages, since
-     the client router keeps this script running. */
+  /* The index loads on the first search. */
   let find: undefined | Find
   let loading: Promise<Find> | undefined
-
-  /* The client router moves the dialog to the next page together with the
-     listeners it got on its first opening. */
-  let dialogsWithListeners = new WeakSet<HTMLDialogElement>()
 
   /* A search with nothing found counts when the dialog closes on it, so a typo
      fixed on the way does not count. */
@@ -319,7 +313,7 @@ import IconCross from '../icons/cross.svg'
         select(dialog, next)
       }
     } else if (event.key === 'Enter') {
-      /* The click lets the client router open the page. */
+      /* The click opens the page and closes the dialog. */
       current?.querySelector('a')?.click()
     }
   }
@@ -374,22 +368,19 @@ import IconCross from '../icons/cross.svg'
     })
   }
 
-  /* The dialog keeps the last query and results between openings and pages,
-     so the next result is one key press away. */
+  let searchDialog = document.querySelector<HTMLDialogElement>('#docs-search')
+
+  /* The dialog keeps the last query and results between openings, so the next
+     result is one key press away. */
   let open = (): void => {
-    let dialog = document.querySelector<HTMLDialogElement>('#docs-search')
-    if (!dialog) {
+    if (!searchDialog) {
       return
     }
-    if (!dialogsWithListeners.has(dialog)) {
-      dialogsWithListeners.add(dialog)
-      addListeners(dialog)
-    }
-    if (!dialog.open) {
-      dialog.showModal()
+    if (!searchDialog.open) {
+      searchDialog.showModal()
       track('search: opened')
     }
-    dialog.querySelector('input')!.select()
+    searchDialog.querySelector('input')!.select()
     load().catch(() => undefined)
   }
 
@@ -427,11 +418,9 @@ import IconCross from '../icons/cross.svg'
     }
   })
 
-  /* The client router moves the dialog to the next page, and a modal dialog
-     comes out of such a move as a plain one, so it closes first. */
-  document.addEventListener('astro:before-preparation', () => {
-    document.querySelector<HTMLDialogElement>('#docs-search')?.close()
-  })
+  if (searchDialog) {
+    addListeners(searchDialog)
+  }
 </script>
 
 <style>

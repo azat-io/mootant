@@ -95,25 +95,19 @@ let selected = RESULT_CACHE.states[0]!
     }
   }
 
-  document.addEventListener('astro:page-load', () => {
-    for (let figure of document.querySelectorAll<HTMLElement>(
-      '[data-result-cache]',
+  for (let figure of document.querySelectorAll<HTMLElement>(
+    '[data-result-cache]',
+  )) {
+    figure.querySelector<HTMLElement>('.controls')!.hidden = false
+    for (let button of figure.querySelectorAll<HTMLElement>(
+      '[data-cache-state]',
     )) {
-      if (figure.dataset['ready']) {
-        continue
-      }
-      figure.dataset['ready'] = 'true'
-      figure.querySelector<HTMLElement>('.controls')!.hidden = false
-      for (let button of figure.querySelectorAll<HTMLElement>(
-        '[data-cache-state]',
-      )) {
-        button.addEventListener('click', () => {
-          select(figure, button.dataset['cacheState']!)
-          trackOnce('widget: result cache used', figure)
-        })
-      }
+      button.addEventListener('click', () => {
+        select(figure, button.dataset['cacheState']!)
+        trackOnce('widget: result cache used', figure)
+      })
     }
-  })
+  }
 </script>
 
 <style>

@@ -79,17 +79,15 @@
     }
   }
 
-  document.addEventListener('astro:page-load', () => {
-    for (let probe of document.querySelectorAll<HTMLElement>('[data-probe]')) {
-      probe.hidden = false
-      let input = probe.querySelector('input')!
-      input.addEventListener('input', () => {
-        update(probe, input.valueAsNumber)
-        trackOnce('widget: discount probe used', probe)
-      })
+  for (let probe of document.querySelectorAll<HTMLElement>('[data-probe]')) {
+    probe.hidden = false
+    let input = probe.querySelector('input')!
+    input.addEventListener('input', () => {
       update(probe, input.valueAsNumber)
-    }
-  })
+      trackOnce('widget: discount probe used', probe)
+    })
+    update(probe, input.valueAsNumber)
+  }
 </script>
 
 <style>

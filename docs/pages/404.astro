@@ -5,10 +5,7 @@ import Title from '../components/Title.astro'
 ---
 
 <LayoutBlank>
-  <main
-    class="wrapper"
-    data-not-found
-  >
+  <main class="wrapper">
     <Title>Page not found</Title>
     <Typography align="center">
       <a href="/">Go to the home page</a>.
@@ -21,11 +18,7 @@ import Title from '../components/Title.astro'
 
   /* Fathom counts the view of this page by its canonical link, /404, so the
      event keeps the path that was asked for. */
-  document.addEventListener('astro:page-load', () => {
-    if (document.querySelector('[data-not-found]')) {
-      track(`not found: ${location.pathname}`)
-    }
-  })
+  track(`not found: ${location.pathname}`)
 </script>
 
 <style>

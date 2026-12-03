@@ -160,12 +160,16 @@ let links = [
     }
   })
 
-  document.addEventListener('astro:page-load', () => {
-    for (let button of document.querySelectorAll('[data-toggle-theme]')) {
-      button.addEventListener('click', toggleTheme)
+  window.addEventListener('pageshow', event => {
+    if (event.persisted) {
+      setMenuOpen(false)
     }
-    getMenuButton()?.addEventListener('click', toggleMenu)
   })
+
+  for (let button of document.querySelectorAll('[data-toggle-theme]')) {
+    button.addEventListener('click', toggleTheme)
+  }
+  getMenuButton()?.addEventListener('click', toggleMenu)
 </script>
 
 <style>

@@ -1,6 +1,4 @@
 ---
-import { fade } from 'astro:transitions'
-
 import DevelopmentBanner from './DevelopmentBanner.astro'
 
 interface Props {
@@ -10,12 +8,7 @@ interface Props {
 let { props } = Astro
 ---
 
-<body
-  transition:animate={fade({
-    duration: '100ms',
-  })}
-  {...props}
->
+<body {...props}>
   <DevelopmentBanner />
   <slot />
 </body>

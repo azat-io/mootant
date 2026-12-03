@@ -65,36 +65,34 @@ let { segments, nodes } = getNodeTree(code)
     show(explorer, node)
   }
 
-  document.addEventListener('astro:page-load', () => {
-    for (let explorer of document.querySelectorAll<HTMLElement>(
-      '[data-explorer]',
+  for (let explorer of document.querySelectorAll<HTMLElement>(
+    '[data-explorer]',
+  )) {
+    explorer.dataset['pinned'] = '0'
+    for (let element of explorer.querySelectorAll<HTMLElement>(
+      '.row, .segment',
     )) {
-      explorer.dataset['pinned'] = '0'
-      for (let element of explorer.querySelectorAll<HTMLElement>(
-        '.row, .segment',
-      )) {
-        let node = element.dataset['node']!
-        element.addEventListener('mouseenter', () => {
-          show(explorer, node)
-        })
-        element.addEventListener('focus', () => {
-          show(explorer, node)
-        })
-        element.addEventListener('click', () => {
-          pin(explorer, node)
-          trackOnce('widget: node explorer pinned', explorer)
-        })
-      }
-      explorer.addEventListener('mouseleave', () => {
-        show(explorer, explorer.dataset['pinned']!)
+      let node = element.dataset['node']!
+      element.addEventListener('mouseenter', () => {
+        show(explorer, node)
       })
-      explorer.addEventListener('focusout', event => {
-        if (!explorer.contains(event.relatedTarget as Node | null)) {
-          show(explorer, explorer.dataset['pinned']!)
-        }
+      element.addEventListener('focus', () => {
+        show(explorer, node)
+      })
+      element.addEventListener('click', () => {
+        pin(explorer, node)
+        trackOnce('widget: node explorer pinned', explorer)
       })
     }
-  })
+    explorer.addEventListener('mouseleave', () => {
+      show(explorer, explorer.dataset['pinned']!)
+    })
+    explorer.addEventListener('focusout', event => {
+      if (!explorer.contains(event.relatedTarget as Node | null)) {
+        show(explorer, explorer.dataset['pinned']!)
+      }
+    })
+  }
 </script>
 
 <style>

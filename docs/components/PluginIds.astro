@@ -73,31 +73,29 @@ import { PLUGIN_IDS } from '../data/plugin-ids'
   import { isKebabCaseName } from '../../core/plugins/is-kebab-case-name'
   import { trackOnce } from '../utils/track-once'
 
-  document.addEventListener('astro:page-load', () => {
-    for (let figure of document.querySelectorAll<HTMLElement>(
-      '[data-plugin-ids]',
-    )) {
-      let input = figure.querySelector('input')!
-      let error = figure.querySelector<HTMLElement>('[data-error]')!
-      let update = (): void => {
-        let { value } = input
-        let valid = isKebabCaseName(value)
-        input.size = Math.max(value.length, 1)
-        figure.toggleAttribute('data-invalid', !valid)
-        for (let part of figure.querySelectorAll('[data-namespace]')) {
-          part.textContent = value
-        }
-        error.hidden = valid
-        error.textContent =
-          valid ? '' : `Error: Plugin namespace "${value}" is not kebab-case.`
+  for (let figure of document.querySelectorAll<HTMLElement>(
+    '[data-plugin-ids]',
+  )) {
+    let input = figure.querySelector('input')!
+    let error = figure.querySelector<HTMLElement>('[data-error]')!
+    let update = (): void => {
+      let { value } = input
+      let valid = isKebabCaseName(value)
+      input.size = Math.max(value.length, 1)
+      figure.toggleAttribute('data-invalid', !valid)
+      for (let part of figure.querySelectorAll('[data-namespace]')) {
+        part.textContent = value
       }
-      input.addEventListener('input', () => {
-        update()
-        trackOnce('widget: plugin ids used', figure)
-      })
-      update()
+      error.hidden = valid
+      error.textContent =
+        valid ? '' : `Error: Plugin namespace "${value}" is not kebab-case.`
     }
-  })
+    input.addEventListener('input', () => {
+      update()
+      trackOnce('widget: plugin ids used', figure)
+    })
+    update()
+  }
 </script>
 
 <style>

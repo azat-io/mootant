@@ -6,9 +6,8 @@ import { track } from './track'
 let senders = new WeakSet<Element>()
 
 /**
- * Sends an event at the first use of an element and ignores later uses. The
- * client router renders new elements for every page view, so a widget sends its
- * event once per view.
+ * Sends an event at the first use of an element and ignores later uses. Every
+ * page view renders new elements, so a widget sends its event once per view.
  *
  * @param event - Event name.
  * @param element - Element the event belongs to.

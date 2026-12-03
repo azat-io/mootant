@@ -57,13 +57,11 @@ let { class: className, command, ...props } = Astro.props
     )
   }
 
-  document.addEventListener('astro:page-load', () => {
-    for (let button of document.querySelectorAll<HTMLButtonElement>(
-      'button[data-command]',
-    )) {
-      button.addEventListener('click', copyCommand)
-    }
-  })
+  for (let button of document.querySelectorAll<HTMLButtonElement>(
+    'button[data-command]',
+  )) {
+    button.addEventListener('click', copyCommand)
+  }
 </script>
 
 <style>

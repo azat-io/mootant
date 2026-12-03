@@ -54,16 +54,24 @@ let items = headings.filter(({ depth }) => depth === 2 || depth === 3)
 )}
 
 <script>
-  let sections: {
-    link: HTMLAnchorElement
-    heading: HTMLElement
-    start: number
-    end: number
-  }[] = []
+  let list = document.querySelector<HTMLUListElement>(
+    '#table-of-contents .list',
+  )
+  let indicator = document.querySelector<SVGSVGElement>(
+    '#table-of-contents .indicator',
+  )
+  let indicatorPath = document.querySelector<SVGPathElement>(
+    '#table-of-contents .indicator-path',
+  )
+  let sections = [
+    ...document.querySelectorAll<HTMLAnchorElement>('#table-of-contents a'),
+  ].flatMap(link => {
+    let heading = document.getElementById(
+      decodeURIComponent(link.hash.slice(1)),
+    )
+    return heading ? [{ heading, link, start: 0, end: 0 }] : []
+  })
   let clickedLink: HTMLAnchorElement | undefined
-  let indicatorPath: SVGPathElement | null
-  let indicator: SVGSVGElement | null
-  let list: HTMLUListElement | null
 
   /* A continuous path follows the indentation, with rounded steps between
      levels. Each section stores its interval along that path. */
@@ -158,33 +166,13 @@ let items = headings.filter(({ depth }) => depth === 2 || depth === 3)
     markCurrentSection()
   })
 
-  document.addEventListener('astro:page-load', () => {
-    resizeObserver.disconnect()
-    clickedLink = undefined
-    list = document.querySelector<HTMLUListElement>('#table-of-contents .list')
-    indicator = document.querySelector<SVGSVGElement>(
-      '#table-of-contents .indicator',
-    )
-    indicatorPath = document.querySelector<SVGPathElement>(
-      '#table-of-contents .indicator-path',
-    )
-    sections = [
-      ...document.querySelectorAll<HTMLAnchorElement>('#table-of-contents a'),
-    ].flatMap(link => {
-      let heading = document.getElementById(
-        decodeURIComponent(link.hash.slice(1)),
-      )
-      return heading ? [{ heading, link, start: 0, end: 0 }] : []
-    })
-    if (list) {
-      resizeObserver.observe(list)
-    }
-    measureIndicator()
-    markCurrentSection()
-  })
+  if (list) {
+    resizeObserver.observe(list)
+  }
+  measureIndicator()
+  markCurrentSection()
 
-  /* Keep the clicked section selected while the browser scrolls to its anchor.
-     Capture runs before Astro handles the link; native navigation is preserved. */
+  /* Keep the clicked section selected while the browser scrolls to its anchor. */
   document.addEventListener(
     'click',
     event => {
