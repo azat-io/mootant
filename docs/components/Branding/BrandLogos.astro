@@ -93,5 +93,9 @@ let name = kind === 'logo' ? 'logo' : 'wordmark'
     padding-block: var(--space-2xs);
     color: var(--color-content-primary);
     text-underline-offset: 0.2em;
+
+    &:focus-visible {
+      color: var(--color-content-brand);
+    }
   }
 </style>

@@ -146,20 +146,28 @@ let selected = TEST_SELECTION.mutants[0]!
     border: 1px solid var(--color-border-primary);
     border-radius: var(--border-radius-s);
 
+    @media (prefers-reduced-motion: no-preference) {
+      transition:
+        background 300ms,
+        border-color 300ms,
+        box-shadow 300ms;
+    }
+
     &[aria-pressed='true'] {
       background: var(--color-overlay-brand);
       border-color: var(--color-border-brand);
     }
 
-    &:focus-visible {
-      outline: 2px solid var(--color-content-primary);
-      outline-offset: 3px;
-    }
-
     @media (hover: hover) {
-      &:hover {
+      &:hover:not([aria-pressed='true']) {
         background: var(--color-background-secondary-hover);
       }
+    }
+
+    &:focus-visible {
+      outline: 2px solid transparent;
+      background: var(--color-overlay-brand);
+      box-shadow: 0 0 0 3px var(--color-border-brand);
     }
   }
 
@@ -255,6 +263,10 @@ let selected = TEST_SELECTION.mutants[0]!
     background: var(--color-background-secondary);
     border-radius: var(--border-radius-s);
 
+    @media (prefers-reduced-motion: no-preference) {
+      transition: background 300ms;
+    }
+
     &::before {
       position: absolute;
       inset-block-start: 50%;
@@ -263,6 +275,10 @@ let selected = TEST_SELECTION.mutants[0]!
       block-size: 1px;
       content: '';
       background: var(--color-border-primary);
+
+      @media (prefers-reduced-motion: no-preference) {
+        transition: background 300ms;
+      }
     }
 
     & code {
@@ -281,6 +297,10 @@ let selected = TEST_SELECTION.mutants[0]!
   .status {
     font: var(--font-xs);
     color: var(--color-content-secondary);
+
+    @media (prefers-reduced-motion: no-preference) {
+      transition: color 300ms;
+    }
 
     .reached & {
       color: var(--color-content-primary);

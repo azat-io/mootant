@@ -9,8 +9,8 @@ details {
 
   @media (prefers-reduced-motion: no-preference) {
     transition:
-      border-color 200ms,
-      box-shadow 200ms;
+      border-color 300ms,
+      box-shadow 300ms;
   }
 
   @media (hover: hover) {
@@ -32,8 +32,8 @@ details {
 
     @media (prefers-reduced-motion: no-preference) {
       transition:
-        block-size 250ms ease-in-out,
-        content-visibility 250ms ease-in-out allow-discrete;
+        block-size 300ms ease-in-out,
+        content-visibility 300ms ease-in-out allow-discrete;
     }
   }
 
@@ -75,7 +75,7 @@ summary {
     mask: url('../icons/chevron-right.svg') center / contain no-repeat;
 
     @media (prefers-reduced-motion: no-preference) {
-      transition: rotate 250ms ease-in-out;
+      transition: rotate 300ms ease-in-out;
     }
   }
 
@@ -120,6 +120,10 @@ article {
     }
   }
 
+  & li {
+    margin-block: var(--space-xs);
+  }
+
   & strong {
     font-weight: 600;
     color: var(--color-content-primary);
@@ -147,7 +151,7 @@ article {
     color: inherit;
 
     @media (prefers-reduced-motion: no-preference) {
-      transition: background 200ms;
+      transition: background 300ms;
     }
   }
 
@@ -160,8 +164,6 @@ article {
   & h3 code:not(pre code) {
     padding-inline: 0;
     font: inherit;
-    font-family: var(--font-family-code);
-    font-variant-ligatures: none;
     background: none;
   }
 
@@ -206,6 +208,14 @@ article {
       linear-gradient(to right, var(--color-border-brand) 8px, transparent 8px),
       color-mix(in oklch, var(--color-border-brand) 10%, transparent);
     border-radius: var(--border-radius-m);
+
+    & code:not(pre code) {
+      background: color-mix(
+        in oklab,
+        var(--color-background-secondary-hover),
+        var(--color-border-brand) 25%
+      );
+    }
   }
 
   & .lead {
@@ -412,6 +422,10 @@ article {
     }
   }
 
+  & a:focus-visible code:not(pre code) {
+    background: transparent;
+  }
+
   & .skips {
     table-layout: fixed;
 
@@ -568,9 +582,10 @@ article {
 
   @media (prefers-reduced-motion: no-preference) {
     transition:
-      background 200ms,
-      border-color 200ms,
-      box-shadow 200ms;
+      color 300ms,
+      background 300ms,
+      border-color 300ms,
+      box-shadow 300ms;
   }
 
   @media (hover: hover) {

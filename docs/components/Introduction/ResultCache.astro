@@ -139,20 +139,28 @@ let selected = RESULT_CACHE.states[0]!
     border: 1px solid var(--color-border-primary);
     border-radius: var(--border-radius-s);
 
+    @media (prefers-reduced-motion: no-preference) {
+      transition:
+        background 300ms,
+        border-color 300ms,
+        box-shadow 300ms;
+    }
+
     &[aria-pressed='true'] {
       background: var(--color-overlay-brand);
       border-color: var(--color-border-brand);
     }
 
-    &:focus-visible {
-      outline: 2px solid var(--color-content-primary);
-      outline-offset: 3px;
-    }
-
     @media (hover: hover) {
-      &:hover {
+      &:hover:not([aria-pressed='true']) {
         background: var(--color-background-secondary-hover);
       }
+    }
+
+    &:focus-visible {
+      outline: 2px solid transparent;
+      background: var(--color-overlay-brand);
+      box-shadow: 0 0 0 3px var(--color-border-brand);
     }
   }
 
@@ -253,6 +261,12 @@ let selected = RESULT_CACHE.states[0]!
       block-size: 1rem;
       background: var(--color-background-brand);
       border-radius: 2px;
+
+      @media (prefers-reduced-motion: no-preference) {
+        transition:
+          background 300ms,
+          box-shadow 300ms;
+      }
 
       .cached & {
         background: var(--color-background-tertiary);

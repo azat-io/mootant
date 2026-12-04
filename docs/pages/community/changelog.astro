@@ -61,6 +61,10 @@ import ContentLayout from '../../layouts/Content.astro'
       margin: 0;
     }
 
+    & :global(.release-changes li) {
+      margin-block: var(--space-2xs);
+    }
+
     & :global(.release h3) {
       display: flex;
       flex-flow: row nowrap;
@@ -80,19 +84,15 @@ import ContentLayout from '../../layouts/Content.astro'
       white-space: nowrap;
       text-decoration: none;
 
-      &:focus-visible {
-        color: var(--color-content-primary);
-      }
-
       @media (hover: hover) {
         &:hover {
           color: var(--color-content-primary);
         }
       }
-    }
 
-    & :global(a.release-commit:focus-visible code) {
-      background: transparent;
+      &:focus-visible {
+        color: var(--color-content-brand);
+      }
     }
 
     & :global(.release-breaking) {

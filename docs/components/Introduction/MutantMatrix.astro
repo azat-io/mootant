@@ -224,20 +224,28 @@ let selected = mutants[0]!
     border: 1px solid var(--color-border-primary);
     border-radius: var(--border-radius-s);
 
+    @media (prefers-reduced-motion: no-preference) {
+      transition:
+        background 300ms,
+        border-color 300ms,
+        box-shadow 300ms;
+    }
+
     &[aria-pressed='true'] {
       background: var(--color-overlay-brand);
       border-color: var(--color-border-brand);
     }
 
-    &:focus-visible {
-      outline: 2px solid var(--color-content-primary);
-      outline-offset: 3px;
-    }
-
     @media (hover: hover) {
-      &:hover {
+      &:hover:not([aria-pressed='true']) {
         background: var(--color-background-secondary-hover);
       }
+    }
+
+    &:focus-visible {
+      outline: 2px solid transparent;
+      background: var(--color-overlay-brand);
+      box-shadow: 0 0 0 3px var(--color-border-brand);
     }
   }
 
@@ -335,6 +343,10 @@ let selected = mutants[0]!
     & .column {
       text-align: center;
 
+      @media (prefers-reduced-motion: no-preference) {
+        transition: background 300ms;
+      }
+
       &.selected {
         background: var(--color-overlay-brand);
       }
@@ -348,6 +360,18 @@ let selected = mutants[0]!
 
       & code {
         white-space: nowrap;
+
+        @media (prefers-reduced-motion: no-preference) {
+          transition: background 300ms;
+        }
+
+        .selected & {
+          background: color-mix(
+            in oklab,
+            var(--color-background-secondary-hover),
+            var(--color-border-brand) 25%
+          );
+        }
       }
     }
 

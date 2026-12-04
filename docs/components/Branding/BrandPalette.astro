@@ -114,27 +114,44 @@ import { BRAND_COLORS } from '../../data/brand-colors'
   }
 
   .copy-color {
+    position: relative;
     display: flex;
     flex-direction: column;
     gap: var(--space-2xs);
-    padding: var(--space-xs) 0;
+    padding: var(--space-xs);
+    margin-inline: calc(var(--space-xs) * -1);
     font: var(--font-xs);
     color: var(--color-content-primary);
     text-align: start;
     cursor: pointer;
     background: none;
     border: none;
-    border-block-start: 1px solid var(--color-border-primary);
+    border-radius: var(--border-radius-s);
 
-    &:focus-visible {
-      outline: 2px solid var(--color-border-brand);
-      outline-offset: 3px;
+    @media (prefers-reduced-motion: no-preference) {
+      transition:
+        background 300ms,
+        box-shadow 300ms;
+    }
+
+    &::before {
+      position: absolute;
+      inset-block-start: 0;
+      inset-inline: var(--space-xs);
+      content: '';
+      border-block-start: 1px solid var(--color-border-primary);
     }
 
     @media (hover: hover) {
       &:hover .copy-label {
         color: var(--color-content-brand);
       }
+    }
+
+    &:focus-visible {
+      outline: 2px solid transparent;
+      background: var(--color-overlay-brand);
+      box-shadow: 0 0 0 3px var(--color-border-brand);
     }
   }
 
@@ -149,6 +166,10 @@ import { BRAND_COLORS } from '../../data/brand-colors'
   .copy-label {
     text-decoration: underline;
     text-underline-offset: 0.2em;
+
+    @media (prefers-reduced-motion: no-preference) {
+      transition: color 300ms;
+    }
   }
 
   .value {

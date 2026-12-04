@@ -133,6 +133,13 @@ import { PLUGIN_IDS } from '../data/plugin-ids'
     border-block-end: 2px solid var(--color-border-brand);
     border-radius: 2px;
 
+    @media (prefers-reduced-motion: no-preference) {
+      transition:
+        background 300ms,
+        border-color 300ms,
+        box-shadow 300ms;
+    }
+
     &:focus-visible {
       outline: 2px solid transparent;
       box-shadow: 0 0 0 2px var(--color-border-brand);
