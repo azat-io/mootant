@@ -14,6 +14,8 @@ describe('formatHtmlReport', () => {
     )
     expect(html).toContain('<title>&lt;cart&gt; · mootant report</title>')
     expect(html).toContain('<meta name="generator" content="mootant 1.2.3">')
+    expect(html).toMatch(/<link rel="icon" href="data:image\/svg\+xml,[^"]+">/u)
+    expect(html).toContain('fill:%20%23F4F2EC')
     expect(html).toContain("localStorage.getItem('mootant-report-theme')")
     expect(html).toContain('--color-background-brand')
     expect(html).toContain('--space-xs')

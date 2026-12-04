@@ -11,6 +11,7 @@ import fonts from '../../docs/styles/fonts.css?raw'
 import sizes from '../../docs/styles/sizes.css?raw'
 import base from '../../docs/styles/base.css?raw'
 import { escapeHtml } from './client/escape-html'
+import favicon from './favicon.svg?inline'
 import styles from './report.css?raw'
 
 /**
@@ -35,10 +36,11 @@ const FONT_FACES = [
 
 /**
  * Builds the HTML report as one file that opens offline: the tokens, base
- * styles and fonts of the docs, the styles of the report, its data as JSON in a
- * `<script type="application/json">` element, and the client that renders the
- * pages from it. The `@font-face` rules of the docs are dropped, since their
- * files are not next to the report; the fonts come embedded instead.
+ * styles and fonts of the docs, the styles and icon of the report, its data as
+ * JSON in a `<script type="application/json">` element, and the client that
+ * renders the pages from it. The `@font-face` rules of the docs are dropped,
+ * since their files are not next to the report; the fonts come embedded
+ * instead.
  *
  * @param report - Data of the report.
  * @returns Text of the HTML file.
@@ -54,6 +56,7 @@ export function formatHtmlReport(report: HtmlReport): string {
 <meta name="color-scheme" content="light dark">
 <meta name="generator" content="mootant ${escapeHtml(version)}">
 <title>${escapeHtml(project)} · mootant report</title>
+<link rel="icon" href="${favicon}">
 <script>${THEME_SCRIPT}</script>
 <style>${FONT_FACES}${colors}${spaces}${sizes}${tokens}${base}${styles}</style>
 </head>
