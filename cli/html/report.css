@@ -1376,6 +1376,10 @@ kbd {
     font-family: var(--font-family-base);
     font-size: var(--font-size-2xs);
     color: var(--color-content-secondary);
+
+    @media (width < 600px) {
+      min-inline-size: 17rem;
+    }
   }
 }
 

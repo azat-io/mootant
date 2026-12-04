@@ -235,6 +235,13 @@ td {
   }
 }
 
+:is(th, td):first-child,
+:is(th, td):first-child code:not(pre code) {
+  @container (inline-size < 600px) {
+    overflow-wrap: break-word;
+  }
+}
+
 th {
   font: var(--font-m);
   font-family: var(--font-family-title);
