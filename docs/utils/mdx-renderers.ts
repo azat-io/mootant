@@ -6,11 +6,13 @@ import type { MdxRenderer } from './mdx-to-markdown'
 import {
   MUTATION_SELECTION,
   TEST_SELECTION,
+  MUTANT_MATRIX,
   RESULT_CACHE,
 } from '../data/introduction'
 import { REPORT_PREVIEW, PRESET_STATS } from '../data/guide'
 import { SKILL_REPORT, AGENTS } from '../data/agent-skill'
 import { BRAND_TYPEFACES } from '../data/brand-typefaces'
+import { getChangedRange } from './get-changed-range'
 import { getProbeResult } from './get-probe-result'
 import { BRAND_COLORS } from '../data/brand-colors'
 import { PLUGIN_IDS } from '../data/plugin-ids'
@@ -26,11 +28,52 @@ import { toTable } from './to-table'
 const PROBE_TOTALS = [99, 100, 101]
 
 /**
+ * Words of the mutant matrix for the result of a test on a mutant.
+ */
+const MATRIX_RESULTS: Record<string, string> = {
+  pass: 'Passes',
+  fail: 'Fails',
+}
+
+/**
  * Markdown of the components and HTML tags that the MDX pages of the docs use.
  * A decorative component, such as the intro of the branding page, gives no
  * Markdown.
  */
 export let mdxRenderers: Record<string, MdxRenderer | undefined> = {
+  MutantMatrix: () => {
+    let mutants = MUTANT_MATRIX.mutants.map(mutant => {
+      let { before, after } = getChangedRange(
+        MUTANT_MATRIX.code[mutant.line - 1]!,
+        mutant.after,
+      )
+      return {
+        ...mutant,
+        verdict: mutant.results.includes('fail') ? 'Killed' : 'Survived',
+        change: `${toInlineCode(before)} → ${toInlineCode(after)}`,
+      }
+    })
+    return [
+      MUTANT_MATRIX.caption,
+      toTable(
+        ['Test', ...mutants.map(({ change }) => change)],
+        [
+          ...MUTANT_MATRIX.tests.map(({ expected, name, call }, row) => [
+            `${name}: ${toInlineCode(`${call} → ${expected}`)}`,
+            ...mutants.map(
+              ({ results }) =>
+                MATRIX_RESULTS[results[row] ?? ''] ?? 'Does not reach it',
+            ),
+          ]),
+          ['Verdict', ...mutants.map(({ verdict }) => verdict)],
+        ],
+      ),
+      ...mutants.map(
+        ({ summary, change, line }) =>
+          `- ${change} on line ${line}: ${summary}`,
+      ),
+    ].join('\n\n')
+  },
   TestSelection: () =>
     [
       TEST_SELECTION.caption,

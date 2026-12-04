@@ -1,4 +1,85 @@
 /**
+ * Four of the seven mutants of `getDiscount` in the sample shop, as `mootant
+ * list src/discount.ts` lists them, and the result of every test on each one:
+ * `fail`, `pass`, or null for a test that does not reach the changed line. Each
+ * test was run on each mutant. The last test is made up and is not in the
+ * shop.
+ */
+export const MUTANT_MATRIX = {
+  mutants: [
+    {
+      summary:
+        'The two versions differ only for an order of exactly 100, and no test uses one. Every test passes, so the mutant survives.',
+      after: '  if (total > 100 || isMember) {',
+      results: ['pass', 'pass', 'pass', 'pass'],
+      mutator: 'comparison-operator',
+      id: 'boundary',
+      line: 2,
+    },
+    {
+      summary:
+        'An order of 99 now gets 10% off, so the test of small orders fails and the mutant is killed.',
+      after: '  if (total >= 99 || isMember) {',
+      results: ['pass', 'pass', 'fail', 'pass'],
+      mutator: 'comparison-operator',
+      id: 'limit',
+      line: 2,
+    },
+    {
+      summary:
+        'Members now get 500 off an order of 50 instead of 5, so both tests that expect a discount fail. The last test still passes: 1500 off is not negative.',
+      results: ['fail', 'fail', null, 'pass'],
+      after: '    return total / 0.1',
+      mutator: 'arithmetic-operator',
+      id: 'division',
+      line: 3,
+    },
+    {
+      summary:
+        'Small orders now get 1 off, so the test of small orders fails. The other tests never reach this line.',
+      results: [null, null, 'fail', null],
+      mutator: 'number-literal',
+      after: '  return 1',
+      id: 'return',
+      line: 5,
+    },
+  ],
+  tests: [
+    {
+      call: 'getDiscount(50, true)',
+      name: 'gives members 10% off',
+      expected: '5',
+    },
+    {
+      name: 'gives large orders 10% off',
+      call: 'getDiscount(250, false)',
+      expected: '25',
+    },
+    {
+      name: 'keeps the full price of small orders',
+      call: 'getDiscount(99, false)',
+      expected: '0',
+    },
+    {
+      name: 'never gives a negative discount',
+      call: 'getDiscount(150, false)',
+      expected: '≥ 0',
+    },
+  ],
+  caption:
+    'Four of the seven mutants that Mootant makes in getDiscount, with every test run on every mutant. The last test is made up. Mootant itself stops testing a mutant once a test file catches it, and its report names one test that killed each mutant.',
+  code: [
+    'export function getDiscount(total: number, isMember: boolean): number {',
+    '  if (total >= 100 || isMember) {',
+    '    return total * 0.1',
+    '  }',
+    '  return 0',
+    '}',
+  ],
+  file: 'src/discount.ts',
+}
+
+/**
  * Illustrative candidates, showing why Mootant does not run every change.
  */
 export const MUTATION_SELECTION = {

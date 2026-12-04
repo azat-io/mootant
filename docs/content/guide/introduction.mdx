@@ -1,30 +1,90 @@
 ---
 title: Introduction
 description:
-  See what mutation testing reveals about your tests and how Mootant reduces
-  noise, selects test files and reuses results.
+  Learn what mutation testing checks, what mutants and their verdicts mean, and
+  how Mootant reduces noise, selects test files and reuses results.
 keywords:
   - mutation testing
   - test quality
   - code coverage
+  - mutants
+  - mutation score
   - surviving mutants
   - caching
 ---
 
 import MutationSelection from '../../components/Introduction/MutationSelection.astro'
 import TestSelection from '../../components/Introduction/TestSelection.astro'
+import MutantMatrix from '../../components/Introduction/MutantMatrix.astro'
 import ResultCache from '../../components/Introduction/ResultCache.astro'
 import IconSparkles from '../../icons/sparkles.svg'
 import IconRocket from '../../icons/rocket.svg'
 import Cards from '../../components/Cards.astro'
 import Card from '../../components/Card.astro'
 
-**Mootant checks your tests** by making small code changes and seeing which ones
-go unnoticed.
+**Mootant checks your tests** with mutation testing: it makes small changes to
+your code and runs the tests against each one. A test that fails has noticed the
+change.
 
-Each change is a mutant. If a test fails because of the change, the mutant is
-**killed**. If the tests still pass, it **survives**, giving you a place to look
-for weak assertions or missing boundary cases.
+## What coverage misses
+
+Code coverage shows which lines ran during the tests. It does not show whether a
+test would notice if those lines did something else.
+
+This function from the sample shop gives members and orders of 100 or more 10%
+off. Its three tests run every line, so coverage reports 100%:
+
+```ts
+export function getDiscount(total: number, isMember: boolean): number {
+  if (total >= 100 || isMember) {
+    return total * 0.1
+  }
+  return 0
+}
+```
+
+No test checks an order of exactly 100, though. If `>=` became `>`, every test
+would still pass.
+
+## Mutants
+
+Mutation testing makes such changes on purpose. A **mutant** is a version of
+your code with one small change, such as a flipped comparison, another operator
+or a number off by one. The rest of the code stays the same, so each mutant is a
+small bug at a known place.
+
+The tests then run against each mutant:
+
+- **Killed:** a test fails. This is the result you want: the tests noticed the
+  change.
+- **Survived:** every test that reaches the change passes. The tests run this
+  code but do not check what the change breaks.
+- **No coverage:** no test reaches the changed code.
+
+Select a mutant of `getDiscount` to see what each test gives on it:
+
+<MutantMatrix />
+
+Read a column to see how a mutant ended, and a row to see what a test notices.
+The last test runs three of these mutants and fails on none of them: it checks
+something that none of these changes breaks.
+
+The **mutation score** is the share of mutants the tests detected.
+[Reports](/reports#statuses) lists every status and how the score counts it.
+
+## Why it has been hard to use
+
+The idea goes back to the 1970s, but three problems have kept it out of everyday
+use:
+
+- **Noise.** Every operator, value and statement can become a mutant: the eight
+  small files of the sample shop give 100. Some cannot affect behavior, some
+  repeat others, and each one takes time to investigate.
+- **Time.** Every mutant needs another run of the tests that reach it.
+- **Work after the run.** Each survivor is a question someone has to answer:
+  read the code, decide whether the change matters and write a test.
+
+The sections below show what Mootant does about each one.
 
 ## Skip work with little value
 
@@ -75,8 +135,14 @@ valid inputs, add the missing assertion or test, and ask Mootant to check the
 mutant again. The report supplies the diff, a suggested test file and a command
 to rerun it.
 
-The included agent skill can work through that loop for you: read the report,
-write a test and have Mootant confirm the kill. You review the tests it adds.
+This loop suits an agent: each survivor is a small task with a diff and a test
+file to extend, and Mootant checks the result, since the mutant is either killed
+or not. The included agent skill reads the report, writes a test and has Mootant
+confirm the kill. You review the tests it adds.
+
+The [HTML report](/reports/html) also shows the run from the side of the tests:
+its Tests page lists the tests that reach no mutant and those that reach
+survivors.
 
 <Cards>
   <Card

@@ -1,0 +1,429 @@
+---
+import { getChangedRange } from '../../utils/get-changed-range'
+import { MUTANT_MATRIX } from '../../data/introduction'
+
+let mutants = MUTANT_MATRIX.mutants.map(mutant => ({
+  ...mutant,
+  range: getChangedRange(MUTANT_MATRIX.code[mutant.line - 1]!, mutant.after),
+  verdict: mutant.results.includes('fail') ? 'Killed' : 'Survived',
+}))
+
+let selected = mutants[0]!
+---
+
+<figure
+  data-mutant-matrix
+  class="matrix"
+>
+  <fieldset
+    aria-label="Choose a mutant"
+    class="controls"
+    hidden
+  >
+    {mutants.map(mutant => (
+      <button
+        aria-pressed={mutant.id === selected.id ? 'true' : 'false'}
+        data-mutant={mutant.id}
+        class="choice"
+        type="button"
+      >
+        {mutant.range.before} → {mutant.range.after}
+      </button>
+    ))}
+  </fieldset>
+  {mutants.map(mutant => (
+    <div
+      hidden={mutant.id !== selected.id}
+      data-mutant-code={mutant.id}
+      class="source"
+    >
+      <div class="header">
+        <code class="filename">{MUTANT_MATRIX.file}</code>
+        <span class="mutator">{mutant.mutator}</span>
+      </div>
+      <div class="scroll">
+        <div class="lines">
+          {MUTANT_MATRIX.code.map((text, index) =>
+            index + 1 === mutant.line ?
+              [
+                <code class="line removed">
+                  {[
+                    mutant.range.prefix,
+                    <del>{mutant.range.before}</del>,
+                    mutant.range.suffix,
+                  ]}
+                </code>,
+                <code class="line added">
+                  {[
+                    mutant.range.prefix,
+                    <ins>{mutant.range.after}</ins>,
+                    mutant.range.suffix,
+                  ]}
+                </code>,
+              ]
+            : <code class="line">{text}</code>,
+          )}
+        </div>
+      </div>
+    </div>
+  ))}
+  <div class="table">
+    <table aria-label="Result of each test on each mutant">
+      <thead>
+        <tr>
+          <th scope="col">Test</th>
+          {mutants.map(mutant => (
+            <th
+              class:list={['column', { selected: mutant.id === selected.id }]}
+              data-column={mutant.id}
+              scope="col"
+            >
+              <span class="change">
+                <code>{mutant.range.before}</code>
+                <span
+                  aria-label="changes to"
+                  class="arrow"
+                >
+                  →
+                </span>
+                <code>{mutant.range.after}</code>
+              </span>
+            </th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        {MUTANT_MATRIX.tests.map((test, row) => (
+          <tr>
+            <th scope="row">
+              <span class="name">{test.name}</span>
+              <code class="call">
+                {test.call} → {test.expected}
+              </code>
+            </th>
+            {mutants.map(mutant => {
+              let result = mutant.results[row]
+              return (
+                <td
+                  class:list={[
+                    'column',
+                    { selected: mutant.id === selected.id },
+                  ]}
+                  data-column={mutant.id}
+                >
+                  {result ?
+                    <span class:list={['result', result]}>
+                      {result === 'fail' ? 'Fails' : 'Passes'}
+                    </span>
+                  : <span class="result">
+                      <span aria-hidden="true">·</span>
+                      <span class="hidden-label">Does not reach it</span>
+                    </span>
+                  }
+                </td>
+              )
+            })}
+          </tr>
+        ))}
+      </tbody>
+      <tfoot>
+        <tr>
+          <th scope="row">Verdict</th>
+          {mutants.map(mutant => (
+            <td
+              class:list={['column', { selected: mutant.id === selected.id }]}
+              data-column={mutant.id}
+            >
+              <span
+                class:list={[
+                  'outcome',
+                  { survived: mutant.verdict === 'Survived' },
+                ]}
+              >
+                {mutant.verdict}
+              </span>
+            </td>
+          ))}
+        </tr>
+      </tfoot>
+    </table>
+  </div>
+  <div
+    data-matrix-summary
+    aria-live="polite"
+    class="summary"
+  >
+    {selected.summary}
+  </div>
+  <figcaption>{MUTANT_MATRIX.caption}</figcaption>
+</figure>
+
+<script>
+  import { MUTANT_MATRIX } from '../../data/introduction'
+  import { trackOnce } from '../../utils/track-once'
+
+  let select = (figure: HTMLElement, id: string): void => {
+    let mutant = MUTANT_MATRIX.mutants.find(current => current.id === id)!
+    for (let button of figure.querySelectorAll<HTMLElement>('[data-mutant]')) {
+      button.setAttribute(
+        'aria-pressed',
+        String(button.dataset['mutant'] === id),
+      )
+    }
+    for (let source of figure.querySelectorAll<HTMLElement>(
+      '[data-mutant-code]',
+    )) {
+      source.hidden = source.dataset['mutantCode'] !== id
+    }
+    for (let cell of figure.querySelectorAll<HTMLElement>('[data-column]')) {
+      cell.classList.toggle('selected', cell.dataset['column'] === id)
+    }
+    figure.querySelector('[data-matrix-summary]')!.textContent = mutant.summary
+  }
+
+  for (let figure of document.querySelectorAll<HTMLElement>(
+    '[data-mutant-matrix]',
+  )) {
+    figure.querySelector<HTMLElement>('.controls')!.hidden = false
+    for (let button of figure.querySelectorAll<HTMLElement>('[data-mutant]')) {
+      button.addEventListener('click', () => {
+        select(figure, button.dataset['mutant']!)
+        trackOnce('widget: mutant matrix used', figure)
+      })
+    }
+  }
+</script>
+
+<style>
+  .matrix {
+    margin: var(--space-l) 0;
+  }
+
+  .controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-xs);
+    min-inline-size: 0;
+    padding: 0;
+    margin: 0 0 var(--space-m);
+    border: none;
+
+    &[hidden] {
+      display: none;
+    }
+  }
+
+  .choice {
+    min-block-size: 44px;
+    padding: var(--space-xs) var(--space-s);
+    font: var(--font-code);
+    font-variant-ligatures: none;
+    color: var(--color-content-primary);
+    cursor: pointer;
+    background: var(--color-background-secondary);
+    border: 1px solid var(--color-border-primary);
+    border-radius: var(--border-radius-s);
+
+    &[aria-pressed='true'] {
+      background: var(--color-overlay-brand);
+      border-color: var(--color-border-brand);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--color-content-primary);
+      outline-offset: 3px;
+    }
+
+    @media (hover: hover) {
+      &:hover {
+        background: var(--color-background-secondary-hover);
+      }
+    }
+  }
+
+  .source {
+    display: grid;
+    overflow: clip;
+    background: var(--color-code-background);
+    border: 1px solid var(--color-border-primary);
+    border-radius: var(--border-radius-m);
+
+    &[hidden] {
+      display: none;
+    }
+  }
+
+  .header {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2xs) var(--space-s);
+    align-items: baseline;
+    justify-content: space-between;
+    padding: var(--space-xs) var(--space-s);
+    font: var(--font-xs);
+    border-block-end: 1px solid var(--color-border-primary);
+
+    & .filename {
+      padding: 0;
+      font: 600 var(--font-size-2xs) / 1.5 var(--font-family-code);
+      color: var(--color-content-primary);
+      background: none;
+    }
+  }
+
+  .scroll {
+    overflow: auto;
+  }
+
+  .lines {
+    display: grid;
+    min-inline-size: max-content;
+    padding-block: var(--space-xs);
+  }
+
+  .line {
+    padding: 0 var(--space-s);
+    font: normal var(--font-size-code) / 1.5 var(--font-family-code);
+    font-variant-ligatures: none;
+    color: var(--color-code-foreground);
+    white-space: pre;
+    background: none;
+    border: none;
+    border-radius: 0;
+
+    &::before {
+      content: '  ';
+    }
+  }
+
+  .removed {
+    background: var(--color-code-line-removed);
+
+    &::before {
+      color: var(--color-code-ansi-red);
+      content: '- ';
+    }
+  }
+
+  .added {
+    background: var(--color-code-line-added);
+
+    &::before {
+      color: var(--color-code-ansi-green);
+      content: '+ ';
+    }
+  }
+
+  del {
+    color: var(--color-code-ansi-red);
+    text-decoration: none;
+  }
+
+  ins {
+    color: var(--color-code-ansi-green);
+    text-decoration: none;
+  }
+
+  .table {
+    margin-block-start: var(--space-m);
+    overflow: auto;
+
+    & table {
+      margin: 0;
+    }
+
+    & .column {
+      text-align: center;
+
+      &.selected {
+        background: var(--color-overlay-brand);
+      }
+    }
+
+    & .change {
+      display: inline-flex;
+      flex-flow: row nowrap;
+      gap: var(--space-2xs);
+      align-items: baseline;
+
+      & code {
+        white-space: nowrap;
+      }
+    }
+
+    & tbody th {
+      font: var(--font-s);
+      color: var(--color-content-primary);
+    }
+
+    & tfoot :is(th, td) {
+      border-block-start: 1px solid var(--color-border-primary);
+    }
+
+    & tfoot th {
+      color: var(--color-content-secondary);
+    }
+  }
+
+  .controls:not([hidden]) ~ .table .column:not(.selected) {
+    @container (inline-size < 600px) {
+      display: none;
+    }
+  }
+
+  .arrow {
+    color: var(--color-content-secondary);
+  }
+
+  .name {
+    display: block;
+    text-wrap: pretty;
+  }
+
+  .table .call {
+    padding: 0;
+    font: var(--font-size-2xs) / 1.5 var(--font-family-code);
+    color: var(--color-content-secondary);
+    white-space: normal;
+    background: none;
+  }
+
+  .result {
+    color: var(--color-content-secondary);
+  }
+
+  .fail {
+    font-weight: 600;
+    color: var(--color-content-primary);
+  }
+
+  .outcome {
+    color: var(--color-content-secondary);
+  }
+
+  .survived {
+    font-weight: 600;
+    color: var(--color-content-brand);
+  }
+
+  .hidden-label {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    white-space: nowrap;
+    clip-path: inset(50%);
+  }
+
+  .summary {
+    margin-block-start: var(--space-m);
+    font: var(--font-s);
+    color: var(--color-content-primary);
+  }
+
+  figcaption {
+    margin-block-start: var(--space-xs);
+    font: var(--font-xs);
+    text-wrap: pretty;
+  }
+</style>
