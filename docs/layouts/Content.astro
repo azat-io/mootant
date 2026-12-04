@@ -2,6 +2,7 @@
 import type { MarkdownHeading } from 'astro'
 
 import ContentAdditionalPages from '../components/Content/ContentAdditionalPages.astro'
+import ContentMarkdownLink from '../components/Content/ContentMarkdownLink.astro'
 import ContentEditLink from '../components/Content/ContentEditLink.astro'
 import ContentOutline from '../components/Content/ContentOutline.astro'
 import ContentFooter from '../components/Content/ContentFooter.astro'
@@ -45,7 +46,10 @@ let { keywords = [], headings = [], description, editLink, title } = Astro.props
           <slot />
         </article>
         <ContentFooter>
-          <ContentEditLink url={editLink} />
+          <div class="footer-actions">
+            <ContentEditLink url={editLink} />
+            <ContentMarkdownLink />
+          </div>
           <ContentAdditionalPages />
         </ContentFooter>
       </main>
@@ -123,6 +127,19 @@ let { keywords = [], headings = [], description, editLink, title } = Astro.props
 
     @media (width >= 800px) {
       padding-inline: var(--space-xl);
+    }
+  }
+
+  .footer-actions {
+    display: flex;
+    flex-flow: column nowrap;
+    gap: var(--space-l);
+    align-items: start;
+    inline-size: 100%;
+
+    @container (inline-size >= 600px) {
+      flex-direction: row;
+      align-items: center;
     }
   }
 </style>
