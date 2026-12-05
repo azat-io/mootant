@@ -1,0 +1,24 @@
+[data-scrollbar] {
+  /* Keep the space reserved while only the thumb's color changes. */
+  scrollbar-gutter: stable;
+
+  @media (forced-colors: none) {
+    scrollbar-color: transparent transparent;
+
+    @media (prefers-reduced-motion: no-preference) {
+      transition: scrollbar-color 200ms ease 300ms;
+    }
+
+    &:is(:focus-within, [data-scrolling]) {
+      scrollbar-color: var(--color-scrollbar-thumb) transparent;
+      transition-delay: 0s;
+    }
+
+    @media (hover: hover) {
+      &:hover {
+        scrollbar-color: var(--color-scrollbar-thumb) transparent;
+        transition-delay: 0s;
+      }
+    }
+  }
+}

@@ -16,6 +16,7 @@ import Head from '../components/Head.astro'
 import Html from '../components/Html.astro'
 import Body from '../components/Body.astro'
 import '../styles/article.css'
+import '../styles/scrollbar.css'
 
 interface Props {
   keywords?: undefined | string[]
@@ -61,6 +62,24 @@ let { keywords = [], headings = [], description, editLink, title } = Astro.props
 
 <script>
   import { track } from '../utils/track'
+
+  for (let scroller of document.querySelectorAll<HTMLElement>(
+    '[data-scrollbar]',
+  )) {
+    let hideTimer: ReturnType<typeof setTimeout> | undefined
+
+    scroller.addEventListener(
+      'scroll',
+      () => {
+        scroller.dataset['scrolling'] = ''
+        clearTimeout(hideTimer)
+        hideTimer = setTimeout(() => {
+          delete scroller.dataset['scrolling']
+        }, 700)
+      },
+      { passive: true },
+    )
+  }
 
   let resetTimers = new WeakMap<
     HTMLButtonElement,

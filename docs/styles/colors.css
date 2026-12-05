@@ -18,6 +18,7 @@
   --color-border-secondary: oklch(20.5% 0.0081 274.52deg);
   --color-overlay-brand: oklch(90% 0.2145 125.57deg / 30%);
   --color-overlay-primary: oklch(20.5% 0.0081 274.52deg / 25%);
+  --color-scrollbar-thumb: oklch(62% 0.0081 274.52deg);
 
   /* Code editor */
   --color-code-foreground: oklch(29% 0.011 265deg);
@@ -71,6 +72,7 @@
     --color-border-secondary: oklch(96% 0.0083 91.48deg);
     --color-overlay-brand: oklch(90% 0.2145 125.57deg / 30%);
     --color-overlay-primary: oklch(10% 0.0081 274.52deg / 60%);
+    --color-scrollbar-thumb: oklch(56% 0.0081 274.52deg);
 
     /* Code editor */
     --color-code-foreground: oklch(96% 0.0083 91.48deg);

@@ -14,7 +14,10 @@ let { isMobileOnly = false } = Astro.props
   class:list={['sidebar', isMobileOnly && 'menu-mobile-only']}
   aria-label="Docs"
 >
-  <div class="content">
+  <div
+    data-scrollbar={isMobileOnly ? undefined : ''}
+    class="content"
+  >
     {pages.map(section => (
       <SidebarLinkBlock {...section} />
     ))}
