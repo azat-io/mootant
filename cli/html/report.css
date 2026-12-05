@@ -846,12 +846,13 @@ kbd {
   gap: var(--space-xs);
   align-items: center;
   align-self: start;
-  padding: 6px 12px;
-  font-size: var(--font-size-xs);
+  min-block-size: var(--report-control-size);
+  padding: var(--space-2xs) var(--space-s);
+  font: var(--font-s);
   cursor: pointer;
   background: var(--color-background-primary);
   border: none;
-  border-radius: var(--border-radius-s);
+  border-radius: var(--border-radius-m);
   box-shadow: 0 0 0 1px var(--color-border-primary);
 
   @media (hover: hover) {
@@ -1537,11 +1538,7 @@ kbd {
 }
 
 .table-note {
-  display: flex;
-  flex-flow: row wrap;
-  gap: var(--space-xs);
-  align-items: baseline;
-  padding: var(--space-m) var(--space-l);
+  padding: var(--space-m);
   font: var(--font-xs);
   color: var(--color-content-secondary);
   border-block-start: 1px solid var(--color-border-primary);
@@ -1771,7 +1768,7 @@ kbd {
 }
 
 .tree-directory {
-  padding: var(--space-2xs) var(--space-s);
+  padding: var(--space-2xs) var(--space-xs);
   font: var(--font-s);
   font-weight: 600;
   overflow-wrap: anywhere;
@@ -1782,7 +1779,7 @@ kbd {
 }
 
 .tree-empty {
-  padding: var(--space-xs) var(--space-s);
+  padding: var(--space-xs);
   font: var(--font-xs);
   color: var(--color-content-secondary);
 }
@@ -1792,7 +1789,7 @@ kbd {
   flex-flow: row nowrap;
   gap: var(--space-xs);
   align-items: center;
-  padding: var(--space-2xs) var(--space-s);
+  padding: var(--space-2xs) var(--space-xs);
   font: var(--font-xs);
   color: var(--color-content-secondary);
   text-decoration: none;
@@ -2085,6 +2082,15 @@ kbd {
 /* Panel */
 
 .panel {
+  border-radius: calc(var(--border-radius-m) + 4px);
+
+  @media (prefers-reduced-motion: no-preference) {
+    transition:
+      background 300ms ease-in-out,
+      box-shadow 300ms ease-in-out,
+      scrollbar-color 200ms ease 300ms;
+  }
+
   @media (width < 1200px) {
     position: static;
     grid-column: 1 / -1;
@@ -2128,10 +2134,10 @@ html:has(.panel .is-detail) {
 }
 
 .panel-section {
-  padding: var(--space-l);
+  padding: calc(var(--space-l) + var(--space-2xs)) var(--space-l);
 
   @media (width < 600px) {
-    padding: var(--space-s) var(--space-m);
+    padding: var(--space-m);
   }
 
   & + & {
@@ -2139,7 +2145,7 @@ html:has(.panel .is-detail) {
   }
 
   & > .label {
-    margin-block-end: var(--space-xs);
+    margin-block-end: var(--space-s);
   }
 
   & > .where {
@@ -2270,12 +2276,12 @@ html:has(.panel .is-detail) {
     text-transform: uppercase;
 
     &:not(:first-child) {
-      margin-block-start: var(--space-m);
+      margin-block-start: var(--space-l);
     }
   }
 
   & dd {
-    margin-block-start: var(--space-2xs);
+    margin-block-start: var(--space-xs);
   }
 
   @media (width < 1200px) {
@@ -2300,13 +2306,12 @@ html:has(.panel .is-detail) {
   border-radius: var(--border-radius-m);
 
   & .diff-lines {
-    padding-block: var(--space-xs);
     overflow-wrap: anywhere;
   }
 
   & .removed,
   & .added {
-    padding-inline: var(--space-s);
+    padding: var(--space-4xs) var(--space-s);
     white-space: pre-wrap;
   }
 
@@ -2616,6 +2621,11 @@ html:has(.panel .is-detail) {
   outline-offset: 2px;
   background: var(--color-overlay-brand);
   box-shadow: 0 0 0 3px var(--color-border-brand);
+
+  @starting-style {
+    background: transparent;
+    box-shadow: 0 0 0 3px transparent;
+  }
 }
 
 .toggle input:focus-visible {
