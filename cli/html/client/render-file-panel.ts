@@ -31,7 +31,7 @@ export function renderFilePanel(index: ReportIndex, file: IndexedFile): string {
     file.actionable.length > 0 ?
       html`${pluralize(file.actionable.length, 'mutant')} to look at. Press
         <kbd>j</kbd> for the first one.`
-    : 'Every mutant of this file is detected.'
+    : 'No mutants need attention in this file.'
   let mutatorRows = [...mutators]
     .sort(
       ([, first], [, second]) =>

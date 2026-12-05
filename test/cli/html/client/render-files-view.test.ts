@@ -30,7 +30,7 @@ describe('renderFilesView', () => {
     )
     expect(squashHtml(html)).toContain(
       squashHtml(
-        '<span class="stats">6 mutants · 2 killed · <span class="hot">1 survived</span> · 1 no coverage · score 50.00% · test time 600 ms</span>',
+        '<span class="stats">6 mutants · 2 detected · <span class="hot">1 survived</span> · 1 no coverage · score 50.00% · test time 600 ms</span>',
       ),
     )
     expect(squashHtml(html)).toContain(
@@ -82,7 +82,7 @@ describe('renderFilesView', () => {
       squashHtml('<h1 id="file-title">empty.ts</h1>'),
     )
     expect(squashHtml(html)).toContain(
-      squashHtml('<span class="stats">0 mutants · 0 killed · score –</span>'),
+      squashHtml('<span class="stats">0 mutants · 0 detected · score –</span>'),
     )
     expect(squashHtml(html)).not.toContain(squashHtml('data-show-skipped'))
     expect(squashHtml(html)).toContain(

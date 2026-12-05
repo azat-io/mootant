@@ -125,6 +125,22 @@ describe('buildHtmlReport', () => {
     expect(report.diagnostics).toHaveLength(1)
   })
 
+  it('keeps the test responsible for a timeout without crediting it a kill', () => {
+    let result = createRunResult()
+    result.results[1]!.killedBy = result.tests[0]!.id
+    let report = buildHtmlReport(result, {
+      date: '2026-10-27T10:05:00.000Z',
+      recheck: 'mootant run src',
+      command: 'mootant run src',
+      version: '1.2.3',
+      project: 'cart',
+      idLength: 4,
+    })
+
+    expect(report.mutants[1]).toMatchObject({ status: 'Timeout', killedBy: 0 })
+    expect(report.tests[0]!.kills).toBe(0)
+  })
+
   it('keeps the focus, scope and cache mark of a mutant', () => {
     let result = createRunResult()
     let [mutant] = result.files[0]!.mutants

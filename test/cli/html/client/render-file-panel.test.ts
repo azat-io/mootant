@@ -31,7 +31,7 @@ describe('renderFilePanel', () => {
     let html = renderFilePanel(index, index.files[0]!)
 
     expect(squashHtml(html)).toContain(
-      squashHtml('Every mutant of this file is detected.'),
+      squashHtml('No mutants need attention in this file.'),
     )
     expect(squashHtml(html)).not.toContain(squashHtml('Left out here'))
 

@@ -204,7 +204,9 @@ export function renderOverview(index: ReportIndex): string {
               ([term, value]) =>
                 html`<div>
                   <dt>${term}</dt>
-                  <dd>${escapeHtml(value!)}</dd>
+                  <dd>
+                    ${term === 'run' ? html`<time datetime="${escapeHtml(meta.date)}">${escapeHtml(value!)}</time>` : escapeHtml(value!)}
+                  </dd>
                 </div>`,
             )
             .join('')}

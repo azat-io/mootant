@@ -13,7 +13,7 @@ describe('renderMutantLink', () => {
 
     expect(squashHtml(html)).toBe(
       squashHtml(
-        '<li><a class="also-link" href="#/mutant/survived0001"><span class="dot status-survived"></span><span class="grow"><code>comparison-operator</code> <span class="change"><span class="before">size &lt; limit</span><span class="arrow" aria-label="becomes">→</span><span class="after">size &lt;= limit</span></span></span><span class="muted">survived</span></a></li>',
+        '<li><a class="also-link" href="#/mutant/survived0001"><span class="dot status-survived"></span><span class="grow"><code>comparison-operator</code> <span class="change"><span class="before">size <del>&lt;</del> limit</span><span class="arrow" aria-label="becomes">→</span><span class="after">size <ins>&lt;=</ins> limit</span></span></span><span class="muted">survived</span></a></li>',
       ),
     )
   })

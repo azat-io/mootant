@@ -13,7 +13,7 @@ describe('renderChange', () => {
       ),
     ).toBe(
       squashHtml(
-        '<span class="change"><span class="before">a &lt; b</span><span class="arrow" aria-label="becomes">→</span><span class="after">a &lt;= b</span></span>',
+        '<span class="change"><span class="before">a <del>&lt;</del> b</span><span class="arrow" aria-label="becomes">→</span><span class="after">a <ins>&lt;=</ins> b</span></span>',
       ),
     )
   })
@@ -34,7 +34,7 @@ describe('renderChange', () => {
           end: 5,
         }),
       ),
-    ).toContain(squashHtml('<span class="before">b</span>'))
+    ).toContain(squashHtml('<span class="before"><del>b</del></span>'))
   })
 
   it('shows the focus of a long range, and cuts long text', () => {
@@ -52,10 +52,26 @@ describe('renderChange', () => {
     })
 
     expect(squashHtml(focused)).toContain(
-      squashHtml('<span class="before">b</span>'),
+      squashHtml('<span class="before"><del>b</del></span>'),
     )
     expect(squashHtml(cut)).toContain(
-      squashHtml(`<span class="before">/${'a'.repeat(62)}…</span>`),
+      squashHtml(`<span class="before"><del>/${'a'.repeat(62)}…</del></span>`),
     )
+  })
+
+  it('keeps the changed operator when both sides have long common context', () => {
+    let expression = `${'cart.order.'.repeat(8)}total`
+    let tail = 'limit && order.isValid'.repeat(4)
+    let source = `${expression} < ${tail}`
+    let markup = renderChange(source, {
+      replacement: `${expression} <= ${tail}`,
+      end: source.length,
+      start: 0,
+    })
+
+    expect(markup).toContain('total <del>&lt;</del> limit')
+    expect(markup).toContain('total <ins>&lt;=</ins> limit')
+    expect(markup).not.toContain(expression)
+    expect(markup).not.toContain(tail)
   })
 })

@@ -31,20 +31,22 @@ describe('findSearchResults', () => {
       '#/tests/1',
     ])
     expect(findSearchResults(index, 'size <')[0]).toStrictEqual({
-      text: 'src/cart.ts:4  comparison-operator  size < limit → size <= limit',
+      text: 'src/cart.ts:4  comparison-operator',
       href: '#/mutant/survived0001',
+      mutant: index.mutants[2],
       kind: 'survived',
     })
     expect(findSearchResults(index, '4 + 1')).toStrictEqual([
       {
-        text: 'src/cart.ts:8  arithmetic-operator  4 - 1 → 4 + 1',
+        text: 'src/cart.ts:8  arithmetic-operator',
         href: '#/mutant/ignored00001',
+        mutant: index.mutants[5],
         kind: 'ignored',
       },
     ])
   })
 
-  it('shows the focus of a removal', () => {
+  it('keeps the focus of a removal for the diff', () => {
     let report = createHtmlReport()
     let [mutant] = report.mutants
     report.mutants = [
@@ -59,12 +61,12 @@ describe('findSearchResults', () => {
       },
     ]
 
-    expect(findSearchResults(indexReport(report), 'cm')[0]!.text).toBe(
-      'src/cart.ts:1  string-literal  cm → removed',
-    )
+    expect(
+      findSearchResults(indexReport(report), 'cm')[0]!.mutant?.focus,
+    ).toEqual(report.mutants[0]!.focus)
   })
 
-  it('shows a removal and stops at 30 results', () => {
+  it('finds removals and stops at 30 results', () => {
     let report = createHtmlReport()
     report.mutants = Array.from({ length: 40 }, (_, position) => ({
       ...report.mutants[0]!,
@@ -75,6 +77,6 @@ describe('findSearchResults', () => {
     let found = findSearchResults(indexReport(report), 'id')
 
     expect(found).toHaveLength(30)
-    expect(found[0]!.text).toBe("src/cart.ts:1  string-literal  'cm' → removed")
+    expect(found[0]!.mutant?.replacement).toBe('')
   })
 })

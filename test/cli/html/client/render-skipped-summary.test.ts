@@ -35,6 +35,35 @@ describe('renderSkippedSummary', () => {
     expect(html.match(/<li>/gu)).toHaveLength(3)
   })
 
+  it.each([
+    [5, 1],
+    [100, 3],
+  ])(
+    'sizes the shared column for a largest reason count of %i',
+    (count, digits) => {
+      let report = createHtmlReport()
+      let [skip] = report.skipped
+      for (let rule of ['O1', 'O2']) {
+        report.skipped.push(
+          ...Array.from({ length: count }, () => ({
+            ...skip!,
+            category: 'owned' as const,
+            rule,
+          })),
+        )
+      }
+      let markup = squashHtml(renderSkippedSummary(indexReport(report)))
+
+      expect(markup).toContain(
+        squashHtml(
+          `<div class="skips" style="--reason-count-width: ${digits}ch">`,
+        ),
+      )
+      expect(markup).toContain('<span class="reason-count">1</span>')
+      expect(markup).toContain(`<span class="reason-count">${count}</span>`)
+    },
+  )
+
   it('renders nothing without skipped candidates', () => {
     let report = createHtmlReport()
     report.skipped = []

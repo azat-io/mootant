@@ -145,7 +145,35 @@ describe('startReport', () => {
 
   afterEach(() => {
     stop()
+    vi.useRealTimers()
     vi.restoreAllMocks()
+  })
+
+  it('auto-hides scrollbars independently after scrolling panels added by a route', async () => {
+    start()
+    await open('/files')
+    vi.useFakeTimers()
+    let tree = get('#file-list')
+    let panel = get('#panel')
+
+    tree.dispatchEvent(new Event('scroll'))
+    expect(tree.dataset['scrolling']).toBe('')
+    expect(panel.dataset['scrolling']).toBeUndefined()
+    vi.advanceTimersByTime(400)
+    panel.dispatchEvent(new Event('scroll'))
+    tree.dispatchEvent(new Event('scroll'))
+    vi.advanceTimersByTime(300)
+
+    expect(tree.dataset['scrolling']).toBe('')
+    expect(panel.dataset['scrolling']).toBe('')
+    vi.advanceTimersByTime(400)
+
+    expect(tree.dataset['scrolling']).toBeUndefined()
+    expect(panel.dataset['scrolling']).toBeUndefined()
+    get('#code').dispatchEvent(new Event('scroll'))
+    expect(get('#code').dataset['scrolling']).toBeUndefined()
+    document.dispatchEvent(new Event('scroll'))
+    expect(vi.getTimerCount()).toBe(0)
   })
 
   it('shows the overview and marks its tab', () => {
@@ -157,6 +185,55 @@ describe('startReport', () => {
     )
     expect(get('[data-tab="files"]').getAttribute('aria-current')).toBe('false')
     expect(document.title).toBe('Overview · cart · mootant report')
+  })
+
+  it('slides the underline to the selected tab and respects reduced motion', async () => {
+    start()
+    let indicator = get('[data-tab="overview"] .tab-indicator')
+    let animate = vi.spyOn(indicator, 'animate')
+    let preference = matchMedia('(prefers-reduced-motion: no-preference)')
+    let motion = vi.spyOn(preference, 'matches', 'get').mockReturnValue(true)
+    vi.spyOn(globalThis, 'matchMedia').mockReturnValue(preference)
+    vi.spyOn(indicator, 'getBoundingClientRect')
+      .mockReturnValueOnce(new DOMRect(24, 80, 80, 2))
+      .mockReturnValue(new DOMRect(144, 80, 40, 2))
+
+    await open('/tests')
+
+    expect(get('[data-tab="tests"] .tab-indicator')).toBe(indicator)
+    expect(animate).toHaveBeenCalledExactlyOnceWith(
+      [{ transform: 'translateX(-120px) scaleX(2)' }, { transform: 'none' }],
+      { easing: 'ease-out', duration: 180 },
+    )
+    motion.mockReturnValue(false)
+    animate.mockClear()
+
+    await open('/mutators')
+
+    expect(get('[data-tab="mutators"] .tab-indicator')).toBe(indicator)
+    expect(animate).not.toHaveBeenCalled()
+  })
+
+  it('fades the filter selection across wrapped rows and keeps repeated clicks still', async () => {
+    start()
+    await open('/tests')
+    let all = get('[data-tests-filter="all"]')
+    let none = get('[data-tests-filter="none"]')
+    none.click()
+    let indicator = get('[data-tests-filter="none"] .segment-indicator')
+    vi.spyOn(indicator, 'getBoundingClientRect')
+      .mockReturnValueOnce(new DOMRect(10, 120, 90, 40))
+      .mockReturnValue(new DOMRect(10, 75, 60, 40))
+    let animate = vi.spyOn(indicator, 'animate')
+
+    all.click()
+    all.click()
+
+    expect(get('[data-tests-filter="all"] .segment-indicator')).toBe(indicator)
+    expect(animate).toHaveBeenCalledExactlyOnceWith(
+      [{ opacity: 0 }, { opacity: 1 }],
+      { easing: 'ease-out', duration: 180 },
+    )
   })
 
   it('filters the mutants to act on', () => {
@@ -171,6 +248,57 @@ describe('startReport', () => {
       'false',
     )
   })
+
+  it.each([
+    {
+      path: '/file/src/cart.ts',
+      attribute: 'data-filter',
+      contentSelector: '#code',
+      value: 'Killed',
+    },
+    {
+      contentSelector: '#mutants-table',
+      attribute: 'data-mutants-filter',
+      path: '/mutants',
+      value: 'Killed',
+    },
+    {
+      contentSelector: '#tests-table',
+      attribute: 'data-tests-filter',
+      path: '/tests',
+      value: 'none',
+    },
+  ])(
+    'keeps filter controls, keyboard focus and scroll when filtering $path',
+    async ({ contentSelector, attribute, value, path }) => {
+      start()
+      await open(path)
+      let selector = `[${attribute}="${value}"]`
+      let button = get(selector)
+      let all = get(`[${attribute}="all"]`)
+      let content = get(contentSelector)
+      let before = content.innerHTML
+      content.scrollLeft = 60
+      button.focus()
+      vi.mocked(scrollTo).mockClear()
+      button.click()
+
+      expect(get(selector)).toBe(button)
+      expect(document.activeElement).toBe(button)
+      expect(button.getAttribute('aria-pressed')).toBe('true')
+      expect(all.getAttribute('aria-pressed')).toBe('false')
+      expect(get(contentSelector)).toBe(content)
+      expect(content.innerHTML).not.toBe(before)
+      expect(content.scrollLeft).toBe(60)
+      expect(scrollTo).not.toHaveBeenCalled()
+      all.focus()
+      all.click()
+
+      expect(document.activeElement).toBe(all)
+      expect(all.getAttribute('aria-pressed')).toBe('true')
+      expect(button.getAttribute('aria-pressed')).toBe('false')
+    },
+  )
 
   it('downloads the run report as JSON', () => {
     start()
@@ -246,6 +374,56 @@ describe('startReport', () => {
     expect(location.hash).toBe('#/mutant/uncovered001')
   })
 
+  it('browses to another file with the file picker and focuses the file title', async () => {
+    let report = createHtmlReport()
+    report.files.push({ file: 'other.ts', parsed: false, source: null })
+    start(report)
+    await open('/file/src/cart.ts')
+    let toggle = get('[data-toggle-tree]')
+
+    expect(toggle.getAttribute('aria-expanded')).toBe('false')
+    toggle.click()
+
+    expect(toggle.getAttribute('aria-expanded')).toBe('true')
+    type(get('[data-tree-filter]') as HTMLInputElement, 'other')
+    let other = get('#tree a')
+    other.focus()
+    other.click()
+    await settle()
+
+    expect(text('#file-title')).toBe('other.ts')
+    expect(document.activeElement).toBe(get('#file-title'))
+    expect(get('[data-toggle-tree]').getAttribute('aria-expanded')).toBe(
+      'false',
+    )
+    get('[data-filter="all"]').click()
+
+    expect(text('#code')).toBe('The file could not be read.')
+  })
+
+  it('focuses mutant details, keeps the step control, and returns to the line badge', async () => {
+    start()
+    await open('/file/src/cart.ts')
+    let badge = get('#code [data-status="Survived"]')
+    badge.focus()
+    badge.click()
+    await settle()
+
+    expect(document.activeElement).toBe(get('#panel'))
+    get('#panel').scrollTop = 90
+    let step = get('[data-step="1"]')
+    step.focus()
+    step.click()
+    await settle()
+
+    expect(document.activeElement).toBe(get('[data-step="1"]'))
+    expect(get('#panel').scrollTop).toBe(0)
+    get('[data-close-panel]').click()
+    await settle()
+
+    expect(document.activeElement).toBe(get('#code [data-status="Error"]'))
+  })
+
   it('cycles through the mutants of a line badge', async () => {
     start()
     await open('/mutant/killed000001')
@@ -258,6 +436,12 @@ describe('startReport', () => {
 
     expect(location.hash).toBe('#/mutant/timeout00001')
     expect(text('#panel')).toContain('Timed out in')
+    get('[data-close-panel]').click()
+    await settle()
+
+    expect(document.activeElement).toBe(
+      get('[data-line="2"][data-status="Killed"]'),
+    )
   })
 
   it('cycles only through the mutants the filter shows', async () => {
@@ -499,6 +683,8 @@ describe('startReport', () => {
 
     expect(dialog.open).toBe(true)
     expect(document.querySelectorAll('#search-results .result')).toHaveLength(3)
+    expect(text('#search-results .before del')).toBe('<')
+    expect(text('#search-results .after ins')).toBe('<=')
     type(input, 'unit')
 
     expect(text('#search-results')).toContain('cart › unit')
@@ -519,6 +705,8 @@ describe('startReport', () => {
 
     expect(dialog.open).toBe(true)
     type(input, 'nothing at all')
+    expect(text('#search output')).toBe('No results for “nothing at all”')
+    expect(input.hasAttribute('aria-activedescendant')).toBe(false)
     press('Enter', { target: input })
     press('x', { target: input })
     setMarkup(get('#search-results'), '<a class="result" href="#/files">x</a>')
@@ -532,6 +720,56 @@ describe('startReport', () => {
     get('[data-search]').click()
 
     expect(dialog.open).toBe(true)
+  })
+
+  it('follows the same search result with the pointer, arrow keys and Enter', async () => {
+    start()
+    get('[data-search]').click()
+    let input = get('#search input') as HTMLInputElement
+    let option = get('#search-result-1')
+    option
+      .querySelector('.text')!
+      .dispatchEvent(new PointerEvent('pointermove', { bubbles: true }))
+
+    expect(input.getAttribute('aria-activedescendant')).toBe(option.id)
+    expect(
+      document.querySelectorAll('#search [aria-selected="true"]'),
+    ).toHaveLength(1)
+    press('ArrowDown', { target: input })
+
+    expect(input.getAttribute('aria-activedescendant')).toBe('search-result-2')
+    press('ArrowDown', { target: input })
+
+    expect(input.getAttribute('aria-activedescendant')).toBe('search-result-0')
+    option.dispatchEvent(new PointerEvent('pointermove', { bubbles: true }))
+    get('#search-results').dispatchEvent(new PointerEvent('pointermove'))
+    option.dispatchEvent(new PointerEvent('pointermove', { bubbles: true }))
+    press('Enter', { isComposing: true, target: input })
+    press('Shift', { target: input })
+
+    expect((get('#search') as HTMLDialogElement).open).toBe(true)
+    expect(input.getAttribute('aria-activedescendant')).toBe(option.id)
+    press('Enter', { target: input })
+    await settle()
+
+    expect(location.hash).toBe(option.getAttribute('href'))
+  })
+
+  it('explains how to search when there are no actionable mutants', () => {
+    let report = createHtmlReport()
+    report.mutants = []
+    start(report)
+    get('[data-search]').click()
+
+    expect(text('#search output')).toBe(
+      'Search by mutant ID, mutator, code, file or test.',
+    )
+    let input = get('#search input') as HTMLInputElement
+    expect(input.getAttribute('aria-expanded')).toBe('false')
+    type(input, 'cart.ts')
+
+    expect(text('#search output')).toBe('')
+    expect(input.getAttribute('aria-expanded')).toBe('true')
   })
 
   it('steps through the mutants to act on with j and k, and closes with Esc', async () => {

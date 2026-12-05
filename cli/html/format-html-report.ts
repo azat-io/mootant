@@ -4,6 +4,7 @@ import jetbrainsMono from '../../docs/public/fonts/jetbrains-mono.woff2?inline'
 import soraRegular from '../../docs/public/fonts/sora-regular.woff2?inline'
 import soraBold from '../../docs/public/fonts/sora-bold.woff2?inline'
 import { serializeReportData } from './serialize-report-data'
+import scrollbar from '../../docs/styles/scrollbar.css?raw'
 import colors from '../../docs/styles/colors.css?raw'
 import spaces from '../../docs/styles/spaces.css?raw'
 import client from './client/main.ts?inline-script'
@@ -58,7 +59,7 @@ export function formatHtmlReport(report: HtmlReport): string {
 <title>${escapeHtml(project)} · mootant report</title>
 <link rel="icon" href="${favicon}">
 <script>${THEME_SCRIPT}</script>
-<style>${FONT_FACES}${colors}${spaces}${sizes}${tokens}${base}${styles}</style>
+<style>${FONT_FACES}${colors}${spaces}${sizes}${tokens}${base}${scrollbar}${styles}</style>
 </head>
 <body>
 <noscript>The report needs JavaScript to show its pages.</noscript>

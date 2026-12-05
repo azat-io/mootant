@@ -21,6 +21,7 @@ describe('formatHtmlReport', () => {
     expect(html).toContain('--space-xs')
     expect(html).toContain('--font-size-2xs')
     expect(html).toContain('.files-layout')
+    expect(html).toContain('scrollbar-gutter: stable')
     expect(html).not.toContain("url('/fonts/")
     expect(html.match(/src:url\(data:font\/woff2;base64,/gu)).toHaveLength(3)
     expect(html).toContain(

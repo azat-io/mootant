@@ -37,6 +37,7 @@ export default defineConfig({
     'qwen',
     'rolldown',
     'scroller',
+    'scrollers',
     'shiki',
     'shikijs',
     'shlvl',

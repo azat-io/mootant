@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { renderAttention } from '../../../../cli/html/client/render-attention'
 import { createHtmlReport } from '../../../helpers/create-html-report'
 import { indexReport } from '../../../../cli/html/client/index-report'
+import { getIcon } from '../../../../cli/html/client/get-icon'
 import { squashHtml } from '../../../helpers/squash-html'
 
 describe('renderAttention', () => {
@@ -11,7 +12,7 @@ describe('renderAttention', () => {
 
     expect(squashHtml(html)).toContain(
       squashHtml(
-        '<div class="group-head"><span class="path">src/cart.ts</span><span class="aside">1 of 6 survived, 1 without coverage, 1 error · score 50.00%</span><a class="open" href="#/mutant/survived0001">Open file ›</a></div>',
+        `<div class="group-head"><span class="path">src/cart.ts</span><span class="aside">1 of 6 survived, 1 without coverage, 1 error · score 50.00%</span><a class="open" href="#/file/src/cart.ts"><span>Open file</span>${getIcon('chevron-right')}</a></div>`,
       ),
     )
     expect(html.match(/class="row"/gu)).toHaveLength(3)
@@ -62,12 +63,12 @@ describe('renderAttention', () => {
     expect(html.match(/class="row"/gu)).toHaveLength(36)
     expect(squashHtml(html)).toContain(
       squashHtml(
-        '<a class="more-row" href="#/mutant/f0m6">1 more in this file ›</a>',
+        `<a class="more-row" href="#/mutant/f0m6"><span>1 more in this file</span>${getIcon('chevron-right')}</a>`,
       ),
     )
     expect(squashHtml(html)).toContain(
       squashHtml(
-        '<a class="more-row group-more" href="#/mutants">14 more mutants in 2 more files ›</a>',
+        `<a class="more-row group-more" href="#/mutants"><span>14 more mutants in 2 more files</span>${getIcon('chevron-right')}</a>`,
       ),
     )
   })

@@ -63,15 +63,18 @@ export function renderMutantPanel(
   let { label, key } = describeStatus(mutant.status)
   let position = list.indexOf(mutant)
   let reach = mutant.coveredBy?.length ?? mutant.reach!
-  let reached = pluralize(reach, 'test')
+  let reached =
+    reach === 0 && mutant.isolatedBecause === 'static' ?
+      'reached while a test file loaded'
+    : `${pluralize(reach, 'test')} reached it`
   let testsText =
     {
-      Survived: `${reached} reached it, all passed`,
+      Survived: reach > 0 ? `${reached}, all passed` : reached,
       NoCoverage: 'no test reaches it',
       Ignored: 'not run',
-    }[mutant.status as string] ?? `${reached} reach it`
+    }[mutant.status as string] ?? reached
   let flags = [
-    mutant.isolatedBecause === 'static' ?
+    reach > 0 && mutant.isolatedBecause === 'static' ?
       'static: reached while a test file loads'
     : '',
     mutant.cached ? 'cached verdict' : '',
@@ -241,7 +244,7 @@ function renderAdvice(index: ReportIndex, mutant: IndexedMutant): string {
     covering.length > 1 ?
       html`<details>
         <summary>
-          ${getIcon('chevron-down')} All ${covering.length} tests that reach it
+          ${getIcon('chevron-right')} All ${covering.length} tests that reach it
         </summary>
         <ul class="test-list">
           ${covering

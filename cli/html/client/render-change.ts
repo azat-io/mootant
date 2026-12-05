@@ -1,5 +1,6 @@
 import type { ShownChange } from '../../../types/html/shown-change'
 
+import { getChangedRange } from '../../../docs/utils/get-changed-range'
 import { escapeHtml } from './escape-html'
 import { html } from './html'
 
@@ -7,6 +8,11 @@ import { html } from './html'
  * Longest text of either side of the change before it is cut.
  */
 const MAX_LENGTH = 64
+
+/**
+ * Characters of leading context to keep when a change needs shortening.
+ */
+const LEADING_CONTEXT = 12
 
 /**
  * Renders a change on one line as `before → after`, with runs of whitespace
@@ -28,14 +34,32 @@ export function renderChange(source: string, change: ShownChange): string {
     before = fold(source.slice(change.focus.start, change.focus.end))
     after = fold(change.focus.replacement)
   }
+  let range = getChangedRange(before, after)
+  let { prefix } = range
+  if (
+    Math.max(before.length, after.length) > MAX_LENGTH &&
+    prefix.length > LEADING_CONTEXT
+  ) {
+    prefix = `…${prefix.slice(1 - LEADING_CONTEXT)}`
+  }
+  let room = MAX_LENGTH - prefix.length
+  let suffix = cut(
+    range.suffix,
+    Math.max(1, room - Math.max(range.before.length, range.after.length)),
+  )
+  let changeRoom = room - suffix.length
+  let removed = escapeHtml(cut(range.before, changeRoom))
+  let added = escapeHtml(cut(range.after, changeRoom))
+  prefix = escapeHtml(prefix)
+  suffix = escapeHtml(suffix)
   return html`<span class="change"
-    ><span class="before">${escapeHtml(cut(before))}</span
+    ><span class="before">${prefix}<del>${removed}</del>${suffix}</span
     ><span
       class="arrow"
       aria-label="becomes"
       >→</span
     ><span class="after"
-      >${after === '' ? '<span class="removed">removed</span>' : escapeHtml(cut(after))}</span
+      >${after === '' ? '<span class="removed">removed</span>' : `${prefix}<ins>${added}</ins>${suffix}`}</span
     ></span
   >`
 }
@@ -44,10 +68,11 @@ export function renderChange(source: string, change: ShownChange): string {
  * Cuts long text with an ellipsis.
  *
  * @param text - Code on one line.
- * @returns Text of at most `MAX_LENGTH` characters.
+ * @param length - Available characters.
+ * @returns Text that fits in the available space.
  */
-function cut(text: string): string {
-  return text.length > MAX_LENGTH ? `${text.slice(0, MAX_LENGTH - 1)}…` : text
+function cut(text: string, length: number): string {
+  return text.length > length ? `${text.slice(0, length - 1)}…` : text
 }
 
 /**

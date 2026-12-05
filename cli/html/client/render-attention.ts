@@ -4,8 +4,10 @@ import type { RunStatus } from '../../../types/run/run-status'
 import { pluralize } from '../../../core/text/pluralize'
 import { renderMutantRow } from './render-mutant-row'
 import { filterByStatus } from './filter-by-status'
+import { getFileHref } from './get-file-href'
 import { formatScore } from './format-score'
 import { escapeHtml } from './escape-html'
+import { getIcon } from './get-icon'
 import { html } from './html'
 
 /**
@@ -62,8 +64,8 @@ export function renderAttention(
             >${parts.join(', ')} · score ${formatScore(file.score)}</span
           ><a
             class="open"
-            href="#/mutant/${mutants[0]!.id}"
-            >Open file ›</a
+            href="${getFileHref(file.path)}"
+            ><span>Open file</span>${getIcon('chevron-right')}</a
           >
         </div>
         ${shown.map(mutant => renderMutantRow(index, mutant)).join('')}${
@@ -71,7 +73,8 @@ export function renderAttention(
             html`<a
               class="more-row"
               href="#/mutant/${rest.id}"
-              >${mutants.length - MAX_MUTANTS} more in this file ›</a
+              ><span>${mutants.length - MAX_MUTANTS} more in this file</span
+              >${getIcon('chevron-right')}</a
             >`
           : ''
         }
@@ -82,8 +85,10 @@ export function renderAttention(
     markup += html`<a
       class="more-row group-more"
       href="#/mutants"
-      >${pluralize(hiddenMutants, 'more mutant')} in
-      ${pluralize(hidden.length, 'more file')} ›</a
+      ><span
+        >${pluralize(hiddenMutants, 'more mutant')} in
+        ${pluralize(hidden.length, 'more file')}</span
+      >${getIcon('chevron-right')}</a
     >`
   }
   return markup

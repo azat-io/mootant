@@ -59,6 +59,7 @@ export function renderSkippedSummary(index: ReportIndex): string {
     reasons.set(key, (reasons.get(key) ?? 0) + 1)
     categories.set(entry.category, reasons)
   }
+  let maxReasonCount = 0
   let cards = [...categories]
     .map(([category, reasons]) => ({
       count: [...reasons.values()].reduce((sum, count) => sum + count, 0),
@@ -71,6 +72,7 @@ export function renderSkippedSummary(index: ReportIndex): string {
         .sort((first, second) => second[1] - first[1])
         .slice(0, MAX_REASONS)
         .map(([key, reasonCount]) => {
+          maxReasonCount = Math.max(maxReasonCount, reasonCount)
           let [rule, reason] = key.split('\0') as [string, string]
           return html`<li>
             <span class="reason-count">${reasonCount}</span
@@ -116,6 +118,11 @@ export function renderSkippedSummary(index: ReportIndex): string {
         </p>
       </div>
     </div>
-    <div class="skips">${cards.join('')}</div>
+    <div
+      class="skips"
+      style="--reason-count-width: ${String(maxReasonCount).length}ch"
+    >
+      ${cards.join('')}
+    </div>
   </section>`
 }

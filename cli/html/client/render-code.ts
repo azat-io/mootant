@@ -177,7 +177,7 @@ function renderBadges(
       badges += [
         `<button class="tally status-${key}" type="button"`,
         ` data-line="${line}" data-status="${status}"`,
-        ` aria-label="${count} ${label} on line ${line}">${count}</button>`,
+        ` aria-label="${count} ${statuses.length > 1 ? 'detected' : label} on line ${line}">${count}</button>`,
       ].join('')
     }
   }

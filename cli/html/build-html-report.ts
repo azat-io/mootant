@@ -114,7 +114,7 @@ export function buildHtmlReport(
       verdict.killedBy === null ? undefined : testIndexes.get(verdict.killedBy)
     let killerFile = null
     if (killer !== undefined) {
-      tests[killer]!.kills += 1
+      tests[killer]!.kills += Number(mutant.status === 'Killed')
       killerFile = testFiles.values[tests[killer]!.file]
     }
     let decided = mutant.status === 'Killed' || mutant.status === 'Timeout'

@@ -26,7 +26,7 @@ describe('renderCode', () => {
     })
 
     expect(html).toContain(
-      `<div class="line" id="L1"><span class="line-number">1</span><span class="line-badges"><button class="tally status-killed" type="button" data-line="1" data-status="Killed" aria-label="1 killed on line 1">1</button></span><span class="line-code"><span class="token-keyword">export</span> <span class="token-keyword">let</span> unit = 'cm'</span></div>`,
+      `<div class="line" id="L1"><span class="line-number">1</span><span class="line-badges"><button class="tally status-killed" type="button" data-line="1" data-status="Killed" aria-label="1 detected on line 1">1</button></span><span class="line-code"><span class="token-keyword">export</span> <span class="token-keyword">let</span> unit = 'cm'</span></div>`,
     )
     expect(html).toContain(
       '<button class="tally status-survived" type="button" data-line="4" data-status="Survived" aria-label="1 survived on line 4">1</button><button class="tally status-error" type="button" data-line="4" data-status="Error" aria-label="1 error on line 4">1</button>',

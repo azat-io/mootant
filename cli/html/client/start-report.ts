@@ -10,6 +10,8 @@ import { renderMutatorsView } from './render-mutators-view'
 import { renderMutantsTable } from './render-mutants-table'
 import { findSearchResults } from './find-search-results'
 import { renderMutantsView } from './render-mutants-view'
+import { renderTestsTable } from './render-tests-table'
+import { enableScrollbars } from './enable-scrollbars'
 import { renderFilesView } from './render-files-view'
 import { renderTestsView } from './render-tests-view'
 import { renderSidePanel } from './render-side-panel'
@@ -19,6 +21,7 @@ import { renderFileCode } from './render-file-code'
 import { filterByStatus } from './filter-by-status'
 import { renderOverview } from './render-overview'
 import { getTestGroups } from './get-test-groups'
+import { renderChange } from './render-change'
 import { downloadJson } from './download-json'
 import { getFileHref } from './get-file-href'
 import { renderFrame } from './render-frame'
@@ -65,6 +68,9 @@ export function startReport(document: Document): void {
   ) as HtmlReport
   let index = indexReport(report)
   setMarkup(document.querySelector('#app')!, renderFrame(index))
+  enableScrollbars(document)
+  let tabIndicator = document.createElement('span')
+  tabIndicator.className = 'tab-indicator'
   let main = document.querySelector('#main')!
   let dialog = document.querySelector<HTMLDialogElement>('#search')!
   let input = dialog.querySelector('input')!
@@ -93,8 +99,15 @@ export function startReport(document: Document): void {
       setMarkup(main, renderFilesView(index, shown))
       return
     }
-    setMarkup(code, renderFileCode(index, shown))
-    setMarkup(document.querySelector('#panel')!, renderSidePanel(index, shown))
+    setMarkup(
+      code,
+      shown.file.readable ?
+        renderFileCode(index, shown)
+      : '<p class="empty">The file could not be read.</p>',
+    )
+    let panel = document.querySelector('#panel')!
+    setMarkup(panel, renderSidePanel(index, shown))
+    panel.scrollTop = 0
   }
 
   /**
@@ -154,8 +167,10 @@ export function startReport(document: Document): void {
    */
   function route(): void {
     let target = parseRoute(window.location.hash)
+    let active = document.activeElement
     let tab: Parameters<typeof renderPage>[0] | 'files' = 'overview'
     let anchor: string | null = null
+    let focus: HTMLElement | null = null
     switch (target.name) {
       case 'mutant': {
         let mutant =
@@ -165,6 +180,11 @@ export function startReport(document: Document): void {
           tab = 'files'
           showFiles(openFile(index.files[mutant.file]!, mutant))
           anchor = `#L${mutant.line}`
+          let step = active?.getAttribute('data-step') ?? ''
+          focus =
+            document.querySelector(
+              `#panel [data-step="${CSS.escape(step)}"]:not([disabled])`,
+            ) ?? document.querySelector('#panel')
         }
         break
       }
@@ -174,9 +194,22 @@ export function startReport(document: Document): void {
           index.worstFiles[0]
         if (file) {
           tab = 'files'
+          let previous = view?.file === file ? view : null
           openFile(file, null)
           showFiles(true)
           anchor = target.line === null ? null : `#L${target.line}`
+          if (anchor) {
+            let status = previous?.selected?.status
+            let badge =
+              previous?.skip ? '[data-line-skip]' : (
+                `[data-status="${status === 'Timeout' ? 'Killed' : status}"]`
+              )
+            focus =
+              document.querySelector(`${anchor} ${badge}`) ??
+              document.querySelector(anchor)
+          } else if (active?.closest('.tree-file')) {
+            focus = document.querySelector('#file-title')
+          }
         }
         break
       }
@@ -207,11 +240,18 @@ export function startReport(document: Document): void {
     } else {
       window.scrollTo(0, 0)
     }
+    if (focus) {
+      if (focus.tabIndex < 0) {
+        focus.tabIndex = -1
+      }
+      focus.focus({ preventScroll: true })
+    }
     for (let link of document.querySelectorAll('[data-tab]')) {
-      link.setAttribute(
-        'aria-current',
-        link.getAttribute('data-tab') === tab ? 'page' : 'false',
-      )
+      let current = link.getAttribute('data-tab') === tab
+      link.setAttribute('aria-current', current ? 'page' : 'false')
+      if (current && link !== tabIndicator.parentElement) {
+        moveIndicator(tabIndicator, link)
+      }
     }
     let title =
       tab === 'files' ?
@@ -219,6 +259,38 @@ export function startReport(document: Document): void {
       : `${tab.charAt(0).toUpperCase()}${tab.slice(1)}`
     document.title = `${title} · ${report.meta.project} · mootant report`
     page = tab
+  }
+
+  /**
+   * Moves the selection from its current on-screen position to the new control.
+   * A wrapped group fades the selection in place when it changes rows.
+   *
+   * @param indicator - Underline or filled selection being moved.
+   * @param control - Newly selected link or button.
+   */
+  function moveIndicator(indicator: Element, control: Element): void {
+    let from = indicator.getBoundingClientRect()
+    for (let animation of indicator.getAnimations()) {
+      animation.finish()
+    }
+    control.append(indicator)
+    if (
+      from.width &&
+      window.matchMedia('(prefers-reduced-motion: no-preference)').matches
+    ) {
+      let to = indicator.getBoundingClientRect()
+      indicator.animate(
+        Math.abs(from.top - to.top) > 1 ?
+          [{ opacity: 0 }, { opacity: 1 }]
+        : [
+            {
+              transform: `translateX(${from.left - to.left}px) scaleX(${from.width / to.width})`,
+            },
+            { transform: 'none' },
+          ],
+        { easing: 'ease-out', duration: 180 },
+      )
+    }
   }
 
   /**
@@ -247,6 +319,9 @@ export function startReport(document: Document): void {
     document
       .querySelector(`#L${skip.line}`)
       ?.scrollIntoView({ block: 'nearest' })
+    document
+      .querySelector<HTMLElement>('#panel')!
+      .focus({ preventScroll: true })
   }
 
   /**
@@ -291,26 +366,57 @@ export function startReport(document: Document): void {
   }
 
   /**
+   * Keeps the visible selection and the input's active option in sync.
+   *
+   * @param option - Result the pointer or keyboard selected, if any.
+   */
+  function selectSearchResult(option: Element | null): void {
+    results
+      .querySelector('[aria-selected="true"]')
+      ?.setAttribute('aria-selected', 'false')
+    if (option) {
+      option.setAttribute('aria-selected', 'true')
+      input.setAttribute('aria-activedescendant', option.id)
+    } else {
+      input.removeAttribute('aria-activedescendant')
+    }
+  }
+
+  /**
    * Fills the search results for the text of the search field, the first one
    * selected.
    */
   function search(): void {
+    let query = input.value.trim()
+    let found = findSearchResults(index, query)
     setMarkup(
       results,
-      findSearchResults(index, input.value)
+      found
         .map(
-          (result, position) =>
+          ({ mutant, kind, href, text }, position) =>
             html`<a
               class="result"
+              id="search-result-${position}"
               role="option"
-              href="${escapeHtml(result.href)}"
-              aria-selected="${position === 0}"
-              ><span class="kind">${escapeHtml(result.kind)}</span
-              ><span class="text">${escapeHtml(result.text)}</span></a
+              tabindex="-1"
+              href="${escapeHtml(href)}"
+              aria-selected="false"
+              ><span class="kind">${escapeHtml(kind)}</span
+              ><span class="text">${escapeHtml(text)}</span
+              >${mutant ? renderChange(index.files[mutant.file]!.source, mutant) : ''}</a
             >`,
         )
         .join(''),
     )
+    let emptyMessage =
+      query ?
+        `No results for “${query}”`
+      : 'Search by mutant ID, mutator, code, file or test.'
+    dialog.querySelector('output')!.textContent =
+      found.length > 0 ? '' : emptyMessage
+    input.setAttribute('aria-expanded', String(found.length > 0))
+    selectSearchResult(results.firstElementChild)
+    results.scrollTop = 0
   }
 
   /**
@@ -333,6 +439,39 @@ export function startReport(document: Document): void {
   }
 
   /**
+   * Shows the current group of tests without replacing its filter controls.
+   */
+  function showTestsTable(): void {
+    setMarkup(
+      document.querySelector('#tests-table')!,
+      renderTestsTable(index, tests),
+    )
+  }
+
+  /**
+   * Selects a segment in place, keeping keyboard focus and its transitions.
+   *
+   * @param element - Segment that was pressed.
+   */
+  function selectSegment(element: HTMLElement): void {
+    let current = element
+      .closest('.segmented')!
+      .querySelector('[aria-pressed="true"]')!
+    if (element === current) {
+      return
+    }
+    let indicator = current.querySelector('.segment-indicator')
+    if (!indicator) {
+      indicator = document.createElement('span')
+      indicator.className = 'segment-indicator'
+      current.append(indicator)
+    }
+    current.setAttribute('aria-pressed', 'false')
+    element.setAttribute('aria-pressed', 'true')
+    moveIndicator(indicator, element)
+  }
+
+  /**
    * Handlers of buttons and rows by the data attribute they carry.
    */
   let actions: Record<string, (element: HTMLElement) => void> = {
@@ -350,28 +489,6 @@ export function startReport(document: Document): void {
         candidates[(candidates.indexOf(selected!) + 1) % candidates.length]
       go(`#/mutant/${next!.id}`)
     },
-    attention: element => {
-      for (let button of document.querySelectorAll('[data-attention]')) {
-        button.setAttribute('aria-pressed', String(button === element))
-      }
-      setMarkup(
-        document.querySelector('#attention')!,
-        renderAttention(
-          index,
-          element.dataset['attention'] as RunStatus | 'all',
-        ),
-      )
-    },
-    themeToggle: () => {
-      let theme =
-        document.documentElement.dataset['theme'] === 'dark' ? 'light' : 'dark'
-      document.documentElement.dataset['theme'] = theme
-      try {
-        window.localStorage.setItem(THEME_KEY, theme)
-      } catch {
-        /* The theme still changes for this visit. */
-      }
-    },
     filter: element => {
       let filter = element.dataset['filter'] as RunStatus | 'all'
       let shown = view!
@@ -383,7 +500,18 @@ export function startReport(document: Document): void {
           : null,
         filter,
       }
-      showFiles(true)
+      selectSegment(element)
+      showFiles(false)
+    },
+    themeToggle: () => {
+      let theme =
+        document.documentElement.dataset['theme'] === 'dark' ? 'light' : 'dark'
+      document.documentElement.dataset['theme'] = theme
+      try {
+        window.localStorage.setItem(THEME_KEY, theme)
+      } catch {
+        /* The theme still changes for this visit. */
+      }
     },
     step: element => {
       let { selected, filter, file } = view!
@@ -393,19 +521,21 @@ export function startReport(document: Document): void {
         go(`#/mutant/${next.id}`)
       }
     },
+    attention: element => {
+      selectSegment(element)
+      setMarkup(
+        document.querySelector('#attention')!,
+        renderAttention(
+          index,
+          element.dataset['attention'] as RunStatus | 'all',
+        ),
+      )
+    },
     lineSkip: element => {
       let { skip, file } = view!
       let line = Number(element.dataset['lineSkip'])
       let here = file.skipped.filter(entry => entry.line === line)
       openSkip(here[(here.indexOf(skip!) + 1) % here.length]!)
-    },
-    testsFilter: element => {
-      tests = {
-        group: element.dataset['testsFilter'] as TestsFilter['group'],
-        limit: TESTS_PAGE,
-        target: null,
-      }
-      setMarkup(main, renderTestsView(index, tests))
     },
     mutantsFilter: element => {
       mutants = {
@@ -413,7 +543,17 @@ export function startReport(document: Document): void {
         filter: element.dataset['mutantsFilter'] as RunStatus | 'all',
         limit: MUTANTS_PAGE,
       }
-      route()
+      selectSegment(element)
+      showMutantsTable()
+    },
+    testsFilter: element => {
+      tests = {
+        group: element.dataset['testsFilter'] as TestsFilter['group'],
+        limit: TESTS_PAGE,
+        target: null,
+      }
+      selectSegment(element)
+      showTestsTable()
     },
     mutator: element => {
       mutants = {
@@ -429,9 +569,13 @@ export function startReport(document: Document): void {
       route()
       document.querySelector<HTMLElement>('[data-mutants-query]')!.focus()
     },
+    toggleTree: element => {
+      let open = element.getAttribute('aria-expanded') === 'true'
+      element.setAttribute('aria-expanded', String(!open))
+    },
     testsMore: () => {
       tests = { ...tests, limit: tests.limit + TESTS_PAGE }
-      setMarkup(main, renderTestsView(index, tests))
+      showTestsTable()
     },
     mutant: element => {
       go(`#/mutant/${index.mutants[Number(element.dataset['mutant'])]!.id}`)
@@ -509,22 +653,32 @@ export function startReport(document: Document): void {
     }
   })
 
+  results.addEventListener('pointermove', event => {
+    let option = (event.target as Element).closest('.result')
+    if (option && option.getAttribute('aria-selected') !== 'true') {
+      selectSearchResult(option)
+    }
+  })
+
   input.addEventListener('keydown', event => {
-    let options = [...results.querySelectorAll('.result')]
-    let current = options.findIndex(
-      option => option.getAttribute('aria-selected') === 'true',
-    )
+    if (event.isComposing) {
+      return
+    }
+    let current = results.querySelector<HTMLElement>('[aria-selected="true"]')
+    if (!current) {
+      return
+    }
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault()
       let next =
-        (current + (event.key === 'ArrowDown' ? 1 : -1) + options.length) %
-        options.length
-      options[current]?.setAttribute('aria-selected', 'false')
-      options[next]?.setAttribute('aria-selected', 'true')
-      options[next]?.scrollIntoView({ block: 'nearest' })
-    } else if (event.key === 'Enter' && options[current]) {
-      dialog.close()
-      go(options[current].getAttribute('href')!)
+        event.key === 'ArrowDown' ?
+          (current.nextElementSibling ?? results.firstElementChild)
+        : (current.previousElementSibling ?? results.lastElementChild)
+      selectSearchResult(next)
+      next!.scrollIntoView({ block: 'nearest' })
+    } else if (event.key === 'Enter') {
+      event.preventDefault()
+      current.click()
     }
   })
 

@@ -5,8 +5,8 @@ import { html } from './html'
 
 /**
  * Renders the cells of a table row with the counts of a file or a mutator:
- * killed with timed out, survived, without coverage, and the rest (timeouts,
- * errors and ignored mutants), with zero as a muted dash.
+ * killed, survived, without coverage, and the rest (timeouts, errors and
+ * ignored mutants), with zero as a muted dash.
  *
  * @param counts - Mutants by status.
  * @returns HTML of four cells.

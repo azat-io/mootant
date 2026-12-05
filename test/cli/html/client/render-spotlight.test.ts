@@ -8,9 +8,15 @@ import { squashHtml } from '../../../helpers/squash-html'
 describe('renderSpotlight', () => {
   it('lists the weakest mutators and the files with the most isolated time', () => {
     let report = createHtmlReport()
+    report.mutants.push({
+      ...report.mutants[0]!,
+      id: 'survived0002',
+      status: 'Survived',
+    })
     report.summary.staticCost = [
       { file: 'src/cached.ts', duration: 0, mutants: 1, units: 1 },
-      { file: 'src/a.ts', duration: 100, mutants: 1, units: 1 },
+      { file: 'src/a.ts', duration: 75, mutants: 1, units: 1 },
+      { file: 'src/b.ts', duration: 25, mutants: 1, units: 1 },
       { file: 'src/cart.ts', duration: 300, mutants: 2, units: 2 },
     ]
     let markup = squashHtml(renderSpotlight(indexReport(report)))
@@ -33,6 +39,7 @@ describe('renderSpotlight', () => {
       markup.indexOf('src/a.ts'),
     )
     expect(markup).toContain('Isolated test time')
+    expect(markup).not.toContain('src/b.ts')
     expect(markup).not.toContain('src/cached.ts')
   })
 

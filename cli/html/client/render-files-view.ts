@@ -49,7 +49,7 @@ export function renderFilesView(index: ReportIndex, view: FileView): string {
   let detected = counts.Killed + counts.Timeout
   let stats = [
     pluralize(file.mutants.length, 'mutant'),
-    `${detected} killed`,
+    `${detected} detected`,
     counts.Survived > 0 ?
       html`<span class="hot">${counts.Survived} survived</span>`
     : '',
@@ -71,68 +71,89 @@ export function renderFilesView(index: ReportIndex, view: FileView): string {
       >`
   return html`<div class="files-layout container">
     <nav
-      class="tree sticky"
+      class="tree"
       aria-label="Files"
     >
-      <label class="filter"
-        >${getIcon('filter')}<input
-          type="text"
-          placeholder="Filter files"
-          value="${escapeHtml(view.treeQuery)}"
-          data-tree-filter
-          aria-label="Filter files"
-      /></label>
-      <ul
-        class="tree-list"
-        id="tree"
+      <button
+        class="tree-toggle"
+        type="button"
+        aria-expanded="false"
+        aria-controls="file-list"
+        data-toggle-tree
       >
-        ${renderTree(index.files, file, view.treeQuery)}
-      </ul>
-      <p class="tree-note">Filled badge: survived. Ringed: no coverage.</p>
-    </nav>
-    <section
-      class="code-view"
-      aria-labelledby="file-title"
-    >
-      <div class="file-head">
-        <h1 id="file-title">
-          ${file.directory ? html`<span class="directory">${escapeHtml(file.directory)}/</span>` : ''}${escapeHtml(file.name)}
-        </h1>
-        <span class="stats">${stats}</span>
-      </div>
-      <div class="file-tools">
-        <div
-          class="segmented"
-          role="group"
-          aria-label="Show mutants"
-        >
-          ${filters}
-        </div>
-        ${toggle}
-      </div>
+        Browse files ${getIcon('chevron-right')}
+      </button>
       <div
-        class="code"
-        id="code"
+        id="file-list"
+        data-scrollbar
       >
-        ${file.readable ? renderFileCode(index, view) : '<p class="empty">The file could not be read.</p>'}
-      </div>
-      <div class="code-legend">
-        <span><span class="range range-survived">survived</span></span
-        ><span><span class="range range-no-coverage">no coverage</span></span
-        ><span><span class="range range-error">error</span></span
-        ><span><span class="range range-skipped">skipped</span></span
-        ><span
-          >Killed mutants are counted in the gray badges; pick Killed to mark
-          them.</span
+        <label class="filter"
+          >${getIcon('filter')}<input
+            type="text"
+            placeholder="Filter files"
+            value="${escapeHtml(view.treeQuery)}"
+            data-tree-filter
+            aria-label="Filter files"
+        /></label>
+        <ul
+          class="tree-list"
+          id="tree"
         >
+          ${renderTree(index.files, file, view.treeQuery)}
+        </ul>
+        <p class="tree-note">
+          Green badges count survivors. Outlined badges count mutants without
+          coverage.
+        </p>
       </div>
-    </section>
-    <aside
-      class="panel sticky"
-      aria-label="Details"
-      id="panel"
-    >
-      ${renderSidePanel(index, view)}
-    </aside>
+    </nav>
+    <div class="file-workspace">
+      <section
+        class="code-view"
+        aria-labelledby="file-title"
+      >
+        <div class="file-head">
+          <h1 id="file-title">
+            ${file.directory ? html`<span class="directory">${escapeHtml(file.directory)}/</span>` : ''}${escapeHtml(file.name)}
+          </h1>
+          <span class="stats">${stats}</span>
+        </div>
+        <div class="file-tools">
+          <div
+            class="segmented"
+            role="group"
+            aria-label="Show mutants"
+          >
+            ${filters}
+          </div>
+          ${toggle}
+        </div>
+        <div
+          class="code"
+          id="code"
+        >
+          ${file.readable ? renderFileCode(index, view) : '<p class="empty">The file could not be read.</p>'}
+        </div>
+        <div class="code-legend">
+          <span><span class="range range-survived">survived</span></span
+          ><span><span class="range range-no-coverage">no coverage</span></span
+          ><span><span class="range range-error">error</span></span
+          ><span><span class="range range-skipped">skipped</span></span
+          ><span
+            >Gray badges count killed and timed-out mutants. Select Killed or
+            Timeout to highlight them.</span
+          >
+        </div>
+      </section>
+      <aside
+        class="panel sticky"
+        aria-label="Details"
+        id="panel"
+        tabindex="-1"
+        data-scrollbar
+      >
+        ${renderSidePanel(index, view)}
+      </aside>
+    </div>
   </div>`
 }

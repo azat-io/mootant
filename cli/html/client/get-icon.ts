@@ -1,6 +1,5 @@
 import externalLink from '../../../docs/icons/external-link.svg?raw'
 import chevronRight from '../../../docs/icons/chevron-right.svg?raw'
-import chevronDown from '../../../docs/icons/chevron-down.svg?raw'
 import arrowRight from '../../../docs/icons/arrow-right.svg?raw'
 import volumeOff from '../../../docs/icons/volume-off.svg?raw'
 import arrowLeft from '../../../docs/icons/arrow-left.svg?raw'
@@ -24,7 +23,6 @@ import sun from '../../../docs/icons/sun.svg?raw'
 const ICONS = {
   'external-link': externalLink,
   'chevron-right': chevronRight,
-  'chevron-down': chevronDown,
   'arrow-right': arrowRight,
   'volume-off': volumeOff,
   'copy-check': copyCheck,

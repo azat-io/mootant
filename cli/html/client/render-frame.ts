@@ -67,6 +67,8 @@ export function renderFrame(index: ReportIndex): string {
             class="search-button"
             type="button"
             data-search
+            aria-label="Search"
+            aria-haspopup="dialog"
             aria-keyshortcuts="/ Control+K Meta+K"
           >
             ${getIcon('search')}<span class="search-label">Search</span
@@ -94,6 +96,7 @@ export function renderFrame(index: ReportIndex): string {
       <nav
         class="tabs container"
         aria-label="Report"
+        data-scrollbar
       >
         ${tabs
           .map(
@@ -120,7 +123,7 @@ export function renderFrame(index: ReportIndex): string {
           ><span><kbd>j</kbd><kbd>k</kbd> next and previous to fix</span
           ><span><kbd>esc</kbd> close</span
           ><a href="https://mootant.org/reports/html"
-            >Reading the report ${getIcon('external-link')}</a
+            ><span>Reading the report</span>${getIcon('external-link')}</a
           ></span
         >
       </div>
@@ -135,7 +138,10 @@ export function renderFrame(index: ReportIndex): string {
           type="text"
           placeholder="Mutant id, mutator, code, file or test"
           aria-label="Search"
+          role="combobox"
+          aria-autocomplete="list"
           aria-controls="search-results"
+          aria-expanded="false"
           autocomplete="off"
           spellcheck="false"
         /><button
@@ -152,6 +158,8 @@ export function renderFrame(index: ReportIndex): string {
         id="search-results"
         role="listbox"
         aria-label="Results"
+        data-scrollbar
       ></div>
+      <output class="search-message"></output>
     </dialog>`
 }

@@ -8,7 +8,7 @@ import { formatTime } from './format-time'
 import { html } from './html'
 
 /**
- * Most entries of each list.
+ * Most entries to highlight in each list.
  */
 const MAX_ENTRIES = 2
 

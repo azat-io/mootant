@@ -42,7 +42,7 @@ describe('renderMutantPanel', () => {
       ),
     )
     expect(squashHtml(html)).toContain(
-      squashHtml('<summary><svg class="icon icon-chevron-down"'),
+      squashHtml('<summary><svg class="icon icon-chevron-right"'),
     )
     expect(squashHtml(html)).toContain(
       squashHtml('</svg> All 2 tests that reach it</summary>'),
@@ -67,13 +67,39 @@ describe('renderMutantPanel', () => {
     )
   })
 
+  it('describes a survivor reached only while a test file loaded', () => {
+    let staticReport = createHtmlReport()
+    let survivor = staticReport.mutants[2]!
+    survivor.isolatedBecause = 'static'
+    survivor.coveredBy = []
+    survivor.testFiles = [[0, 0]]
+    let staticIndex = indexReport(staticReport)
+    let html = renderMutantPanel(staticIndex, staticIndex.mutants[2]!, [])
+
+    expect(squashHtml(html)).toContain(
+      squashHtml('<dt>tests</dt><dd>reached while a test file loaded</dd>'),
+    )
+  })
+
+  it('shows both sources of coverage when a test also reaches a static survivor', () => {
+    let staticReport = createHtmlReport()
+    staticReport.mutants[2]!.isolatedBecause = 'static'
+    let staticIndex = indexReport(staticReport)
+    let html = squashHtml(
+      renderMutantPanel(staticIndex, staticIndex.mutants[2]!, []),
+    )
+
+    expect(html).toContain('2 tests reached it, all passed')
+    expect(html).toContain('static: reached while a test file loads')
+  })
+
   it('shows a kill with the test that failed and its message', () => {
     let html = renderMutantPanel(index, mutants[0]!, mutants)
 
     expect(squashHtml(html)).toContain(
       squashHtml('aria-label="Previous mutant" disabled'),
     )
-    expect(squashHtml(html)).toContain(squashHtml('<dd>1 test reach it</dd>'))
+    expect(squashHtml(html)).toContain(squashHtml('<dd>1 test reached it</dd>'))
     expect(squashHtml(html)).toContain(
       squashHtml('<dd>2 ms · batch verdict, may be false</dd>'),
     )
@@ -95,7 +121,7 @@ describe('renderMutantPanel', () => {
       squashHtml('aria-label="Next mutant" disabled'),
     )
     expect(squashHtml(html)).toContain(
-      squashHtml('static: reached while a test file loads'),
+      squashHtml('<dt>tests</dt><dd>reached while a test file loaded</dd>'),
     )
     expect(squashHtml(html)).toContain(
       squashHtml(
