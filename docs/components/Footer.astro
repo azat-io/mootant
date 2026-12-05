@@ -1,17 +1,73 @@
 ---
+import IconMastodon from '../icons/mastodon.svg'
+import IconBluesky from '../icons/bluesky.svg'
 import Typography from './Typography.astro'
 import Container from './Container.astro'
+import Button from './Button.astro'
+import IconX from '../icons/x.svg'
 ---
 
 <footer class="footer">
-  <Container class="license">
-    <Typography
-      size="xs"
-      mbe="2xs"
+  <Container class="content">
+    <div class="license">
+      <Typography
+        size="xs"
+        mbe="2xs"
+      >
+        Released under the MIT License
+      </Typography>
+      <Typography size="xs">Copyright © 2026 Azat S. & Contributors</Typography>
+    </div>
+    <nav
+      aria-label="Social media"
+      class="social-links"
     >
-      Released under the MIT License
-    </Typography>
-    <Typography size="xs">Copyright © 2026 Azat S. & Contributors</Typography>
+      <Button
+        data-track="x: opened from footer"
+        href="https://x.com/mootantjs"
+        rel="me noopener noreferrer"
+        color="tertiary"
+        target="_blank"
+        aria-label="X"
+        tag="a"
+        square
+      >
+        <IconX
+          aria-hidden="true"
+          class="icon"
+        />
+      </Button>
+      <Button
+        href="https://bsky.app/profile/mootant.org"
+        data-track="bluesky: opened from footer"
+        rel="me noopener noreferrer"
+        aria-label="Bluesky"
+        color="tertiary"
+        target="_blank"
+        tag="a"
+        square
+      >
+        <IconBluesky
+          aria-hidden="true"
+          class="icon"
+        />
+      </Button>
+      <Button
+        href="https://mastodon.social/@mootantjs"
+        data-track="mastodon: opened from footer"
+        rel="me noopener noreferrer"
+        aria-label="Mastodon"
+        color="tertiary"
+        target="_blank"
+        tag="a"
+        square
+      >
+        <IconMastodon
+          aria-hidden="true"
+          class="icon"
+        />
+      </Button>
+    </nav>
   </Container>
 </footer>
 
@@ -20,5 +76,27 @@ import Container from './Container.astro'
     padding-block: var(--space-xl);
     border-block-start: 1px solid var(--color-border-primary);
     transition: border-color 300ms;
+  }
+
+  .content {
+    display: flex;
+    flex-flow: row wrap;
+    gap: var(--space-l);
+    justify-content: space-between;
+
+    @media (width < 600px) {
+      flex-flow: column-reverse nowrap;
+    }
+  }
+
+  .social-links {
+    display: flex;
+    flex-flow: row nowrap;
+    gap: var(--space-m);
+  }
+
+  .icon {
+    inline-size: var(--size-icon-m);
+    block-size: var(--size-icon-m);
   }
 </style>

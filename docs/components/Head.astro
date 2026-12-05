@@ -126,6 +126,18 @@ let isProduction = import.meta.env.PROD
     href={markdownURL}
     rel="alternate"
   />
+  <link
+    href="https://x.com/mootantjs"
+    rel="me"
+  />
+  <link
+    href="https://bsky.app/profile/mootant.org"
+    rel="me"
+  />
+  <link
+    href="https://mastodon.social/@mootantjs"
+    rel="me"
+  />
 
   <title>{pageTitle}</title>
   <meta
@@ -214,6 +226,10 @@ let isProduction = import.meta.env.PROD
     name="twitter:url"
   />
   <meta
+    content="@mootantjs"
+    name="twitter:site"
+  />
+  <meta
     name="twitter:creator"
     content="@azat_io_en"
   />
@@ -228,6 +244,10 @@ let isProduction = import.meta.env.PROD
   <meta
     name="twitter:image"
     content={image}
+  />
+  <meta
+    content="@mootantjs@mastodon.social"
+    name="fediverse:creator"
   />
 
   <script
