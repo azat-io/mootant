@@ -1,4 +1,5 @@
 ---
+import SkipToContent from './SkipToContent.astro'
 import VersionBadge from './VersionBadge.astro'
 import HeaderTools from './HeaderTools.astro'
 import Sidebar from './Sidebar/Sidebar.astro'
@@ -18,6 +19,7 @@ let links = [
 ---
 
 <header class="header">
+  <SkipToContent />
   <Container class="content">
     <div class="menu">
       <a
@@ -170,6 +172,9 @@ let links = [
     button.addEventListener('click', toggleTheme)
   }
   getMenuButton()?.addEventListener('click', toggleMenu)
+  document.querySelector('#skip-link')?.addEventListener('click', () => {
+    setMenuOpen(false)
+  })
 </script>
 
 <style>

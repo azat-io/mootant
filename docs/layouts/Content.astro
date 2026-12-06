@@ -40,7 +40,11 @@ let { keywords = [], headings = [], description, editLink, title } = Astro.props
     <Header />
     <Container class="wrapper">
       <Sidebar />
-      <main class="main">
+      <main
+        id="main-content"
+        tabindex="-1"
+        class="main"
+      >
         <Breadcrumbs />
         <ContentOutline {headings} />
         <article>

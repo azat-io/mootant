@@ -23,7 +23,10 @@ let { keywords = [], description } = Astro.props
   />
   <Body>
     <Header />
-    <main>
+    <main
+      id="main-content"
+      tabindex="-1"
+    >
       <Hero />
       <Coverage />
       <Why />
