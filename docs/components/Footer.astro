@@ -3,20 +3,136 @@ import IconMastodon from '../icons/mastodon.svg'
 import IconBluesky from '../icons/bluesky.svg'
 import Typography from './Typography.astro'
 import Container from './Container.astro'
+import Wordmark from './Wordmark.astro'
 import Button from './Button.astro'
 import IconX from '../icons/x.svg'
+
+let isHome = Astro.routePattern === '/'
+
+let sections = [
+  {
+    links: [
+      { href: '/guide/introduction', title: 'Guide' },
+      { href: '/guide/configuration', title: 'Configuration' },
+      { href: '/mutators', title: 'Mutators' },
+      { href: '/agent-skill', title: 'Agent skill' },
+    ],
+    title: 'Docs',
+  },
+  {
+    links: [
+      { href: '/reports/html', title: 'HTML report' },
+      { href: '/reports/json', title: 'JSON report' },
+      { href: '/reports/diagnostics', title: 'Diagnostics' },
+    ],
+    title: 'Reports',
+  },
+  {
+    links: [
+      { href: '/community/contributing', title: 'Contributing' },
+      { href: '/community/changelog', title: 'Changelog' },
+    ],
+    title: 'Development',
+  },
+  {
+    links: [
+      { href: 'https://github.com/azat-io/mootant', title: 'GitHub' },
+      { href: '/community/branding', title: 'Branding' },
+    ],
+    title: 'Community',
+  },
+]
 ---
 
 <footer class="footer">
+  {isHome && (
+    <Container class="navigation">
+      <nav
+        class="navigation-links"
+        aria-label="Footer"
+      >
+        {sections.map(section => (
+          <div>
+            <Typography
+              color="primary"
+              size="m"
+              tag="h2"
+              mbe="m"
+              bold
+            >
+              {section.title}
+            </Typography>
+            <ul class="links">
+              {section.links.map(link => (
+                <li class="item">
+                  <a
+                    rel={
+                      link.href.startsWith('https://') ?
+                        'noopener noreferrer'
+                      : undefined
+                    }
+                    target={
+                      link.href.startsWith('https://') ? '_blank' : undefined
+                    }
+                    class="link navigation-link"
+                    href={link.href}
+                  >
+                    {link.title}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </nav>
+      <a
+        aria-label="Mootant Home"
+        class="home-link"
+        href="/"
+      >
+        <Wordmark
+          aria-hidden="true"
+          class="wordmark"
+        />
+      </a>
+    </Container>
+  )}
   <Container class="content">
     <div class="license">
       <Typography
         size="xs"
         mbe="2xs"
       >
-        Released under the MIT License
+        Released under{' '}
+        <a
+          href="https://github.com/azat-io/mootant/blob/main/license.md"
+          rel="noopener noreferrer"
+          target="_blank"
+          class="link"
+        >
+          the MIT License
+        </a>
       </Typography>
-      <Typography size="xs">Copyright © 2026 Azat S. & Contributors</Typography>
+      <Typography size="xs">
+        Copyright © 2026{' '}
+        <a
+          href="https://azat.io/?utm_source=mootant&utm_medium=referral"
+          rel="noopener noreferrer"
+          target="_blank"
+          class="link"
+        >
+          Azat S.
+        </a>{' '}
+        &{' '}
+        <a
+          href="https://github.com/azat-io/mootant/graphs/contributors"
+          rel="noopener noreferrer"
+          target="_blank"
+          class="link"
+        >
+          Contributors
+        </a>
+      </Typography>
     </div>
     <nav
       aria-label="Social media"
@@ -78,6 +194,71 @@ import IconX from '../icons/x.svg'
     transition: border-color 300ms;
   }
 
+  .navigation {
+    display: grid;
+    gap: var(--space-xl);
+    align-items: start;
+    padding-block: var(--space-m) var(--space-2xl);
+
+    @media (width >= 1000px) {
+      grid-template-columns: [links] minmax(0, 1fr) [brand] auto;
+    }
+  }
+
+  .navigation-links {
+    display: grid;
+    grid-template-columns: repeat(2, [section] minmax(0, 1fr));
+    gap: var(--space-xl) var(--space-l);
+
+    @media (width >= 600px) {
+      grid-template-columns: repeat(4, [section] minmax(0, 1fr));
+    }
+
+    @media (width < 360px) {
+      grid-template-columns: [section] minmax(0, 1fr);
+    }
+  }
+
+  .links {
+    display: flex;
+    flex-flow: column nowrap;
+    gap: var(--space-4xs);
+    padding-inline-start: 0;
+    margin-block: 0;
+    font: var(--font-xs);
+    list-style-type: '';
+  }
+
+  .item {
+    margin-block: 0;
+  }
+
+  .navigation-link {
+    display: inline-block;
+    padding-block: var(--space-4xs);
+
+    @media (hover: hover) {
+      &:hover {
+        color: var(--color-content-brand);
+      }
+    }
+  }
+
+  .home-link {
+    display: inline-flex;
+    flex-flow: row nowrap;
+    justify-self: start;
+
+    @media (width >= 1000px) {
+      margin-block-start: calc(0px - var(--space-s));
+    }
+  }
+
+  .wordmark {
+    inline-size: 180px;
+    block-size: auto;
+  }
+
   .content {
     display: flex;
     flex-flow: row wrap;
@@ -87,6 +268,11 @@ import IconX from '../icons/x.svg'
     @media (width < 600px) {
       flex-flow: column-reverse nowrap;
     }
+  }
+
+  .link {
+    color: var(--color-content-primary);
+    text-decoration: none;
   }
 
   .social-links {
