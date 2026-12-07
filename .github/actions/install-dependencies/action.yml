@@ -1,4 +1,5 @@
 name: Dependencies
+description: Install dependencies and generate Astro content types
 
 runs:
   using: composite

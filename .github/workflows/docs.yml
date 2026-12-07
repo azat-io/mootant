@@ -1,9 +1,12 @@
 name: Docs
 
 on:
-  push:
-    branches:
-      - 'main'
+  workflow_call:
+    secrets:
+      NETLIFY_AUTH_TOKEN:
+        required: true
+      NETLIFY_SITE_ID:
+        required: true
 
 permissions:
   contents: read
@@ -12,6 +15,10 @@ jobs:
   deploy:
     name: Deploy
     runs-on: ubuntu-latest
+    timeout-minutes: 45
+    concurrency:
+      group: docs-production
+      queue: max
 
     steps:
       - name: Harden Runner
@@ -33,13 +40,76 @@ jobs:
       - name: Install Tools
         uses: ./.github/actions/install-tools
 
+      - name: Wait for Published Release
+        id: release
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          node --input-type=module <<'NODE'
+          import { appendFileSync, readFileSync } from 'node:fs'
+          import { execFileSync } from 'node:child_process'
+          import { setTimeout } from 'node:timers/promises'
+
+          let { version } = JSON.parse(readFileSync('package.json', 'utf8'))
+          let { GITHUB_API_URL, GITHUB_REPOSITORY, GITHUB_TOKEN, GITHUB_OUTPUT } = process.env
+          let commit = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim()
+          let deadline = Date.now() + 30 * 60 * 1000
+
+          async function get(path) {
+            let response = await fetch(`${GITHUB_API_URL}/repos/${GITHUB_REPOSITORY}${path}`, {
+              headers: { Authorization: `Bearer ${GITHUB_TOKEN}` },
+              signal: AbortSignal.timeout(30_000),
+            })
+            if (response.status === 404) return undefined
+            if (!response.ok) {
+              throw new Error(`Cannot read ${path}: HTTP ${response.status}`)
+            }
+            return response.json()
+          }
+
+          while (true) {
+            let main = await get('/git/ref/heads/main')
+            if (!main) throw new Error('Cannot find the main branch')
+            if (main.object.sha !== commit) {
+              console.log('Skipping docs deployment: a newer main commit is available.')
+              appendFileSync(GITHUB_OUTPUT, 'published=false\n')
+              break
+            }
+
+            let release = await get(`/releases/tags/v${encodeURIComponent(version)}`)
+            if (release && !release.draft) {
+              appendFileSync(GITHUB_OUTPUT, 'published=true\n')
+              break
+            }
+            if (Date.now() >= deadline) {
+              throw new Error(`Timed out waiting for release v${version}. Retry after publishing it.`)
+            }
+            console.log(`Waiting for release v${version} before deploying docs.`)
+            await setTimeout(30_000)
+          }
+          NODE
+
       - name: Install Dependencies
+        if: steps.release.outputs.published == 'true'
         uses: ./.github/actions/install-dependencies
 
       - name: Build Docs
+        if: steps.release.outputs.published == 'true'
         run: pnpm run docs:build
 
+      - name: Check Latest Commit
+        id: latest
+        if: steps.release.outputs.published == 'true'
+        run: |
+          latest=$(git ls-remote --exit-code origin refs/heads/main)
+          if [[ "$(git rev-parse HEAD)" == "${latest%%$'\t'*}" ]]; then
+            echo 'current=true' >> "$GITHUB_OUTPUT"
+          else
+            echo 'Skipping docs deployment: a newer main commit is available.'
+          fi
+
       - name: Deploy to Netlify
+        if: steps.latest.outputs.current == 'true'
         run:
           pnpm exec netlify deploy --prod --no-build --message 'deploy from
           github actions'

@@ -7,15 +7,22 @@ on:
   workflow_dispatch:
 
 permissions:
-  id-token: write
-  contents: write
-  packages: write
-  models: read
+  contents: read
 
 jobs:
-  release:
-    name: Release
+  checks:
+    name: Checks
+    uses: ./.github/workflows/test.yml
+    secrets:
+      CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
+
+  publish:
+    name: Publish
+    needs: checks
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
 
     steps:
       - name: Harden Runner
@@ -35,16 +42,19 @@ jobs:
       - name: Install Tools
         uses: ./.github/actions/install-tools
 
+      - name: Validate Release Tag
+        run: |
+          version=$(node --print "require('./package.json').version")
+          if [[ "$GITHUB_REF" != "refs/tags/v$version" ]]; then
+            echo "::error::Release must run on tag v$version matching package.json."
+            exit 1
+          fi
+
       - name: Install Dependencies
         uses: ./.github/actions/install-dependencies
 
       - name: Build Package
         uses: ./.github/actions/build-package
-
-      - name: Create GitHub Release
-        run: pnpm run ci:changelog
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Prepare README for NPM
         run: pnpm run ci:readme
@@ -54,3 +64,44 @@ jobs:
 
       - name: Publish Root Package to NPM
         run: npm publish --no-git-checks
+
+  release:
+    name: Release
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      models: read
+
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: block
+          allowed-endpoints: >
+            api.github.com:443 github.com:443 registry.npmjs.org:443
+            release-assets.githubusercontent.com:443
+
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Install Tools
+        uses: ./.github/actions/install-tools
+
+      - name: Install Dependencies
+        uses: ./.github/actions/install-dependencies
+
+      - name: Create GitHub Release
+        run: pnpm run ci:changelog
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  docs:
+    name: Docs
+    needs: release
+    uses: ./.github/workflows/docs.yml
+    secrets:
+      NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
+      NETLIFY_SITE_ID: ${{ secrets.NETLIFY_SITE_ID }}

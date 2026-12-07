@@ -1,4 +1,5 @@
 name: Install Tools
+description: Install Node.js and pnpm
 
 runs:
   using: composite
