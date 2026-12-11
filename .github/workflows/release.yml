@@ -12,9 +12,44 @@ permissions:
 jobs:
   checks:
     name: Checks
-    uses: ./.github/workflows/test.yml
-    secrets:
-      CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      actions: read
+
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: block
+          allowed-endpoints: >
+            api.github.com:443
+
+      - name: Wait for Test
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          runs="repos/$GITHUB_REPOSITORY/actions/workflows/test.yml/runs"
+          for _ in {1..10}; do
+            id=$(gh api "$runs?event=push&branch=main&head_sha=$GITHUB_SHA" \
+              --jq '.workflow_runs[0].id // empty')
+            [[ -n "$id" ]] && break
+            sleep 30
+          done
+          if [[ -z "$id" ]]; then
+            echo '::error::No Test run of this commit on main. Release a commit from main.'
+            exit 1
+          fi
+          run="repos/$GITHUB_REPOSITORY/actions/runs/$id"
+          until [[ "$(gh api "$run" --jq .status)" == 'completed' ]]; do
+            echo 'Waiting for Test of this commit on main.'
+            sleep 30
+          done
+          conclusion=$(gh api "$run" --jq .conclusion)
+          if [[ "$conclusion" != 'success' ]]; then
+            echo "::error::Test of this commit ended with $conclusion: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$id"
+            exit 1
+          fi
 
   docs:
     name: Docs
