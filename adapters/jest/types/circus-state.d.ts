@@ -29,7 +29,7 @@ interface CircusBlock {
   type: 'describeBlock'
 
   /**
-   * Name of the block.
+   * Title given to `describe`, a part of the full names of its tests.
    */
   name: string
 }
@@ -44,7 +44,7 @@ interface CircusTest {
   type: 'test'
 
   /**
-   * Name of the test.
+   * Title given to `test` or `it`, without the titles of its blocks.
    */
   name: string
 }

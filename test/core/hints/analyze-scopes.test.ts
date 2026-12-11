@@ -35,7 +35,7 @@ interface AnalyzedSnippet {
   scopes: ScopeAnalysis
 
   /**
-   * Text of the snippet.
+   * Source code the snippet was parsed from.
    */
   text: string
 }

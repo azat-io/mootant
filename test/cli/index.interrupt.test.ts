@@ -17,6 +17,11 @@ import { listMutants } from '../../core/list-mutants'
 const HUNG_POLLS = 8
 
 /**
+ * Variables Vitest sets for its workers, which the command line must not get.
+ */
+const VITEST_VARIABLES = /^(?:NODE_OPTIONS$|TEST$|VITEST)/u
+
+/**
  * Fixtures of the tests: a Vitest and a node:test project whose mutant makes a
  * test loop forever outside the mutated files, a Vitest project whose global
  * setup never ends, and the entry that runs the command line from the sources,
@@ -195,7 +200,7 @@ function createEnvironment(
   return {
     ...Object.fromEntries(
       Object.entries(process.env).filter(
-        ([name]) => !/^(?:NODE_OPTIONS$|TEST$|VITEST)/u.test(name),
+        ([name]) => !VITEST_VARIABLES.test(name),
       ),
     ),
     MOOTANT_TEST_PRELOAD: preload,

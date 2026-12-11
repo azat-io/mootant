@@ -123,12 +123,12 @@ export interface UnitWorker {
   clearPerformance(): void
 
   /**
-   * The worker's process.
+   * Real `process`, where units set `JEST_WORKER_ID` and exit guards.
    */
   process: WorkerProcess
 
   /**
-   * Channel of the worker.
+   * Token-guarded writer of the records of units.
    */
   channel: WorkerChannel
 

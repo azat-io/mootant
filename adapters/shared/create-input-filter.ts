@@ -81,6 +81,7 @@ export function createInputFilter(places: {
 function listRootForms(root: string, temporary: readonly string[]): string[] {
   let forms = listForms(root)
   let translated = forms.flatMap(form => {
+    // eslint-disable-next-line azat-io/no-repeated-array-search -- Both lists hold at most two forms.
     let holder = temporary.find(directory => createMatcher([directory])(form))
     return holder === undefined ?
         []

@@ -63,7 +63,7 @@ interface PresetError {
   presets: Record<string, Preset>
 
   /**
-   * Message of the error.
+   * What the thrown error says.
    */
   message: string
 }

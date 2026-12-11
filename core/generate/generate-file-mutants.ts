@@ -138,7 +138,7 @@ interface PreparedProgram {
   rules: IgnoreRule[]
 
   /**
-   * Parsed program.
+   * Tree, comments and line starts of the program as it parsed.
    */
   parsed: ParsedFile
 
@@ -471,10 +471,9 @@ function collectFileCandidates(
   let candidates: MutantCandidate[] = []
   let skipped: SkippedCandidate[] = []
   for (let program of programs) {
-    let rules = [
-      ...program.rules,
-      ...fileRules.filter(rule => !program.rules.includes(rule)),
-    ].toSorted((left, right) => left.order - right.order)
+    let rules = [...new Set([...program.rules, ...fileRules])].toSorted(
+      (left, right) => left.order - right.order,
+    )
     let collection = collectProgramCandidates(input, program, rules)
     diagnostics.push(...collection.diagnostics, ...program.diagnostics)
     skipped.push(...collection.skipped)

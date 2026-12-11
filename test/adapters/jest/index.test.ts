@@ -92,6 +92,11 @@ const LOGGING_TESTS = [
 ]
 
 /**
+ * The worker id that a test file of the fixture prints.
+ */
+const WORKER_ID = /(?<=worker id )\d/u
+
+/**
  * Major versions of Jest of the rows that run on both, as `MOOTANT_TEST_JEST`
  * narrows them.
  */
@@ -294,7 +299,7 @@ describe('jestAdapter', { timeout: 60_000 }, () => {
       function readIds(): string[] {
         return names
           .flatMap(name =>
-            /(?<=worker id )\d/u.exec(
+            WORKER_ID.exec(
               output
                 .slice(printed)
                 .filter(entry => entry.file === testFile(name))

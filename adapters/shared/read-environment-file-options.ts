@@ -46,10 +46,10 @@ export function readEnvironmentFileOptions(
     let file = value.length > 0 ? value.join('=') : flags[index + 1]
     if (file !== undefined && ENV_FILE_FLAGS.has(name!)) {
       try {
-        variables = {
-          ...variables,
-          ...parseEnv(readFileSync(path.resolve(root, file), 'utf8')),
-        }
+        Object.assign(
+          variables,
+          parseEnv(readFileSync(path.resolve(root, file), 'utf8')),
+        )
       } catch {}
     }
   }

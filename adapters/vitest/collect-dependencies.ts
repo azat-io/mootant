@@ -57,7 +57,7 @@ interface GraphNode {
  */
 interface GraphEnvironment {
   /**
-   * Module graph of the environment.
+   * Modules Vite knows, by resolved id, with their imports.
    */
   moduleGraph: { getModuleById(id: string): GraphNode | undefined }
 

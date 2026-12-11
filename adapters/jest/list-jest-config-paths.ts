@@ -2,6 +2,7 @@ import type { JestGlobalConfig } from './types/jest-global-config'
 import type { JestProject } from './types/jest-project'
 
 import { compareCodeUnits } from '../../core/compare-code-units'
+import { PACKAGES_PATTERN } from '../shared/packages-pattern'
 
 /**
  * Lists the files the resolved configuration of the kept projects names,
@@ -41,9 +42,7 @@ export function listJestConfigPaths(input: {
     globalConfig.testSequencer,
   ].filter(
     (file): file is string =>
-      typeof file === 'string' &&
-      file !== '' &&
-      !/[/\\]node_modules[/\\]/u.test(file),
+      typeof file === 'string' && file !== '' && !PACKAGES_PATTERN.test(file),
   )
   return [...new Set(paths)].toSorted(compareCodeUnits)
 }

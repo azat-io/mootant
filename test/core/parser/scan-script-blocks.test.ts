@@ -20,7 +20,7 @@ interface ReadBlock {
   frontmatter: boolean
 
   /**
-   * Text of the block.
+   * Code of the block, read from its offsets.
    */
   text: string
 }

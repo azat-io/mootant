@@ -12,7 +12,7 @@ export interface ThisClass {
   isStatic: boolean
 
   /**
-   * Body of the class.
+   * Node that holds the members of the class.
    */
   body: ClassBody
 }

@@ -155,7 +155,7 @@ export function createFakeFileSystem(
         if (hops > stored.size) {
           throw createError('ELOOP', syscall, path)
         }
-        pending = [...splitPath(resolve(entry.target)), ...pending]
+        pending.unshift(...splitPath(resolve(entry.target)))
         current = root
       } else {
         current = child

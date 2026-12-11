@@ -34,13 +34,13 @@ interface SolvedSnippet {
   /**
    * Reads the source text of a node of the snippet.
    *
-   * @param node - Node of the snippet.
+   * @param node - Node from the tree of the snippet.
    * @returns Its text.
    */
   text(node: Node): string
 
   /**
-   * Bounds of the snippet.
+   * What `solveValueBounds` found for the snippet.
    */
   bounds: ValueBounds
 }

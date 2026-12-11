@@ -26,7 +26,7 @@ export interface UnitEndRecord {
   files: string[]
 
   /**
-   * Kind of the record.
+   * Tag of the record a test process writes as it exits.
    */
   kind: 'end'
 }

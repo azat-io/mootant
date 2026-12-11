@@ -30,6 +30,12 @@ import { getBuildId } from './get-build-id'
 import { hashFiles } from './hash-files'
 
 /**
+ * Names of the `.env` files and the `tsconfig` and `jsconfig` files of the
+ * root, which the keys take in.
+ */
+const ROOT_INPUTS = /^(?:\.env|(?:jsconfig|tsconfig).*\.json$)/u
+
+/**
  * What the cache of a run is prepared from.
  */
 interface PrepareInput {
@@ -187,7 +193,7 @@ export async function prepareRunCache(
     ...listInstallStates(root),
     path.join(root, 'package.json'),
     ...(await readdir(root))
-      .filter(name => /^(?:\.env|(?:jsconfig|tsconfig).*\.json$)/u.test(name))
+      .filter(name => ROOT_INPUTS.test(name))
       .map(name => path.join(root, name)),
   ]
   let dependencies = new Map(

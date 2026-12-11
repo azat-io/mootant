@@ -3,6 +3,11 @@ import type { Diagnostic } from '../../types/mutant/diagnostic'
 import { createWarning } from './create-warning'
 
 /**
+ * Start of Node's `--debug*` and `--inspect*` flags, which open a debugger.
+ */
+const DEBUG_FLAG = /^--(?:debug|inspect)/u
+
+/**
  * Leaves Node's `--inspect*` and `--debug*` flags out of the Node flags of test
  * processes, with a warning each, since mootant runs many processes and a
  * debugger attaches to one.
@@ -21,7 +26,7 @@ export function removeDebugFlags(
   let diagnostics: Diagnostic[] = []
   let kept: string[] = []
   for (let flag of flags) {
-    if (/^--(?:debug|inspect)/u.test(flag[0]!)) {
+    if (DEBUG_FLAG.test(flag[0]!)) {
       diagnostics.push(
         createWarning(`mootant ignores ${flag[0]} of ${source}.`),
       )

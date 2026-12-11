@@ -96,6 +96,31 @@ const LINE_TERMINATORS = new Set(['\u{2028}', '\u{2029}', '\n', '\r'])
 const QUOTES = new Set(["'", '"', '`'])
 
 /**
+ * A character that starts a word or a number.
+ */
+const WORD_START = /[\w$]/u
+
+/**
+ * A digit, which starts a number.
+ */
+const DIGIT = /\d/u
+
+/**
+ * A whitespace character, which neither ends nor starts a value.
+ */
+const WHITESPACE = /\s/u
+
+/**
+ * A character of the flags of a regular expression literal.
+ */
+const FLAG = /\w/u
+
+/**
+ * A character of a word or a number, with the dot of a number such as `1.5`.
+ */
+const WORD_PART = /[\w$.]/u
+
+/**
  * Marks the tokens of a JavaScript or TypeScript text for quiet highlighting:
  * keywords, comments, strings with template literals, regular expressions and
  * numbers. It reads the text without parsing it: a slash opens a regular
@@ -130,16 +155,16 @@ export function tokenizeSource(source: string): Uint8Array {
       end = findStringEnd(source, index)
       kinds.fill(3, index, end)
       afterValue = true
-    } else if (/[\w$]/u.test(char)) {
+    } else if (WORD_START.test(char)) {
       end = findWordEnd(source, index)
       let word = source.slice(index, end)
-      if (/\d/u.test(char)) {
+      if (DIGIT.test(char)) {
         kinds.fill(4, index, end)
       } else if (KEYWORDS.has(word) && source[index - 1] !== '.') {
         kinds.fill(1, index, end)
       }
       afterValue = !OPERATORS.has(word) || source[index - 1] === '.'
-    } else if (!/\s/u.test(char)) {
+    } else if (!WHITESPACE.test(char)) {
       afterValue = ')]}'.includes(char)
     }
     index = end
@@ -163,7 +188,7 @@ function findRegexEnd(source: string, start: number): number {
     let char = source[end]
     if (char === '/' && !inClass) {
       end += 1
-      while (end < source.length && /\w/u.test(source[end]!)) {
+      while (end < source.length && FLAG.test(source[end]!)) {
         end += 1
       }
       return end
@@ -211,9 +236,9 @@ function findStringEnd(source: string, start: number): number {
  * @returns Offset just past the word or number.
  */
 function findWordEnd(source: string, start: number): number {
-  let number = /\d/u.test(source[start]!)
+  let number = DIGIT.test(source[start]!)
   let end = start + 1
-  while (end < source.length && /[\w$.]/u.test(source[end]!)) {
+  while (end < source.length && WORD_PART.test(source[end]!)) {
     if (!number && source[end] === '.') {
       break
     }

@@ -10,7 +10,8 @@ import { getErrorMessage } from '../../shared/get-error-message'
  */
 interface ReadReport {
   /**
-   * The record.
+   * What the reporter writes for the event: a failed root hook, a todo or a
+   * failure.
    */
   record: NodeTestReport
 

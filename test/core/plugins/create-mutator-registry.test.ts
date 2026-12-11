@@ -17,7 +17,7 @@ interface RegistryError {
   plugins: Record<string, Plugin>
 
   /**
-   * Message of the error.
+   * What the thrown error says.
    */
   message: string
 

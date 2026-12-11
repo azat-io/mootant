@@ -28,7 +28,7 @@ import { runOnWorker } from './run-on-worker'
  */
 interface PlannedUnit {
   /**
-   * The unit.
+   * Mutant, test file, project and limits from the plan.
    */
   unit: IsolatedUnit
 
@@ -48,7 +48,7 @@ interface PlannedUnit {
  */
 interface UnitAttempt {
   /**
-   * The unit.
+   * Unit with its index and key in the plan.
    */
   planned: PlannedUnit
 

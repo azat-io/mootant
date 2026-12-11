@@ -108,8 +108,9 @@ function createUnit(state: RunState, work: FileWork, scale: number): BatchUnit {
   let last = siblings.indexOf(planned.at(-1)!.id)
   let total = load.timeout
   let running = siblings.slice(0, last + 1)
+  let byId = new Map(tests.map(test => [test.id, test]))
   for (let id of running) {
-    let test = tests.find(entry => entry.id === id)
+    let test = byId.get(id)
     total +=
       test === undefined ?
         getTryLimits(analysis.baselines.get(id)!, limits, scale).timeout

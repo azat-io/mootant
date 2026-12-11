@@ -91,12 +91,19 @@ export function applyBatchResult(
       )
     }
   }
+  let unitInputs = new Map(result.inputs?.map(entry => [entry.unit, entry]))
+  let testTries = new Map<string, BatchResult['tries']>()
+  for (let facts of result.tries) {
+    let key = `${facts.unit}\0${facts.test}`
+    let list = testTries.get(key) ?? []
+    list.push(facts)
+    testTries.set(key, list)
+  }
   let untried: PlannedTry[] = []
   for (let [index, unit] of plan.units.entries()) {
-    let unitTries = result.tries.filter(facts => facts.unit === index)
-    let inputs = result.inputs?.find(entry => entry.unit === index)
+    let inputs = unitInputs.get(index)
     for (let test of unit.tests) {
-      let tries = unitTries.filter(facts => facts.test === test.id)
+      let tries = testTries.get(`${index}\0${test.id}`) ?? []
       recordTestTries(state, tries, {
         hung: hung.has(index),
         file: unit.file,

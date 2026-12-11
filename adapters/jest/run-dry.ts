@@ -13,6 +13,7 @@ import { getTestFileKey } from '../../core/run/get-test-file-key'
 import { compareCodeUnits } from '../../core/compare-code-units'
 import { getDisplayPath } from '../../core/run/get-display-path'
 import { writeSwitchPlan } from '../shared/write-switch-plan'
+import { PACKAGES_PATTERN } from '../shared/packages-pattern'
 import { listUnservedFiles } from './list-unserved-files'
 import { getDryDeadline } from './get-dry-deadline'
 import { runInPool } from '../shared/run-in-pool'
@@ -369,6 +370,42 @@ function throwOnRefusals(
 }
 
 /**
+ * Lists the test files of a dry run; one in two projects is two.
+ *
+ * @param handle - Live session.
+ * @param request - Test files of the run, or null for those that may load a
+ *   related file.
+ * @param relates - Tells whether reads include a related file.
+ * @returns The test files with their projects.
+ */
+function listTargets(
+  handle: JestHandle,
+  request: DryRunRequest,
+  relates: (reads: readonly string[]) => boolean,
+): DryTarget[] {
+  let { projects, tests, state } = handle
+  if (request.files !== null) {
+    let byName = new Map(projects.map(project => [project.name, project]))
+    return request.files.map(({ project, file }) => ({
+      project: byName.get(project)!,
+      file,
+    }))
+  }
+  let byId = new Map(projects.map(project => [project.config.id, project]))
+  return tests
+    .map(test => ({
+      project: byId.get(test.project)!,
+      file: test.path,
+    }))
+    .filter(({ project, file }) => {
+      let reads = state.reads.get(
+        getTestFileKey({ project: project.name, file }),
+      )
+      return reads === undefined || relates(reads)
+    })
+}
+
+/**
  * Keeps what later dry runs read of a test file and tells of its end, once per
  * file, from the attempt that counts, without what lies under `node_modules`,
  * as no file mutants come from does. A file with no `finish` has no reads, so
@@ -396,7 +433,7 @@ function keepLastAttempt(
   } else {
     state.reads.set(
       key,
-      finish.reads.filter(read => !/[/\\]node_modules[/\\]/u.test(read)),
+      finish.reads.filter(read => !PACKAGES_PATTERN.test(read)),
     )
     for (let read of finish.transforms) {
       state.transforms.add(read)
@@ -407,40 +444,6 @@ function keepLastAttempt(
       }
     }
   }
-}
-
-/**
- * Lists the test files of a dry run; one in two projects is two.
- *
- * @param handle - Live session.
- * @param request - Test files of the run, or null for those that may load a
- *   related file.
- * @param relates - Tells whether reads include a related file.
- * @returns The test files with their projects.
- */
-function listTargets(
-  handle: JestHandle,
-  request: DryRunRequest,
-  relates: (reads: readonly string[]) => boolean,
-): DryTarget[] {
-  let { projects, tests, state } = handle
-  if (request.files !== null) {
-    return request.files.map(({ project, file }) => ({
-      project: projects.find(({ name }) => name === project)!,
-      file,
-    }))
-  }
-  return tests
-    .map(test => ({
-      project: projects.find(({ config }) => config.id === test.project)!,
-      file: test.path,
-    }))
-    .filter(({ project, file }) => {
-      let reads = state.reads.get(
-        getTestFileKey({ project: project.name, file }),
-      )
-      return reads === undefined || relates(reads)
-    })
 }
 
 /**

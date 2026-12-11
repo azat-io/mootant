@@ -37,7 +37,7 @@ interface SnippetCandidates {
   candidates: MutantCandidate[]
 
   /**
-   * Parsed snippet.
+   * Tree, comments and text of the snippet as it parsed.
    */
   parsed: ParsedFile
 }

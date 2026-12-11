@@ -1,4 +1,9 @@
-import type { ObjectPropertyKind, ObjectProperty, Node } from 'oxc-parser'
+import type {
+  ObjectMethodProperty,
+  ObjectPropertyKind,
+  ObjectProperty,
+  Node,
+} from 'oxc-parser'
 
 import { unwrapExpression } from '../tree/unwrap-expression'
 import { walkTree } from '../tree/walk-tree'
@@ -42,7 +47,9 @@ export function isSpreadSafeMember(member: ObjectPropertyKind): boolean {
  * @param property - Property of an object literal.
  * @returns Whether the key is `__proto__`.
  */
-function isPrototypeKey(property: ObjectProperty): boolean {
+function isPrototypeKey(
+  property: ObjectMethodProperty | ObjectProperty,
+): boolean {
   let key = unwrapExpression(property.key)
   if (key.type === 'Identifier') {
     return !property.computed && key.name === PROTOTYPE_KEY

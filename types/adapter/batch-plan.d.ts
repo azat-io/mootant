@@ -58,7 +58,7 @@ export interface BatchTest extends TryLimits {
   mutants: string[]
 
   /**
-   * Id of the test.
+   * Id of the test from the dry run (`DryTest.id`).
    */
   id: string
 }

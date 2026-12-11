@@ -6,6 +6,11 @@ import { writeFile, readFile } from 'node:fs/promises'
 const THEMED_IMAGES_PATTERN =
   /<a href="(?<lightHref>[^"]+)#gh-light-mode-only">\s*(?<lightImage><img\b[^>]*>)\s*<\/a>\s*<a href="(?<darkHref>[^"]+)#gh-dark-mode-only">\s*(?<darkImage><img\b[^>]*>)\s*<\/a>/gu
 
+/**
+ * Read the `src` attribute of an image tag.
+ */
+const IMAGE_SOURCE_PATTERN = /\ssrc="(?<source>[^"]+)"/u
+
 let readmePath = new URL('../readme.md', import.meta.url)
 let readme = await readFile(readmePath, 'utf8')
 
@@ -21,12 +26,8 @@ for (let match of readme.matchAll(THEMED_IMAGES_PATTERN)) {
     lightHref = '',
     darkHref = '',
   } = match.groups ?? {}
-  let lightSource = /\ssrc="(?<source>[^"]+)"/u.exec(lightImage)?.groups?.[
-    'source'
-  ]
-  let darkSource = /\ssrc="(?<source>[^"]+)"/u.exec(darkImage)?.groups?.[
-    'source'
-  ]
+  let lightSource = IMAGE_SOURCE_PATTERN.exec(lightImage)?.groups?.['source']
+  let darkSource = IMAGE_SOURCE_PATTERN.exec(darkImage)?.groups?.['source']
 
   if (!lightSource || !darkSource || !lightHref || !darkHref) {
     throw new Error('README theme images must have sources and links')

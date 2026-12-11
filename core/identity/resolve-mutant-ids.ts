@@ -23,16 +23,17 @@ export function resolveMutantIds(
   given: readonly string[],
   mutants: readonly { file: string; id: string }[],
 ): string[] {
+  let ids = new Set(mutants.map(mutant => mutant.id))
   return given.map(prefix => {
-    let exact = mutants.find(mutant => mutant.id === prefix)
-    if (exact !== undefined) {
-      return exact.id
+    if (ids.has(prefix)) {
+      return prefix
     }
     if (prefix.length < MIN_PREFIX_LENGTH) {
       throw new Error(
         `Mutant id "${prefix}" is too short: give at least ${MIN_PREFIX_LENGTH} characters.`,
       )
     }
+    // eslint-disable-next-line azat-io/no-repeated-array-search -- `--mutant` names a few ids, and a prefix needs a scan.
     let matches = mutants.filter(mutant => mutant.id.startsWith(prefix))
     if (matches.length === 0) {
       throw new Error(`Unknown mutant id "${prefix}".`)

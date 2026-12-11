@@ -40,7 +40,7 @@ interface ReturnDefault {
   value: unknown
 
   /**
-   * Text of the default.
+   * Source written in place of the returned value, such as `''` or `void 0`.
    */
   text: string
 }

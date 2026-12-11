@@ -418,6 +418,25 @@ describe('applyBatchResult', () => {
     ])
   })
 
+  it('returns every planned try of a test without facts in the result', async () => {
+    let { missing } = await apply(
+      { tests: [{ file: '/t/a.test.ts', covers: ['m1', 'm2'], id: 't1' }] },
+      [
+        { mutant: 'm1', test: 't1' },
+        { mutant: 'm2', test: 't1' },
+      ],
+      {
+        change: result => ({ ...result, tries: [] }),
+        mutants: ['m1', 'm2'],
+      },
+    )
+
+    expect(missing).toStrictEqual([
+      { mutant: 'm1', test: 't1' },
+      { mutant: 'm2', test: 't1' },
+    ])
+  })
+
   it('counts later tries of a decided mutant without changing it', async () => {
     let { state } = await apply(
       {

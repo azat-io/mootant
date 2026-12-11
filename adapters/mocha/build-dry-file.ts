@@ -17,6 +17,11 @@ import { foldTries } from './fold-tries'
 const MARKERS = ['ERROR:', 'Exception during run:']
 
 /**
+ * Line of carets that Node prints under the code that threw.
+ */
+const CARETS = /^\^+$/u
+
+/**
  * What the dry run of one test file reported.
  */
 interface DryFileReport {
@@ -222,7 +227,7 @@ function readMochaMessage(
     .split('\n')
     .map(line => line.trim())
     .filter(line => line !== '')
-  let caret = lines.findLastIndex(line => /^\^+$/u.test(line))
+  let caret = lines.findLastIndex(line => CARETS.test(line))
   let message = after === -1 ? lines.at(-1) : lines[0]
   if (caret !== -1) {
     message = lines[caret + 1]

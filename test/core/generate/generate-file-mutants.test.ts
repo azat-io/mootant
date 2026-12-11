@@ -80,7 +80,7 @@ interface BoundIdiom {
   lines: string[]
 
   /**
-   * Name of the idiom.
+   * Words that name it in the titles of the tests.
    */
   name: string
 }
@@ -128,7 +128,7 @@ interface Idiom {
   file: string
 
   /**
-   * Name of the idiom.
+   * Words that name it in the titles of the tests.
    */
   name: string
 }
@@ -172,7 +172,7 @@ interface RegexIdiom {
   file?: string
 
   /**
-   * Name of the idiom.
+   * Words that name it in the titles of the tests.
    */
   name: string
 }
@@ -200,7 +200,7 @@ interface DefaultIdiom {
   lines: string[]
 
   /**
-   * Name of the idiom.
+   * Words that name it in the titles of the tests.
    */
   name: string
 }
@@ -229,7 +229,7 @@ interface ShapeIdiom {
   lines: string[]
 
   /**
-   * Name of the idiom.
+   * Words that name it in the titles of the tests.
    */
   name: string
 }

@@ -328,9 +328,10 @@ export function createFakeAdapter(world: FakeWorld): FakeAdapter {
         : world.tests.filter(test =>
             request.files!.some(({ file }) => file === test.file),
           )
+      let specs = new Map(world.files?.map(spec => [spec.file, spec]))
       let files = [...new Set(tests.map(test => test.file))].map(
         (file): DryFile => {
-          let spec = world.files?.find(entry => entry.file === file)
+          let spec = specs.get(file)
           let covers =
             request.instrumented ?
               (spec?.loadCovers ?? []).filter(id => active.has(id))
@@ -407,8 +408,9 @@ export function createFakeAdapter(world: FakeWorld): FakeAdapter {
         tries: [],
         late: [],
       }
+      let specs = new Map(world.files?.map(spec => [spec.file, spec]))
       for (let [index, unit] of plan.units.entries()) {
-        let spec = world.files?.find(entry => entry.file === unit.file)
+        let spec = specs.get(unit.file)
         let inputs = readInputs(unit.file)
         if (inputs) {
           result.inputs?.push({ ...inputs, unit: index })
@@ -426,8 +428,9 @@ export function createFakeAdapter(world: FakeWorld): FakeAdapter {
           unit.tests.some(planned => planned.id === test.id),
         )
         let running = tests.slice(0, last + 1)
+        let byId = new Map(unit.tests.map(entry => [entry.id, entry]))
         for (let test of running) {
-          let planned = unit.tests.find(entry => entry.id === test.id)
+          let planned = byId.get(test.id)
           let mutants =
             planned === undefined ?
               [null]
@@ -458,8 +461,9 @@ export function createFakeAdapter(world: FakeWorld): FakeAdapter {
       let result = { units: plan.units.map(runIsolatedUnit) }
       let reported =
         world.onIsolated?.(result, plan, fake.calls.isolated.length) ?? result
+      let byUnit = new Map(reported.units.map(entry => [entry.unit, entry]))
       for (let unit of plan.units.keys()) {
-        let facts = reported.units.find(entry => entry.unit === unit)
+        let facts = byUnit.get(unit)
         fake.context!.onUnitEnd?.(
           facts === undefined ? { unit } : { facts, unit },
         )

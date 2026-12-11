@@ -5,6 +5,11 @@ import { createGlobPattern } from '../shared/create-glob-pattern'
 import { compareCodeUnits } from '../../core/compare-code-units'
 
 /**
+ * A character that makes a pattern of the command a glob.
+ */
+const GLOB = /[*?[{]/u
+
+/**
  * Lists the test files of a command, as Node finds them with `--test`: a file
  * as it is, wherever it is; a directory with the default globs inside it; a
  * glob against every file of the project outside `node_modules` and outside
@@ -27,7 +32,7 @@ export async function listNodeTestFiles(
       let relative = toPosix(
         path.isAbsolute(pattern) ? path.relative(root, pattern) : pattern,
       ).replace(/^(?:\.\/)+/u, '')
-      if (/[*?[{]/u.test(relative)) {
+      if (GLOB.test(relative)) {
         return { globs: [createGlobPattern(relative)], file: null }
       }
       let absolute = path.resolve(root, relative)

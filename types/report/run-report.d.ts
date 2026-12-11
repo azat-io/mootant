@@ -196,7 +196,7 @@ export interface RunReportSummary {
   totalTimeout: number
 
   /**
-   * Mutants of the report.
+   * Mutants of every status, `Ignored` included.
    */
   totalMutants: number
 

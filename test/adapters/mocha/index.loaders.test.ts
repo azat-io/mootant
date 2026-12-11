@@ -51,7 +51,7 @@ interface LoaderRun {
   units: (IsolatedFacts | null)[]
 
   /**
-   * Diagnostics of the run.
+   * Warnings and errors the run reported.
    */
   diagnostics: Diagnostic[]
 
@@ -156,10 +156,11 @@ async function runLoader(
           ...session,
           runIsolated: async plan => {
             let isolated = await session.runIsolated(plan)
+            let byUnit = new Map(
+              isolated.units.map(facts => [facts.unit, facts]),
+            )
             for (let index of plan.units.keys()) {
-              units.push(
-                isolated.units.find(facts => facts.unit === index) ?? null,
-              )
+              units.push(byUnit.get(index) ?? null)
             }
             return isolated
           },

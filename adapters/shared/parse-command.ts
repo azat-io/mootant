@@ -1,4 +1,9 @@
 /**
+ * A whitespace character, which ends a word outside quotes.
+ */
+const WHITESPACE = /\s/u
+
+/**
  * Splits a shell command line into its simple commands and their words, as a
  * POSIX shell would before running them: commands end at `&&`, `||`, `;`, `|`,
  * `&` and line breaks, but for an `&` right after an unquoted `>` or `<`, which
@@ -83,7 +88,7 @@ export function parseCommand(text: string, mark = ''): string[][] {
       word += character
     } else if ('&|;\n'.includes(character)) {
       endCommand()
-    } else if (/\s/u.test(character)) {
+    } else if (WHITESPACE.test(character)) {
       endWord()
     } else {
       let quoted = text[index + 1] === '"' || text[index + 1] === "'"

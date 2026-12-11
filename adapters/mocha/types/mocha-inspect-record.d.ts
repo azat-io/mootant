@@ -59,7 +59,7 @@ export interface MochaInspectRecord {
   setup: string[]
 
   /**
-   * Kind of the record.
+   * Tag of the one record the inspect writes.
    */
   kind: 'inspect'
 

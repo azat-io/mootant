@@ -133,6 +133,11 @@ interface DryFailures {
 const LISTED_FAILURES = 10
 
 /**
+ * A mention of snapshots in a failure, which adds a hint to update them.
+ */
+const SNAPSHOT = /snapshot/iu
+
+/**
  * Watchdog budgets of a dry run in milliseconds, on top of the test runner's
  * own timeouts that the adapter can see, which do not stop a synchronous loop:
  * an attempt of a test may take a minute plus those of the test and the hooks
@@ -622,7 +627,7 @@ function formatFailures(
   if (lines.length > LISTED_FAILURES) {
     message += `\n  and ${lines.length - LISTED_FAILURES} more`
   }
-  if (lines.some(line => /snapshot/iu.test(line))) {
+  if (lines.some(line => SNAPSHOT.test(line))) {
     message +=
       '\nSnapshots may be missing or obsolete: mootant never writes or removes them, so update them with the test runner first.'
   }

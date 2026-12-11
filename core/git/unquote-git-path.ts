@@ -14,6 +14,11 @@ const ESCAPES: Record<string, number> = {
 }
 
 /**
+ * An octal digit, which starts the three digits of an escaped byte.
+ */
+const OCTAL_DIGIT = /[0-7]/u
+
+/**
  * Reads a path git printed in double quotes, as it does for paths with control
  * characters, quotes or backslashes: C escapes and octal bytes, which together
  * form UTF-8.
@@ -35,7 +40,7 @@ export function unquoteGitPath(quoted: string): string {
       continue
     }
     let next = text[index + 1]!
-    if (/[0-7]/u.test(next)) {
+    if (OCTAL_DIGIT.test(next)) {
       bytes.push(Number.parseInt(text.slice(index + 1, index + 4), 8))
       index += 4
     } else {

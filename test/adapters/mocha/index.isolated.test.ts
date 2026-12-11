@@ -45,7 +45,7 @@ interface BasicRun {
   units: (IsolatedFacts | null)[][]
 
   /**
-   * Diagnostics of the run.
+   * Warnings and errors the run reported.
    */
   diagnostics: Diagnostic[]
 
@@ -100,6 +100,7 @@ async function runBasic(
   let listing = await listMutants({ paths: ['src'], cwd: root })
   let listed = listing.files.flatMap(file => file.mutants)
   let ids = mutants.map(description => {
+    // eslint-disable-next-line azat-io/no-repeated-array-search -- A row names a few mutants.
     let [found, ...others] = listed.filter(
       mutant =>
         [mutant.file, mutant.mutator, mutant.replacement].join(' | ') ===
@@ -120,10 +121,11 @@ async function runBasic(
           ...session,
           runIsolated: async plan => {
             let isolated = await session.runIsolated(plan)
+            let byUnit = new Map(
+              isolated.units.map(facts => [facts.unit, facts]),
+            )
             for (let [index, unit] of plan.units.entries()) {
-              units[ids.indexOf(unit.mutant)]!.push(
-                isolated.units.find(facts => facts.unit === index) ?? null,
-              )
+              units[ids.indexOf(unit.mutant)]!.push(byUnit.get(index) ?? null)
             }
             return isolated
           },
@@ -136,10 +138,9 @@ async function runBasic(
     cache: false,
     cwd: root,
   })
+  let verdicts = new Map(result.results.map(entry => [entry.mutant.id, entry]))
   return {
-    verdicts: ids.map(id =>
-      result.results.find(entry => entry.mutant.id === id)!,
-    ),
+    verdicts: ids.map(id => verdicts.get(id)!),
     diagnostics: result.diagnostics,
     units,
   }

@@ -89,7 +89,7 @@ interface FakeTest {
   type: 'test'
 
   /**
-   * Name of the test.
+   * Title given to `test`, without the titles of its blocks.
    */
   name: string
 }

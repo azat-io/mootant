@@ -71,7 +71,7 @@ export interface MutantProbe extends Probe {
   start: number
 
   /**
-   * Id of the mutant.
+   * Id by which a skip names this mutant as its justifier.
    */
   id: string
 }
@@ -108,6 +108,7 @@ export function findUnsoundSkips(
   for (let candidate of skipped) {
     let { category, label, by } = candidate
     let kills = getKillSet(original, candidate.outputs)
+    // eslint-disable-next-line azat-io/no-repeated-array-search -- A differential run checks a few dozen candidates.
     let justifiers = mutants.filter(
       mutant =>
         !by ||
@@ -115,6 +116,7 @@ export function findUnsoundSkips(
           mutant.mutator === by.mutator && mutant.start === by.start
         : mutant.id === by.id),
     )
+    // eslint-disable-next-line azat-io/no-repeated-array-search -- A differential run checks a few dozen candidates.
     let twins = skipped.filter(
       other =>
         category === 'duplicate' &&

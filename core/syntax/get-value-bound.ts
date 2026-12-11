@@ -437,22 +437,12 @@ function join(
   second: BoundEvaluation,
   numbers: JoinedNumbers,
 ): BoundEvaluation {
-  let { reasons } = first
-  let more = first.more || second.more
-  for (let reason of second.reasons) {
-    if (reasons.includes(reason)) {
-      continue
-    }
-    if (reasons.length === MAX_CLAUSES) {
-      more = true
-    } else {
-      reasons = [...reasons, reason]
-    }
-  }
+  let added = second.reasons.filter(reason => !first.reasons.includes(reason))
+  let kept = added.slice(0, MAX_CLAUSES - first.reasons.length)
   return {
+    reasons: kept.length === 0 ? first.reasons : [...first.reasons, ...kept],
+    more: first.more || second.more || kept.length < added.length,
     height: Math.max(first.height, second.height) + 1,
-    reasons,
-    more,
     ...numbers,
   }
 }

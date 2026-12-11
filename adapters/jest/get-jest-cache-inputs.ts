@@ -13,6 +13,7 @@ import { VERDICT_VARIABLE_PATTERN } from '../shared/verdict-variable-pattern'
 import { compareCodeUnits } from '../../core/compare-code-units'
 import { listJestConfigPaths } from './list-jest-config-paths'
 import { listJestConfigFiles } from './list-jest-config-files'
+import { PACKAGES_PATTERN } from '../shared/packages-pattern'
 import { hashEnvironment } from '../shared/hash-environment'
 import { isTransformInput } from './is-transform-input'
 import { replaceRoot } from '../shared/replace-root'
@@ -107,8 +108,7 @@ export function getJestCacheInputs(input: {
     ...[...input.transforms].filter(file => isTransformInput(file)),
     ...ready.loaded.filter(
       file =>
-        !/[/\\]node_modules[/\\]/u.test(file) &&
-        !file.startsWith(`${input.directory}/`),
+        !PACKAGES_PATTERN.test(file) && !file.startsWith(`${input.directory}/`),
     ),
   ])
   let settings = {

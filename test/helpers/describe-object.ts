@@ -1,4 +1,9 @@
 /**
+ * A property key that is an array index.
+ */
+const INDEX_KEY = /^(?:0|[1-9]\d*)$/u
+
+/**
  * Writes an object as canonical text, describing its parts with a callback.
  *
  * @param item - Object to write.
@@ -25,7 +30,7 @@ export function describeObject(
       Object.entries(Object.getOwnPropertyDescriptors(item)).filter(
         ([key]) =>
           key !== 'length' &&
-          (!/^(?:0|[1-9]\d*)$/u.test(key) || Number(key) >= item.length),
+          (!INDEX_KEY.test(key) || Number(key) >= item.length),
       ),
       path,
       describe,

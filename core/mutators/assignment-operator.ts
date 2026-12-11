@@ -333,12 +333,13 @@ function getTargetText(
   sourceCode: SourceCode,
 ): string {
   let { comments, text } = sourceCode
+  let commentEnds = new Map(comments.map(({ start, end }) => [start, end]))
   let operatorStart = sourceCode.getOperatorRange(node).start
   let closing = ''
   for (let offset = node.left.end; offset < operatorStart; offset++) {
-    let comment = comments.find(({ start }) => start === offset)
-    if (comment) {
-      offset = comment.end - 1
+    let commentEnd = commentEnds.get(offset)
+    if (commentEnd !== undefined) {
+      offset = commentEnd - 1
     } else if (text[offset] === ')') {
       closing += ')'
     }

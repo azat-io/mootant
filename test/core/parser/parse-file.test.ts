@@ -223,7 +223,7 @@ describe('parseFile', () => {
             "A 'return' statement can only be used within a function body.",
           line: 1,
         },
-        { message: 'Expected `)` but found `EOF`', line: 2 },
+        { message: 'Expected `,` or `)` but found `EOF`', line: 2 },
       ],
       kind: 'failed',
     })
@@ -339,7 +339,7 @@ describe('parseFile', () => {
     expect(outcome).toStrictEqual({
       diagnostics: [
         {
-          message: 'Expected `)` but found `EOF`',
+          message: 'Expected `,` or `)` but found `EOF`',
           code: 'parse-error',
           severity: 'error',
           file: 'src/a.ts',
@@ -393,7 +393,7 @@ describe('parseFile', () => {
     expect(parseFile('src/a.ts', 'let a = (1')).toStrictEqual({
       diagnostics: [
         {
-          message: 'Expected `)` but found `EOF`',
+          message: 'Expected `,` or `)` but found `EOF`',
           code: 'parse-error',
           severity: 'error',
           file: 'src/a.ts',

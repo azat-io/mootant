@@ -35,7 +35,7 @@ const STOPPED: WorkerResponse = { [RESPONSE_FLAG]: true, type: 'stopped' }
  */
 interface Spare {
   /**
-   * The worker.
+   * Vitest's own pool worker, handed to the task that takes the spare.
    */
   worker: ForksPoolWorker
 

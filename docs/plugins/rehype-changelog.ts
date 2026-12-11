@@ -21,6 +21,21 @@ const CHANGELOG_PATH = fileURLToPath(
 const COMMIT_PATTERN = /\/commit\/[\da-f]+(?:$|[#?])/iu
 
 /**
+ * Link text that is a bare commit hash, shown as code.
+ */
+const COMMIT_HASH_PATTERN = /^[\da-f]{7,40}$/iu
+
+/**
+ * Opening parenthesis at the end of the text before a commit link.
+ */
+const OPENING_PARENTHESIS_PATTERN = /\(\s*$/u
+
+/**
+ * Closing parenthesis at the start of the text after a commit link.
+ */
+const CLOSING_PARENTHESIS_PATTERN = /^\s*\)/u
+
+/**
  * Categories with a distinct presentation; other headings remain intact.
  */
 let categories = new Map([
@@ -177,7 +192,7 @@ function markCommits(node: HastNode): void {
       setClass(child, 'release-commit')
       let hash = getText(child)
       child.properties!['ariaLabel'] = `View commit ${hash}`
-      if (/^[\da-f]{7,40}$/iu.test(hash.trim())) {
+      if (COMMIT_HASH_PATTERN.test(hash.trim())) {
         child.children = [
           {
             children: [{ type: 'text', value: hash }],
@@ -190,12 +205,12 @@ function markCommits(node: HastNode): void {
       let after = children[index + 1]
       if (
         before?.type === 'text' &&
-        /\(\s*$/u.test(before.value ?? '') &&
+        OPENING_PARENTHESIS_PATTERN.test(before.value ?? '') &&
         after?.type === 'text' &&
-        /^\s*\)/u.test(after.value ?? '')
+        CLOSING_PARENTHESIS_PATTERN.test(after.value ?? '')
       ) {
-        before.value = before.value?.replace(/\(\s*$/u, '')
-        after.value = after.value?.replace(/^\s*\)/u, '')
+        before.value = before.value?.replace(OPENING_PARENTHESIS_PATTERN, '')
+        after.value = after.value?.replace(CLOSING_PARENTHESIS_PATTERN, '')
       }
     } else {
       markCommits(child)

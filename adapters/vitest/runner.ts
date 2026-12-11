@@ -88,7 +88,7 @@ interface CurrentTry {
   strays: VitestStray[]
 
   /**
-   * Test of the try.
+   * Vitest's task of the test the try runs.
    */
   test: RunnerTestCase
 
@@ -155,7 +155,7 @@ interface TestRecord {
   tries: VitestTryFacts[]
 
   /**
-   * Test of the record.
+   * Vitest's task of the test that started.
    */
   test: RunnerTestCase
 

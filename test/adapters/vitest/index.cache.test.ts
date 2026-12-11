@@ -699,12 +699,15 @@ describe('vitestAdapter', () => {
       first.result.results.map(summarizeCachedVerdict),
     )
     expect(second.result.runs).toStrictEqual({ dry: 1 })
+    let isolatedResults = new Map(
+      isolated.result.results.map(entry => [entry.mutant.id, entry]),
+    )
     for (let kill of batchKills) {
-      expect(
-        isolated.result.results.find(
-          entry => entry.mutant.id === kill.mutant.id,
-        ),
-      ).toMatchObject({ path: 'isolated', status: 'Killed', cached: false })
+      expect(isolatedResults.get(kill.mutant.id)).toMatchObject({
+        path: 'isolated',
+        status: 'Killed',
+        cached: false,
+      })
     }
     let survivors = isolated.result.results.filter(
       entry => entry.status === 'Survived',

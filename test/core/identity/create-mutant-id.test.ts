@@ -14,6 +14,21 @@ const BASE = {
   scope: 'add',
 }
 
+/**
+ * Twelve digits and lowercase letters, the shape of every id.
+ */
+const ID_SHAPE = /^[\da-z]{12}$/u
+
+/**
+ * Letters `i` and `l`, which the alphabet of ids leaves out.
+ */
+const LETTERS_IL = /[il]/u
+
+/**
+ * Letters `o` and `u`, which the alphabet of ids leaves out.
+ */
+const LETTERS_OU = /[ou]/u
+
 describe('createMutantId', () => {
   it.each([
     // spell-checker: disable-next-line
@@ -51,8 +66,10 @@ describe('createMutantId', () => {
       createMutantId({ ...BASE, occurrence }),
     )
 
-    expect(ids.every(id => /^[\da-z]{12}$/u.test(id))).toBe(true)
-    expect(ids.some(id => /[il]/u.test(id) || /[ou]/u.test(id))).toBe(false)
+    expect(ids.every(id => ID_SHAPE.test(id))).toBe(true)
+    expect(ids.some(id => LETTERS_IL.test(id) || LETTERS_OU.test(id))).toBe(
+      false,
+    )
     let unique = new Set(ids)
 
     expect(unique.size).toBe(200)

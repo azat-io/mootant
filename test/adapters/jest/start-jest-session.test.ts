@@ -71,6 +71,11 @@ vi.mock(
 )
 
 /**
+ * Variables that must not reach a fixture's Jest.
+ */
+const CLEARED_VARIABLES = /^(?:NODE_OPTIONS$|NODE_PATH$|TEST$|VITEST)/u
+
+/**
  * Directories of the current test, removed after it.
  */
 let directories: string[] = []
@@ -166,7 +171,7 @@ function readHostPid(): number {
 describe('startJestSession', { timeout: 60_000 }, () => {
   beforeEach(() => {
     for (let name of Object.keys(process.env)) {
-      if (/^(?:NODE_OPTIONS$|NODE_PATH$|TEST$|VITEST)/u.test(name)) {
+      if (CLEARED_VARIABLES.test(name)) {
         vi.stubEnv(name, undefined)
       }
     }

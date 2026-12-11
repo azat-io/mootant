@@ -27,7 +27,7 @@ interface WatchedUnit {
   deadline(records: readonly JestTimedRecord[], sent: number): number
 
   /**
-   * The unit.
+   * Test file, mutant and out file sent to the worker.
    */
   unit: JestUnit
 }

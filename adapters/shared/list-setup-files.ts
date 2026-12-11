@@ -10,6 +10,12 @@ import { LOADER_FLAGS } from './loader-flags'
 const GLOBAL_SETUP_FLAGS = new Set(['--test-global-setup'])
 
 /**
+ * A `/`, `./` or `../` at the start of a specifier, with either separator,
+ * which makes it a path rather than a package name.
+ */
+const PATH_START = /^\.{0,2}[/\\]/u
+
+/**
  * Lists the project files Node flags load before the test file or around the
  * run: the modules of `--import`, `--require` and loaders and the file of
  * `--test-global-setup`, when given as a path or a `file:` URL rather than a
@@ -31,7 +37,7 @@ export function listSetupFiles(
     if (specifier.startsWith('file:')) {
       return [fileURLToPath(specifier)]
     }
-    return /^\.{0,2}[/\\]/u.test(specifier) || path.isAbsolute(specifier) ?
+    return PATH_START.test(specifier) || path.isAbsolute(specifier) ?
         [path.resolve(root, specifier)]
       : []
   })

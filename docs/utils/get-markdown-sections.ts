@@ -41,7 +41,7 @@ interface MarkdownPage {
   description: string
 
   /**
-   * Title of the page.
+   * Heading of its Markdown and the link text in `llms.txt`.
    */
   title: string
 

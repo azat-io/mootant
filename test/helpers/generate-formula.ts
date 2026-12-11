@@ -78,7 +78,7 @@ export type Formula =
       kind: 'name'
 
       /**
-       * The name.
+       * Variable read.
        */
       name: string
     }

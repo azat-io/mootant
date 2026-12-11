@@ -12,6 +12,11 @@ import { resolveMocha } from '../../../../adapters/mocha/resolve-mocha'
 /* Cspell:words mocharc */
 
 /**
+ * Line of Mocha's debug output that gives the command of the child it forks.
+ */
+const FORK_COMMAND = /forking child process via command: (?<command>.*)\n/u
+
+/**
  * Working directory of the test process, which each test moves to its project.
  */
 let cwd = process.cwd()
@@ -247,7 +252,7 @@ describe('inspectOptions', () => {
       ]
       let spawned = runs.map(
         argv =>
-          /forking child process via command: (?<command>.*)\n/u.exec(
+          FORK_COMMAND.exec(
             spawnSync(
               process.execPath,
               [path.join(root, 'node_modules/mocha/bin/mocha.js'), ...argv],

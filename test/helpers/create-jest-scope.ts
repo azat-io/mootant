@@ -15,6 +15,11 @@ import { createJestProject } from './create-jest-project'
 import { jestAdapter } from '../../adapters/jest/index'
 
 /**
+ * Variables that must not reach a fixture's Jest (`clearVariables`).
+ */
+const CLEARED_VARIABLES = /^(?:NODE_OPTIONS$|NODE_PATH$|TEST$|VITEST)/u
+
+/**
  * What a test file of the Jest adapter uses to copy fixtures and start sessions
  * in a test, and to clean up after it.
  */
@@ -83,7 +88,7 @@ interface StartedSession {
   output: { file: string | null; text: string }[]
 
   /**
-   * The session.
+   * Adapter session the test drives.
    */
   session: AdapterSession
 
@@ -172,7 +177,7 @@ export function createJestScope(): JestScope {
    */
   function clearVariables(): void {
     for (let name of Object.keys(process.env)) {
-      if (/^(?:NODE_OPTIONS$|NODE_PATH$|TEST$|VITEST)/u.test(name)) {
+      if (CLEARED_VARIABLES.test(name)) {
         vi.stubEnv(name, undefined)
       }
     }

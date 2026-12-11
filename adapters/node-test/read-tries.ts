@@ -19,7 +19,7 @@ interface ReadTry {
   expected: boolean
 
   /**
-   * Facts of the try.
+   * Outcome, duration and hits of the try, for the core to classify.
    */
   facts: TryFacts
 

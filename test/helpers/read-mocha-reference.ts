@@ -20,6 +20,27 @@ const CONFIG_FILES = [
 ]
 
 /**
+ * A leading `NAME=value` word of the command, which sets a variable.
+ */
+const ASSIGNMENT = /^\w+=/u
+
+/**
+ * The line of the top-level `spec` key of a YAML config.
+ */
+const SPEC_KEY = /^spec\s*:/u
+
+/**
+ * A line that belongs to the key above it in a YAML config: indented, a list
+ * item or empty.
+ */
+const NESTED_LINE = /^(?:\s|-|$)/u
+
+/**
+ * A YAML line that holds no value: blank or a comment.
+ */
+const EMPTY_LINE = /^\s*(?:#.*)?$/u
+
+/**
  * What plain runs of Mocha on one test file of a project take.
  */
 interface MochaReference {
@@ -67,7 +88,7 @@ export async function readMochaReference(
   let command = options.command ?? manifest.scripts?.['test'] ?? 'mocha'
   let words = command.split(/\s+/u).filter(Boolean)
   let env: Record<string, string> = {}
-  while (/^\w+=/u.test(words[0] ?? '')) {
+  while (ASSIGNMENT.test(words[0] ?? '')) {
     let [name, ...value] = words.shift()!.split('=')
     env[name!] = value.join('=')
   }
@@ -129,18 +150,16 @@ async function removeConfigSpec(
     )
   } else if (['.yaml', '.yml'].includes(extension)) {
     let lines = (await readFile(file, 'utf8')).split('\n')
-    let start = lines.findIndex(line => /^spec\s*:/u.test(line))
+    let start = lines.findIndex(line => SPEC_KEY.test(line))
     if (start >= 0) {
       let end = start + 1
-      while (end < lines.length && /^(?:\s|-|$)/u.test(lines[end]!)) {
+      while (end < lines.length && NESTED_LINE.test(lines[end]!)) {
         end += 1
       }
       lines.splice(start, end - start)
       await writeFile(
         file,
-        lines.every(line => /^\s*(?:#.*)?$/u.test(line)) ? '{}\n' : (
-          lines.join('\n')
-        ),
+        lines.every(line => EMPTY_LINE.test(line)) ? '{}\n' : lines.join('\n'),
       )
     }
   } else {

@@ -20,12 +20,12 @@ interface SnippetRules {
   diagnostics: Diagnostic[]
 
   /**
-   * Rules of the snippet.
+   * Ignore rules the directives of the snippet make.
    */
   rules: IgnoreRule[]
 
   /**
-   * Parsed snippet.
+   * Tree, comments and text of the snippet as it parsed.
    */
   parsed: ParsedFile
 }

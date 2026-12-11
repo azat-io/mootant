@@ -7,6 +7,7 @@ import type { VmSide } from '../types/vm-side'
 import { compareCodeUnits } from '../../../core/compare-code-units'
 import { trackFileInputs } from '../../shared/track-file-inputs'
 import { getErrorMessage } from '../../shared/get-error-message'
+import { PACKAGES_PATTERN } from '../../shared/packages-pattern'
 import { installExitGuards } from './install-exit-guards'
 import { wrapProjectConfig } from './wrap-project-config'
 import { readErrorFacts } from './read-error-facts'
@@ -216,9 +217,7 @@ export async function runUnit(
     reads: [
       ...new Set([
         ...files.filter(read => direct.has(read)),
-        ...[...channel.loads].filter(entry =>
-          /[/\\]node_modules[/\\]/u.test(entry),
-        ),
+        ...[...channel.loads].filter(entry => PACKAGES_PATTERN.test(entry)),
       ]),
     ].toSorted(compareCodeUnits),
     consoleOutput:

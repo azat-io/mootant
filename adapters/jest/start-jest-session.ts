@@ -131,10 +131,9 @@ export async function startJestSession(
     projects: listed.projects,
     ready: host.ready,
   })
+  let byId = new Map(projects.map(project => [project.config.id, project]))
   let typeChecked = host.ready.tests.some(test => {
-    let { transform } = projects.find(
-      project => project.config.id === test.project,
-    )!.config
+    let { transform } = byId.get(test.project)!.config
     let entry = transform.find(([pattern]) => {
       let matcher = new RegExp(pattern)
       return matcher.test(test.path)

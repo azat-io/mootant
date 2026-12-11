@@ -6,6 +6,12 @@ import { findTsconfigProperty } from './find-tsconfig-property'
 import { parseTsconfig } from './parse-tsconfig'
 
 /**
+ * A `.` or `..` alone or before a separator: the start of a path from the
+ * extending file.
+ */
+const RELATIVE_PATH = /^\.{1,2}(?:[/\\]|$)/u
+
+/**
  * Lists the configuration files a `tsconfig.json` file extends, directly: those
  * given by a path, and those of packages, in a workspace or in `node_modules`.
  * Files that cannot be read or parsed (`parseTsconfig`) are left out.
@@ -25,7 +31,7 @@ export function readTsconfigExtends(file: string): string[] {
   let files: string[] = []
   for (let specifier of specifiers) {
     let resolved =
-      /^\.{1,2}(?:[/\\]|$)/u.test(specifier) || path.isAbsolute(specifier) ?
+      RELATIVE_PATH.test(specifier) || path.isAbsolute(specifier) ?
         [path.resolve(directory, specifier)]
       : resolvePackage(file, specifier)
     let found = resolved

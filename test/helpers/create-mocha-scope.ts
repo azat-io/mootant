@@ -12,6 +12,12 @@ import { createMochaProject } from './create-mocha-project'
 import { mochaAdapter } from '../../adapters/mocha/index'
 
 /**
+ * Variables that must not reach a fixture's Mocha (`clearVariables`).
+ */
+const CLEARED_VARIABLES =
+  /^(?:CI|FORCE_COLOR|MOCHA_OPTIONS|NODE_OPTIONS|NODE_PATH|TEST)$|^VITEST/u
+
+/**
  * What a test file of the Mocha adapter uses to copy fixtures and start
  * sessions in a test, and to clean up after it.
  */
@@ -70,7 +76,7 @@ interface StartedSession {
   output: { file: string | null; text: string }[]
 
   /**
-   * The session.
+   * Adapter session the test drives.
    */
   session: AdapterSession
 
@@ -167,11 +173,7 @@ export function createMochaScope(): MochaScope {
    */
   function clearVariables(): void {
     for (let name of Object.keys(process.env)) {
-      if (
-        /^(?:CI|FORCE_COLOR|MOCHA_OPTIONS|NODE_OPTIONS|NODE_PATH|TEST)$|^VITEST/u.test(
-          name,
-        )
-      ) {
+      if (CLEARED_VARIABLES.test(name)) {
         vi.stubEnv(name, undefined)
       }
     }

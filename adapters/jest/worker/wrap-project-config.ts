@@ -1,5 +1,7 @@
 import type { WorkerProject } from '../types/worker-project'
 
+import { PACKAGES_PATTERN } from '../../shared/packages-pattern'
+
 /**
  * Pattern of the last transformer entry, which matches every file. Not `^`:
  * Jest keeps loaded transformers under pattern and path, all entries here have
@@ -38,17 +40,6 @@ export function wrapProjectConfig(
   let escaped = directory.replaceAll(/[$()*+.?[\\\]^{|}]/gu, String.raw`\$&`)
   return {
     ...config,
-    setupFiles: [
-      `${directory}/vm-setup.cjs`,
-      ...config.setupFiles,
-      ...((
-        [config.testEnvironment, config.testRunner].some(
-          file => !/[/\\]node_modules[/\\]/u.test(file),
-        )
-      ) ?
-        [`${directory}/vm-setup-end.cjs`]
-      : []),
-    ],
     transform: [
       ...config.transform.map(
         ([pattern, real, realConfig]): [string, string, unknown] => [
@@ -58,6 +49,17 @@ export function wrapProjectConfig(
         ],
       ),
       [CATCH_ALL_PATTERN, transformer, { real: null, plan }],
+    ],
+    setupFiles: [
+      `${directory}/vm-setup.cjs`,
+      ...config.setupFiles,
+      ...((
+        [config.testEnvironment, config.testRunner].some(
+          file => !PACKAGES_PATTERN.test(file),
+        )
+      ) ?
+        [`${directory}/vm-setup-end.cjs`]
+      : []),
     ],
     transformIgnorePatterns: [
       `^${escaped}/`,

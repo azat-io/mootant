@@ -1,4 +1,9 @@
 /**
+ * A digit or `;`, the characters of the parameters of an escape sequence.
+ */
+const PARAMETER = /[\d;]/u
+
+/**
  * Remove ANSI escape codes from a string.
  *
  * @param string - String with potential ANSI codes.
@@ -21,7 +26,7 @@ export function stripAnsi(string: string): string {
         if (char === 'm') {
           break
         }
-        if (!/[\d;]/u.test(char)) {
+        if (!PARAMETER.test(char)) {
           result += `${String.fromCharCode(0x1b)}[${string.slice(i - 1, i)}`
           break
         }

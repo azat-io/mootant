@@ -30,8 +30,9 @@ export function getBatchUnitCost(
   let last = siblings.indexOf(unit.tests.at(-1)!.id)
   let cost = analysis.loads.get(key)?.duration ?? 0
   let running = siblings.slice(0, last + 1)
+  let byId = new Map(unit.tests.map(test => [test.id, test]))
   for (let id of running) {
-    let test = unit.tests.find(entry => entry.id === id)
+    let test = byId.get(id)
     let tries = test === undefined ? 1 : 2 * test.mutants.length + 1
     cost += analysis.baselines.get(id)!.duration * tries
   }

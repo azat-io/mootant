@@ -1,4 +1,5 @@
 import type {
+  ObjectMethodProperty,
   ObjectPropertyKind,
   ObjectExpression,
   ObjectProperty,
@@ -172,7 +173,9 @@ function getOptionsOwner(
  * @param property - Property of the object.
  * @returns The key, or null for a key that is not known.
  */
-function getStaticKey(property: ObjectProperty): string | null {
+function getStaticKey(
+  property: ObjectMethodProperty | ObjectProperty,
+): string | null {
   let { key } = property
   if (!property.computed && key.type === 'Identifier') {
     return key.name

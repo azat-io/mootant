@@ -19,6 +19,12 @@ vi.mock(import('oxc-parser'), async importOriginal => {
 const BYTE_ORDER_MARK = String.fromCodePoint(0xfe_ff)
 
 /**
+ * Descriptions of statements and of the program, left out of the hosts the test
+ * compares.
+ */
+const LEFT_OUT_HOSTS = /^(?:BlockStatement|ExpressionStatement|Program) /u
+
+/**
  * Finds the template code of a text: every run between `{` and `}` that starts
  * with a marker, `?` for a condition, `=` for a declaration, `!` for a handler,
  * `@` for a Vue event handler and `:` for a value.
@@ -182,9 +188,7 @@ describe('parseTemplateExpressions', () => {
     )
     let { handlers, parsed, hosts } = getParsed(outcome)
     let kept = describeNodes(parsed.program, parsed.text, hosts).filter(
-      node =>
-        node.endsWith('(host)') &&
-        !/^(?:BlockStatement|ExpressionStatement|Program) /u.test(node),
+      node => node.endsWith('(host)') && !LEFT_OUT_HOSTS.test(node),
     )
 
     expect(kept).toStrictEqual([

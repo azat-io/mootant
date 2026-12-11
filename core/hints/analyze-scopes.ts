@@ -19,6 +19,12 @@ import { walkTree } from '../tree/walk-tree'
  */
 interface Analysis {
   /**
+   * Bodies of ambient namespace, module and global declarations, which run no
+   * code.
+   */
+  ambientBodies: Set<undefined | Node>
+
+  /**
    * Nodes that declare type parameters, by parameter name.
    */
   typeParameters: Map<string, Node[]>
@@ -32,12 +38,6 @@ interface Analysis {
    * Bodies of functions, which open a scope below the scope of the parameters.
    */
   functionBodies: Set<Node | null>
-
-  /**
-   * Bodies of ambient namespace, module and global declarations, which run no
-   * code.
-   */
-  ambientBodies: Set<Node | null>
 
   /**
    * Same-file type declaration of every resolved type name.

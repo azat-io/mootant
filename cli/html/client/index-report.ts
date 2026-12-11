@@ -52,6 +52,7 @@ export function indexReport(report: HtmlReport): ReportIndex {
       index,
     }
   })
+  let mutatorMutants = report.mutators.map((): IndexedMutant[] => [])
   let mutants = report.mutants.map((mutant, index): IndexedMutant => {
     let file = files[mutant.file]!
     let indexed: IndexedMutant = {
@@ -60,8 +61,10 @@ export function indexReport(report: HtmlReport): ReportIndex {
       index,
     }
     file.mutants.push(indexed)
+    mutatorMutants[mutant.mutator]!.push(indexed)
     return indexed
   })
+  let mutatorSkips = report.mutators.map(() => 0)
   for (let entry of report.skipped) {
     let file = files[entry.file]!
     file.skipped.push({
@@ -69,6 +72,7 @@ export function indexReport(report: HtmlReport): ReportIndex {
       ...locateEntry(entry, file),
       index: file.skipped.length,
     })
+    mutatorSkips[entry.mutator]! += 1
   }
   for (let file of files) {
     file.counts = countStatuses(file.mutants)
@@ -84,13 +88,11 @@ export function indexReport(report: HtmlReport): ReportIndex {
       first.path.localeCompare(second.path),
   )
   let mutators = report.mutators.map((mutator, index): IndexedMutator => {
-    let counts = countStatuses(
-      mutants.filter(mutant => mutant.mutator === index),
-    )
+    let counts = countStatuses(mutatorMutants[index]!)
     return {
       ...mutator,
-      skipped: report.skipped.filter(entry => entry.mutator === index).length,
       score: computeScore(counts).total,
+      skipped: mutatorSkips[index]!,
       counts,
     }
   })
