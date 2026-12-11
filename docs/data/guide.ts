@@ -12,6 +12,6 @@ export const PRESET_STATS = [
  */
 export const REPORT_PREVIEW = {
   description:
-    'Overview page of the report of a sample shop: mutation score 67.35%, 99 mutants in 8 files, 21 of them survived.',
+    'Overview page of the report of a sample shop: mutation score, mutants in its files and how many of them survived.',
   action: 'View the demo report',
 }

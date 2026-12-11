@@ -166,6 +166,9 @@ importers:
       netlify-cli:
         specifier: ^27.20.1
         version: 27.20.1(@types/node@26.6.6)(bare-buffer@3.7.3)(picomatch@4.0.7)(supports-color@8.1.1)(unstorage@1.17.6(@netlify/blobs@11.1.10(supports-color@8.1.1)))
+      playwright-core:
+        specifier: ^1.65.2
+        version: 1.65.2
       postcss-html:
         specifier: ^2.0.1
         version: 2.0.1(postcss@8.5.33)
@@ -8273,6 +8276,11 @@ packages:
 
   pkg-types@2.4.0:
     resolution: {integrity: sha512-07Fys7iVx0X6TcviMOgogM1Lk33ZyqOezMnU79S+kffWqwolG/5W9V8EgQSeYCIfFTYVgssRbnH630Oa2+soBA==}
+
+  playwright-core@1.65.2:
+    resolution: {integrity: sha512-aHu9F46Mx5ha9iiB+VLZMUUtex3PBw4am9MHptc0IXaJhz++6YXsH96eEyThwCwMkIUiB8TdZcwXqnb3xKDzmA==}
+    engines: {node: '>=20'}
+    hasBin: true
 
   pluralize@8.0.0:
     resolution: {integrity: sha512-Nc3IT5yHzflTfbjgqWcCPpo7DaKy4FnpB0l/zCAW0Tc7jxAiuqSxHasntB3D7887LSrA93kDJ9IXovxJYxyLCA==}
@@ -20050,6 +20058,8 @@ snapshots:
       confbox: 0.3.2
       exsolve: 1.2.0
       pathe: 2.0.3
+
+  playwright-core@1.65.2: {}
 
   pluralize@8.0.0: {}
 
