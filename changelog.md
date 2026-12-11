@@ -1,5 +1,50 @@
 # Changelog
 
+## v0.4.0
+
+[compare changes](https://github.com/mootantjs/mootant/compare/v0.3.0...v0.4.0)
+
+### 🚀 Features
+
+- Add favicon to html report
+  ([3d54fa2](https://github.com/mootantjs/mootant/commit/3d54fa2))
+- Add mocha adapter
+  ([3bdd97b](https://github.com/mootantjs/mootant/commit/3bdd97b))
+
+### 🏎 Performance Improvements
+
+- Count printable ascii width without grapheme splitting
+  ([0612a49](https://github.com/mootantjs/mootant/commit/0612a49))
+
+### 🐞 Bug Fixes
+
+- Run vitest projects with own vite servers
+  ([e16a549](https://github.com/mootantjs/mootant/commit/e16a549))
+- Move project output to stderr in json mode
+  ([a7901fb](https://github.com/mootantjs/mootant/commit/a7901fb))
+- Start node test runs when preloads print
+  ([7f195ed](https://github.com/mootantjs/mootant/commit/7f195ed))
+- Keep only the end of node probe output
+  ([8bf58fe](https://github.com/mootantjs/mootant/commit/8bf58fe))
+- State the real time limit of hung node tests
+  ([d2d3d2d](https://github.com/mootantjs/mootant/commit/d2d3d2d))
+- Keep cached verdicts across ci runs
+  ([bb95a55](https://github.com/mootantjs/mootant/commit/bb95a55))
+- Run node tests under yarn plug'n'play
+  ([92a0bc3](https://github.com/mootantjs/mootant/commit/92a0bc3))
+- Rerun units whose test file failed to load
+  ([609426f](https://github.com/mootantjs/mootant/commit/609426f))
+- Keep table columns readable on phones
+  ([3a52103](https://github.com/mootantjs/mootant/commit/3a52103))
+- Align html report with docs design
+  ([2019aca](https://github.com/mootantjs/mootant/commit/2019aca))
+- Polish report layout, focus styles and controls
+  ([1994ff0](https://github.com/mootantjs/mootant/commit/1994ff0))
+
+### ❤️ Contributors
+
+- Azat S. ([@azat-io](https://github.com/azat-io))
+
 ## v0.3.0
 
 [compare changes](https://github.com/mootantjs/mootant/compare/v0.2.0...v0.3.0)
