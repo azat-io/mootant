@@ -75,6 +75,16 @@ jobs:
       - name: Build Docs
         run: pnpm run docs:build
 
+      - name: Upload Docs
+        if: github.event_name == 'workflow_run'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: docs
+          path: dist
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 1
+
       - name: Report Status
         if: github.event_name == 'workflow_run'
         env:
@@ -182,9 +192,12 @@ jobs:
         if: steps.release.outputs.published == 'true'
         uses: ./.github/actions/install-dependencies
 
-      - name: Build Docs
+      - name: Download Docs
         if: steps.release.outputs.published == 'true'
-        run: pnpm run docs:build
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: docs
+          path: dist
 
       - name: Check Latest Commit
         id: latest
