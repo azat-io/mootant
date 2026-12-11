@@ -217,6 +217,24 @@ describe('getJestCacheInputs', () => {
     expect(settings.nodeOptions).toBeNull()
   })
 
+  it('keeps NODE_ICU_DATA, NODE_PATH and NODE_PRESERVE_SYMLINKS among the variables, as Node reads them before any module', () => {
+    let env = {
+      NODE_PRESERVE_SYMLINKS: '1',
+      NODE_ICU_DATA: '/p/icu',
+      NODE_PATH: '/p/lib',
+    }
+    let hashes = hashEnvironment(env)
+    let settings = getJestCacheInputs(
+      createInput({ ready: { ...createInput().ready, env } }),
+    ).settings as { variables: [string, string][] }
+
+    expect(settings.variables).toStrictEqual([
+      ['NODE_ICU_DATA', hashes['NODE_ICU_DATA']],
+      ['NODE_PATH', hashes['NODE_PATH']],
+      ['NODE_PRESERVE_SYMLINKS', hashes['NODE_PRESERVE_SYMLINKS']],
+    ])
+  })
+
   it('takes the root out of strings at any depth, and leaves other strings as they are', () => {
     let settings = getJestCacheInputs(
       createInput({

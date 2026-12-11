@@ -3,20 +3,18 @@ import { INSTALL_COMMAND, SKILL_COMMAND } from './commands'
 import IconFilter from '../icons/filter.svg'
 import IconShield from '../icons/shield.svg'
 import IconPuzzle from '../icons/puzzle.svg'
-import IconNodejs from '../icons/nodejs.svg'
-import IconVitest from '../icons/vitest.svg'
+import { RUNNERS } from './requirements'
 import IconHook from '../icons/hook.svg'
 import IconBolt from '../icons/bolt.svg'
-import IconJest from '../icons/jest.svg'
 
 /**
  * Text of the first screen of the home page.
  */
 export const HERO = {
   description:
-    'Mootant makes small changes to your code and runs your tests. Surviving mutants show changes they missed. Review them for missing cases or assertions, or ask your agent to help with the Mootant skill.',
+    'Mootant makes small changes to your code and checks whether your tests catch them. Every change that slips through is a missing case or a weak assertion. Fix them yourself or hand them to your AI agent.',
   slogan: 'Mutation testing for JavaScript and\u{A0}TypeScript',
-  title: 'Find the tests that test nothing.',
+  title: 'Your tests pass. But do they work?',
   install: INSTALL_COMMAND,
 }
 
@@ -99,7 +97,7 @@ export const WHY = {
     },
     {
       description:
-        'Use your existing Vitest, Jest or Node Test setup. JavaScript and TypeScript work with all three, Vue and Svelte with Vitest.',
+        'Use your existing Vitest, Jest, Mocha or Node Test setup. JavaScript and TypeScript work with all four, Vue and Svelte with Vitest.',
       title: 'Fits your stack',
       icon: IconPuzzle,
     },
@@ -164,23 +162,6 @@ export const COMPATIBILITY = {
     tip: 'Add `--html` to a run to write the same report for your project.',
     title: 'See what survives',
   },
-  runners: [
-    {
-      icon: IconVitest,
-      title: 'Vitest',
-      text: '^5.0.0',
-    },
-    {
-      text: '^29.7.0 || ^30.0.0',
-      icon: IconJest,
-      title: 'Jest',
-    },
-    {
-      text: '^20.19.0 || >=22.12.0',
-      title: 'Node Test',
-      icon: IconNodejs,
-    },
-  ],
   /**
    * Extensions of the files Mootant mutates: JavaScript, then TypeScript in the
    * same order, then Vue and Svelte components.
@@ -198,4 +179,5 @@ export const COMPATIBILITY = {
     '.svelte',
   ],
   title: 'Works with your stack',
+  runners: RUNNERS,
 }

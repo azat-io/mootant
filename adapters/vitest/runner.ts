@@ -202,7 +202,7 @@ let readDate = Date.now.bind(Date)
  * a control try without a mutant before and after every mutant try. In an
  * isolated run it claims one unit and keeps its mutant active from the start of
  * loading through the whole file, its teardown included; once a try fails after
- * the mutant was reached, which kills the mutant whatever runs next, the tests
+ * the mutant was reached, which decides the unit whatever runs next, the tests
  * and suites that have not started are skipped, while hooks of started suites,
  * the cleanup of fixtures and the teardown still run. A unit ends only after
  * the worker's teardown: Vitest cleans up the worker-scoped fixtures, then

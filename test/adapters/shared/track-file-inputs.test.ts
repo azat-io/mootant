@@ -305,6 +305,29 @@ describe('trackFileInputs', () => {
     expect(calls).toBe(0)
   })
 
+  it('hands a path to added when it first counts, not again and not one the code wrote, and lists what was read while it goes on', () => {
+    writeFileSync(file('a.json'), '')
+    let added: string[] = []
+    let tracking = trackFileInputs(accept, read => {
+      added.push(read)
+    })
+    readFileSync(file('a.json'))
+    readFileSync(file('a.json'))
+    writeFileSync(file('own.json'), '{}')
+    readFileSync(file('own.json'))
+    existsSync(path.join(tmpdir(), 'mootant-outside-the-filter.json'))
+    let listed = tracking.list()
+    existsSync(file('later.json'))
+    writeFileSync(file('a.json'), '{}')
+
+    expect(listed).toStrictEqual({ files: [file('a.json')], modified: [] })
+    expect(tracking.stop()).toStrictEqual({
+      files: [file('a.json'), file('later.json')],
+      modified: [file('a.json')],
+    })
+    expect(added).toStrictEqual([file('a.json'), file('later.json')])
+  })
+
   it('stops counting after stop', () => {
     let tracking = trackFileInputs(accept)
     existsSync(file('before.json'))

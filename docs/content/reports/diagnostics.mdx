@@ -145,6 +145,19 @@ Use `--verbose` to inspect the failure or timeout in the named test file. Check
 the test, hook or load error that stopped execution; the warning does not mean
 that it detected the mutant.
 
+### `unconfirmed-kill`
+
+**Warning.** The test file failed with the mutant active, but its reruns did not
+confirm the failure, so it did not count. The mutant ends with `Survived` unless
+another test file detects it, or with `NoCoverage` when neither the rerun nor
+another test file reaches it. It ends with `Error` when the reruns gave no
+result, or when the test runner also ran the mutant's code outside its workers.
+
+Run the named test, or the test file when the warning names no test, repeatedly
+without mutants. If it fails now and then, fix the test. If it fails only with
+the mutant, the mutant changes something the test catches only sometimes, such
+as timing.
+
 ### `worker-crash`
 
 **Warning.** In fast mode, batch attempts were still missing after two recovery
@@ -158,13 +171,16 @@ batch failure, rerun with `--no-fast --verbose` and compare the test output.
 This diagnostic has two severities:
 
 - **Error:** Jest's global teardown failed or never ran, its test sequencer
-  failed, or Jest found snapshot files whose test file is gone.
-- **Warning:** global teardown exceeded its time budget and Mootant stopped it.
+  failed, or Jest found snapshot files whose test file is gone. With Mocha,
+  global teardown failed in the run without mutants.
+- **Warning:** Jest's global teardown exceeded its time budget and Mootant
+  stopped it.
 
 Read the Jest output in the message to find the failing teardown or sequencer.
 For a timeout, check whether teardown waits for work that never finishes. If the
 message names obsolete snapshot files, remove those files or run `jest -u`
-outside Mootant.
+outside Mootant. With Mocha, the message gives the teardown's error and the test
+file whose run it failed in.
 
 ## Cache
 

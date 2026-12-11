@@ -9,10 +9,6 @@ on:
     secrets:
       CODECOV_TOKEN:
         required: false
-      NETLIFY_AUTH_TOKEN:
-        required: false
-      NETLIFY_SITE_ID:
-        required: false
 
 permissions:
   contents: read
@@ -67,31 +63,6 @@ jobs:
 
       - name: Test
         run: pnpm test:css
-
-  docs-build:
-    name: Docs / Build
-    runs-on: ubuntu-latest
-
-    steps:
-      - name: Harden Runner
-        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
-        with:
-          egress-policy: block
-          allowed-endpoints: >
-            api.github.com:443 github.com:443 registry.npmjs.org:443
-            release-assets.githubusercontent.com:443 telemetry.astro.build:443
-
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Install Tools
-        uses: ./.github/actions/install-tools
-
-      - name: Install Dependencies
-        uses: ./.github/actions/install-dependencies
-
-      - name: Build Docs
-        run: pnpm run docs:build
 
   format:
     name: Format
@@ -247,6 +218,25 @@ jobs:
           - name: Adapters / Jest / 30
             report: jest-30
             filter: --project jest-30
+          - name: Adapters / Mocha
+            report: mocha
+            filter: --project unit test/adapters/mocha
+          - name: Adapters / Mocha / 10
+            report: mocha-10
+            filter: --project mocha-10
+          - name: Adapters / Mocha / 11
+            report: mocha-11
+            filter: --project mocha-11
+          - name: Adapters / Mocha / 12
+            report: mocha-12
+            filter: --project mocha-12
+          - name: Adapters / Mocha / Node 24.11.0
+            report: mocha-node-24.11.0
+            filter: >-
+              --project unit --project mocha-10 --project mocha-11 --project
+              mocha-12 test/adapters/mocha/index.equivalence.test.ts
+              test/adapters/mocha/index.loaders.test.ts
+            node-version: '24.11.0'
           - name: Adapters / Node Test
             report: node-test
             filter: --project unit test/adapters/node-test
@@ -268,6 +258,8 @@ jobs:
 
       - name: Install Tools
         uses: ./.github/actions/install-tools
+        with:
+          node-version: ${{ matrix.node-version }}
 
       - name: Install Dependencies
         uses: ./.github/actions/install-dependencies
@@ -352,23 +344,3 @@ jobs:
 
       - name: Test
         run: pnpm test:usage
-
-  deploy-docs:
-    name: Docs
-    needs:
-      - astro
-      - css
-      - docs-build
-      - format
-      - js
-      - packages
-      - spelling
-      - types
-      - unit
-      - unit-coverage
-      - usage
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    uses: ./.github/workflows/docs.yml
-    secrets:
-      NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
-      NETLIFY_SITE_ID: ${{ secrets.NETLIFY_SITE_ID }}

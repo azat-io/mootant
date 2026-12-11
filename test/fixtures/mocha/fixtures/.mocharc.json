@@ -1,0 +1,4 @@
+{
+  "require": "support/fixtures.js",
+  "spec": "test/*.test.js"
+}

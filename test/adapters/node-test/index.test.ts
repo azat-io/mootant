@@ -24,24 +24,26 @@ import { existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 
-import type * as SpareProcesses from '../../../adapters/node-test/create-spare-processes'
+import type * as SpareProcesses from '../../../adapters/shared/create-spare-processes'
 import type { AdapterSession } from '../../../types/adapter/adapter-session'
 import type { MutantResult } from '../../../types/run/mutant-result'
+import type { RunInputs } from '../../../types/adapter/run-inputs'
 import type { RunResult } from '../../../types/run/run-result'
 import type { RunEvent } from '../../../types/run/run-event'
 
 import { startNodeTestSession } from '../../../adapters/node-test/start-node-test-session'
-import { createSpareProcesses } from '../../../adapters/node-test/create-spare-processes'
+import { createSpareProcesses } from '../../../adapters/shared/create-spare-processes'
 import { readPreforkSwitch } from '../../../adapters/shared/read-prefork-switch'
 import { getDrySnapshotPath } from '../../../core/cache/get-dry-snapshot-path'
 import { createWorkDirectory } from '../../../core/run/create-work-directory'
-import { buildNodeTestPreload } from '../../helpers/build-node-test-preload'
+import { meetsBabelEngines } from '../../helpers/meets-babel-engines'
 import { nodeTestAdapter } from '../../../adapters/node-test/index'
 import { classifyVerdict } from '../../helpers/classify-verdict'
 import { createBuiltIns } from '../../helpers/create-built-ins'
 import { shortenDryRuns } from '../../helpers/shorten-dry-runs'
 import { describeMutant } from '../../helpers/describe-mutant'
 import { runReference } from '../../helpers/run-reference'
+import { buildPreload } from '../../helpers/build-preload'
 import { listMutants } from '../../../core/list-mutants'
 import { runMutants } from '../../../core/run-mutants'
 import { version } from '../../../package.json'
@@ -56,7 +58,7 @@ vi.mock(import('../../../adapters/shared/read-prefork-switch'), () => ({
 }))
 
 vi.mock(
-  import('../../../adapters/node-test/create-spare-processes'),
+  import('../../../adapters/shared/create-spare-processes'),
   async importOriginal => {
     let actual = await importOriginal()
     return { createSpareProcesses: vi.fn(actual.createSpareProcesses) }
@@ -87,15 +89,21 @@ let fixtures = path.resolve(import.meta.dirname, '../../fixtures/node-test')
 let node = process.env['MOOTANT_TEST_NODE'] ?? process.execPath
 
 /**
+ * Version of that Node binary.
+ */
+let nodeVersion = execFileSync(node, ['-p', 'process.versions.node'], {
+  encoding: 'utf8',
+}).trim()
+
+/**
  * Major and minor version of that Node binary.
  */
-let [major = 0, minor = 0] = execFileSync(
-  node,
-  ['-p', 'process.versions.node'],
-  { encoding: 'utf8' },
-)
-  .split('.')
-  .map(Number)
+let [major = 0, minor = 0] = nodeVersion.split('.').map(Number)
+
+/**
+ * Whether `@babel/register` 8 runs on that Node binary.
+ */
+let babel = meetsBabelEngines(nodeVersion)
 
 /**
  * Whether the test processes can turn the compile cache on (Node 22.8 and
@@ -312,10 +320,10 @@ describe('nodeTestAdapter', () => {
   })
 
   describe('dry runs', () => {
-    let built: Awaited<ReturnType<typeof buildNodeTestPreload>>
+    let built: Awaited<ReturnType<typeof buildPreload>>
 
     beforeAll(async () => {
-      built = await buildNodeTestPreload()
+      built = await buildPreload('node-test')
       preload.path = built.path
     })
 
@@ -483,6 +491,157 @@ describe('nodeTestAdapter', () => {
       60_000,
     )
 
+    it('reports the variables that an exit listener of the project reads after the end record of a test process', async () => {
+      let root = path.join(fixtures, 'late')
+      let work = await createWorkDirectory()
+      let session = await nodeTestAdapter({ node }).start({
+        workDirectory: work.path,
+        concurrency: 1,
+        files: [],
+        root,
+      })
+      try {
+        let dry = await session.dryRun({
+          related: [path.join(root, 'src/value.js')],
+          timeouts: { file: 60_000, test: 60_000 },
+          instrumented: true,
+          repeat: false,
+          files: null,
+        })
+
+        expect(
+          dry.files.map(file => [
+            path.relative(root, file.file),
+            file.environment,
+            file.loadFailed,
+          ]),
+        ).toStrictEqual([['test/value.test.js', ['EXIT_CHECK'], false]])
+      } finally {
+        await session.close()
+        await work.remove()
+      }
+    }, 30_000)
+
+    it.runIf(babel)(
+      "gives no dependencies to a test file whose @babel/register 8 compiles in a worker thread, which loads Babel's config and plugins where mootant does not see them",
+      async () => {
+        let root = path.join(fixtures, 'babel')
+        let work = await createWorkDirectory()
+        let session = await nodeTestAdapter({ node }).start({
+          workDirectory: work.path,
+          concurrency: 1,
+          files: [],
+          root,
+        })
+        try {
+          let dry = await session.dryRun({
+            related: [path.join(root, 'src/total.js')],
+            timeouts: { file: 60_000, test: 60_000 },
+            instrumented: true,
+            repeat: false,
+            files: null,
+          })
+
+          expect(
+            dry.files.map(file => [
+              path.relative(root, file.file),
+              file.dependencies,
+              file.loadFailed,
+            ]),
+          ).toStrictEqual([['test/total.test.js', null, false]])
+        } finally {
+          await session.close()
+          await work.remove()
+        }
+      },
+      30_000,
+    )
+
+    it.runIf(babel)(
+      'serves a source that @babel/register 8 prints minified in single quotes',
+      async () => {
+        let root = path.join(fixtures, 'babel')
+        let work = await createWorkDirectory()
+        let source = path.join(root, 'src/total.js')
+        let original = await readFile(source, 'utf8')
+        let session = await nodeTestAdapter({ node }).start({
+          files: [{ switched: `${original}\n`, file: source, original }],
+          workDirectory: work.path,
+          concurrency: 1,
+          root,
+        })
+        try {
+          let dry = await session.dryRun({
+            timeouts: { file: 60_000, test: 60_000 },
+            instrumented: true,
+            related: [source],
+            repeat: false,
+            files: null,
+          })
+
+          expect(dry).toMatchObject({ served: [source], mismatched: [] })
+        } finally {
+          await session.close()
+          await work.remove()
+        }
+      },
+      30_000,
+    )
+
+    it("runs mootant's preload before the module that the NODE_OPTIONS of an env file requires, so the source it loads is served and the file it reads is a dependency, where plain node --test runs that module first", async () => {
+      let root = path.join(fixtures, 'env-file')
+      let work = await createWorkDirectory()
+      let source = path.join(root, 'src/early.js')
+      let original = await readFile(source, 'utf8')
+      let session = await nodeTestAdapter({ node }).start({
+        files: [{ switched: `${original}\n`, file: source, original }],
+        workDirectory: work.path,
+        concurrency: 1,
+        root,
+      })
+      try {
+        let dry = await session.dryRun({
+          timeouts: { file: 60_000, test: 60_000 },
+          instrumented: true,
+          related: [source],
+          repeat: false,
+          files: null,
+        })
+
+        expect(dry).toMatchObject({ served: [source], mismatched: [] })
+        expect(
+          dry.files.map(file => [
+            path.relative(root, file.file),
+            file.dependencies?.includes(path.join(root, 'data/early.txt')),
+            file.loadFailed,
+          ]),
+        ).toStrictEqual([['test/early.test.js', true, false]])
+      } finally {
+        await session.close()
+        await work.remove()
+      }
+    }, 30_000)
+
+    it('runs the test files that the test script names past its coverage tool, without a warning, where the default patterns would add a passing test file elsewhere', async () => {
+      let root = path.join(fixtures, 'wrapped')
+      let work = await createWorkDirectory()
+      let session = await nodeTestAdapter({ node }).start({
+        workDirectory: work.path,
+        concurrency: 1,
+        files: [],
+        root,
+      })
+      try {
+        expect(session.diagnostics).toStrictEqual([])
+        await expect(session.listTestFiles()).resolves.toStrictEqual([
+          path.join(root, 'test/unit/a.test.js'),
+        ])
+      } finally {
+        await session.close()
+        await work.remove()
+      }
+    }, 30_000)
+
     it('stops on a test file that fails to load without mutants', async () => {
       await expect(
         runMutants({
@@ -493,7 +652,21 @@ describe('nodeTestAdapter', () => {
           cache: false,
         }),
       ).rejects.toThrow(
-        'Tests fail without mutants; fix them first (1 test file):\n  test/parse.test.js: fails to load: Missing fixture data',
+        'Tests fail without mutants; fix them first (1 test file):\n  test/parse.test.js: fails outside its tests: Missing fixture data',
+      )
+    }, 30_000)
+
+    it("stops on a test file that fails to load before it imports a source, with Node's error", async () => {
+      await expect(
+        runMutants({
+          builtIns: createBuiltIns('node-test', nodeTestAdapter({ node })),
+          cwd: path.join(fixtures, 'missing-data'),
+          paths: ['src'],
+          concurrency: 1,
+          cache: false,
+        }),
+      ).rejects.toThrow(
+        "Tests fail without mutants; fix them first (1 test file):\n  test/parse.test.js: fails outside its tests: Cannot find module './data.json'",
       )
     }, 30_000)
 
@@ -539,10 +712,10 @@ describe('nodeTestAdapter', () => {
   })
 
   describe('verdict equivalence', () => {
-    let built: Awaited<ReturnType<typeof buildNodeTestPreload>>
+    let built: Awaited<ReturnType<typeof buildPreload>>
 
     beforeAll(async () => {
-      built = await buildNodeTestPreload()
+      built = await buildPreload('node-test')
       preload.path = built.path
     })
 
@@ -813,6 +986,78 @@ describe('nodeTestAdapter', () => {
       ])
     }, 60_000)
 
+    it('kills a mutant by the exit code that an exit listener of the project sets after the end record, as a plain run fails, and gives its units the variable the listener reads', async () => {
+      vi.stubEnv('EXIT_CHECK', '1')
+      let adapter = nodeTestAdapter({ node })
+      let inputs: (RunInputs | undefined | null)[] = []
+      try {
+        let result = await runMutants({
+          builtIns: createBuiltIns('node-test', {
+            ...adapter,
+            start: async context => {
+              let session = await adapter.start(context)
+              return {
+                ...session,
+                runIsolated: async plan => {
+                  let isolated = await session.runIsolated(plan)
+                  inputs.push(...isolated.units.map(facts => facts.inputs))
+                  return isolated
+                },
+              }
+            },
+          }),
+          cwd: path.join(fixtures, 'late'),
+          paths: ['src'],
+          concurrency: 1,
+          cache: false,
+        })
+
+        expect(
+          result.results.map(entry => [
+            describeMutant(entry),
+            entry.status,
+            entry.cause,
+          ]),
+        ).toStrictEqual([
+          ['src/value.js | number-literal | 2', 'Killed', 'hook-error'],
+        ])
+        expect(inputs.map(entry => entry?.environment)).toStrictEqual([
+          ['EXIT_CHECK'],
+          ['EXIT_CHECK'],
+        ])
+      } finally {
+        /* Cspell:disable-next-line */
+        vi.unstubAllEnvs()
+      }
+    }, 60_000)
+
+    it.each([
+      { listener: 'evaluates sites past the hit limit', fixture: 'late-hits' },
+      { listener: 'runs for seconds', fixture: 'exit-wait' },
+    ])(
+      'gives the verdict of a plain run to a mutant of a test file whose exit listener $listener after the end record',
+      async ({ fixture }) => {
+        let result = await runMutants({
+          builtIns: createBuiltIns('node-test', nodeTestAdapter({ node })),
+          cwd: path.join(fixtures, fixture),
+          paths: ['src'],
+          concurrency: 1,
+          cache: false,
+        })
+
+        expect(
+          result.results.map(entry => [
+            describeMutant(entry),
+            entry.status,
+            entry.cause,
+          ]),
+        ).toStrictEqual([
+          ['src/value.js | number-literal | 2', 'Survived', null],
+        ])
+      },
+      60_000,
+    )
+
     it('runs a unit once more when something else kills its process, and takes the verdict of that run', async () => {
       let directory = await mkdtemp(path.join(tmpdir(), 'mootant-killed-'))
       let log = path.join(directory, 'processes')
@@ -859,6 +1104,76 @@ describe('nodeTestAdapter', () => {
       }
     }, 60_000)
 
+    it('counts a kill once a second unit repeats it, so a test that failed only in the first unit gives Survived and a warning, while a real failure stays Killed', async () => {
+      let directory = await mkdtemp(path.join(tmpdir(), 'mootant-chance-'))
+      let root = path.join(fixtures, 'chance')
+      try {
+        let listing = await listMutants({ paths: ['src'], cwd: root })
+        let ids = ['percent >= 100', 'price + (price * percent) / 100'].map(
+          replacement =>
+            listing.files[0]!.mutants.find(
+              mutant => mutant.replacement === replacement,
+            )!.id,
+        )
+        /**
+         * "takes everything off at 100 percent" fails only in the first process
+         * where `percent >= 100` makes the discount throw, as a test that fails
+         * by chance would, while `price +` fails both tests in every process.
+         */
+        let result = await runMutants({
+          builtIns: createBuiltIns(
+            'node-test',
+            nodeTestAdapter({ env: { CHANCE_LOG: directory }, node }),
+          ),
+          mutantIds: ids,
+          paths: ['src'],
+          concurrency: 1,
+          cache: false,
+          cwd: root,
+        })
+
+        expect(
+          result.results.map(entry => [
+            describeMutant(entry),
+            entry.status,
+            entry.cause,
+            entry.tries,
+          ]),
+        ).toStrictEqual([
+          [
+            'src/price.js | comparison-operator | percent >= 100',
+            'Survived',
+            null,
+            2,
+          ],
+          [
+            'src/price.js | arithmetic-operator | price + (price * percent) / 100',
+            'Killed',
+            'assertion',
+            2,
+          ],
+        ])
+        expect(result.runs.isolated).toBe(2)
+        expect(result.diagnostics).toStrictEqual([
+          {
+            message: expect.stringMatching(
+              /^The test file test\/price\.test\.js failed with mutant .+ and passed when it ran again, so the failure did not count: "[^"]*takes everything off at 100 percent" /u,
+            ) as string,
+            file: 'test/price.test.js',
+            code: 'unconfirmed-kill',
+            severity: 'warning',
+            column: null,
+            line: null,
+          },
+        ])
+        await expect(
+          readFile(path.join(directory, 'failed'), 'utf8'),
+        ).resolves.toMatch(/^\d+\n$/u)
+      } finally {
+        await rm(directory, { recursive: true, force: true })
+      }
+    }, 60_000)
+
     it('runs a unit once more when a failed suite hook or a failed load kept its tests from reaching the mutant, and takes the verdict of that run', async () => {
       let loads = await mkdtemp(path.join(tmpdir(), 'mootant-loads-'))
       try {
@@ -894,14 +1209,17 @@ describe('nodeTestAdapter', () => {
           ['src/sum.js | arithmetic-operator | left', 'Killed', 'assertion'],
         ])
         expect(result.diagnostics).toStrictEqual([])
-        expect(result.runs).toStrictEqual({ isolated: 2, dry: 1 })
+        expect(result.runs).toStrictEqual({ isolated: 3, dry: 1 })
         await expect(
           Promise.all(
             ['sum', 'difference'].map(name =>
               readFile(path.join(loads, name), 'utf8'),
             ),
           ),
-        ).resolves.toStrictEqual(['load\nload\nload\n', 'load\nload\nload\n'])
+        ).resolves.toStrictEqual([
+          'load\nload\nload\nload\n',
+          'load\nload\nload\nload\n',
+        ])
       } finally {
         await rm(loads, { recursive: true, force: true })
       }
@@ -950,8 +1268,10 @@ describe('nodeTestAdapter', () => {
        * Runs the mutants of the fixture with or without spare processes.
        *
        * @param spares - Whether the session may start spare processes.
-       * @returns The verdicts, what every test process showed its tests, and
-       *   whether one found the lock of another taken.
+       * @returns The verdicts, what every test process showed its tests, with
+       *   `BABEL_CACHE_PATH` cut to its file name, since it points into the
+       *   run's own work directory, and whether one found the lock of another
+       *   taken.
        */
       async function observe(spares: boolean): Promise<{
         verdicts: string[][]
@@ -962,7 +1282,7 @@ describe('nodeTestAdapter', () => {
         let taken = 0
         let { createSpareProcesses: create } = await vi.importActual<
           typeof SpareProcesses
-        >('../../../adapters/node-test/create-spare-processes')
+        >('../../../adapters/shared/create-spare-processes')
         vi.mocked(createSpareProcesses).mockImplementation((handle, jobs) => {
           let created = create(handle, jobs)
           return {
@@ -995,7 +1315,14 @@ describe('nodeTestAdapter', () => {
                 .filter(name => name.endsWith('.json'))
                 .map(name => readFile(path.join(journal, name), 'utf8')),
             )
-          ).toSorted(),
+          )
+            .map(text =>
+              text.replace(
+                /"BABEL_CACHE_PATH","[^"]*babel\.json"/u,
+                '"BABEL_CACHE_PATH","babel.json"',
+              ),
+            )
+            .toSorted(),
           verdicts: result.results.map(entry => [
             describeMutant(entry),
             entry.status,
@@ -1264,10 +1591,10 @@ describe('nodeTestAdapter', () => {
   })
 
   describe('cache', () => {
-    let built: Awaited<ReturnType<typeof buildNodeTestPreload>>
+    let built: Awaited<ReturnType<typeof buildPreload>>
 
     beforeAll(async () => {
-      built = await buildNodeTestPreload()
+      built = await buildPreload('node-test')
       preload.path = built.path
     })
 
@@ -1383,6 +1710,129 @@ describe('nodeTestAdapter', () => {
         ])
       } finally {
         await rm(root, { recursive: true, force: true })
+      }
+    }, 120_000)
+
+    it('gives the verdicts of a run without the cache after a variable that an exit listener of the project reads after the end record changes, either way', async () => {
+      let copies: string[] = []
+      /**
+       * Copies `late` into a directory of its own, removed after the test.
+       *
+       * @returns Root of the copy.
+       */
+      async function copyLate(): Promise<string> {
+        let root = await realpath(
+          await mkdtemp(path.join(tmpdir(), 'mootant-late-')),
+        )
+        copies.push(root)
+        await cp(path.join(fixtures, 'late'), root, { recursive: true })
+        return root
+      }
+      /**
+       * Runs the mutants of a copy of `late` with EXIT_CHECK set.
+       *
+       * @param root - Root of the copy.
+       * @param value - Value of EXIT_CHECK.
+       * @param cache - Whether the run uses the cache.
+       * @returns Replacement and status of each mutant, and whether the verdict
+       *   came from the cache.
+       */
+      async function runLate(
+        root: string,
+        value: string,
+        cache = true,
+      ): Promise<[string, string, boolean][]> {
+        vi.stubEnv('EXIT_CHECK', value)
+        return listVerdicts(await runCached(root, cache))
+      }
+      try {
+        let failing = await copyLate()
+        let passing = await copyLate()
+        /**
+         * Files modified in the millisecond a run starts count as changed
+         * during it.
+         */
+        await setTimeout(5)
+
+        let runs = [
+          await runLate(failing, '1'),
+          await runLate(failing, '0'),
+          await runLate(failing, '0', false),
+          await runLate(passing, '0'),
+          await runLate(passing, '1'),
+          await runLate(passing, '1', false),
+        ]
+
+        expect(runs).toStrictEqual(
+          [
+            'Killed',
+            'Survived',
+            'Survived',
+            'Survived',
+            'Killed',
+            'Killed',
+          ].map(status => [['2', status, false]]),
+        )
+      } finally {
+        await Promise.all(
+          copies.map(root => rm(root, { recursive: true, force: true })),
+        )
+        /* Cspell:disable-next-line */
+        vi.unstubAllEnvs()
+      }
+    }, 120_000)
+
+    it('gives the verdicts of a run without the cache after a CI run id changes that an exit listener of the project reads right after it lists the variables, where an error ends the process at once, and reuses those of a test file that lists nothing', async () => {
+      let root = await realpath(
+        await mkdtemp(path.join(tmpdir(), 'mootant-ci-run-')),
+      )
+      /**
+       * Runs the mutants of the copy with GITHUB_SHA set.
+       *
+       * @param sha - Value of GITHUB_SHA.
+       * @param cache - Whether the run uses the cache.
+       * @returns Replacement and status of each mutant, and whether the verdict
+       *   came from the cache.
+       */
+      async function runSha(
+        sha: string,
+        cache = true,
+      ): Promise<[string, string, boolean][]> {
+        vi.stubEnv('GITHUB_SHA', sha)
+        return listVerdicts(await runCached(root, cache))
+      }
+      try {
+        await cp(path.join(fixtures, 'ci-run'), root, { recursive: true })
+        /**
+         * Files modified in the millisecond a run starts count as changed
+         * during it.
+         */
+        await setTimeout(5)
+
+        let runs = [
+          await runSha('A'),
+          await runSha('B'),
+          await runSha('B', false),
+        ]
+
+        expect(runs).toStrictEqual([
+          [
+            ['true', 'Killed', false],
+            ['2', 'Killed', false],
+          ],
+          [
+            ['true', 'Survived', false],
+            ['2', 'Killed', true],
+          ],
+          [
+            ['true', 'Survived', false],
+            ['2', 'Killed', false],
+          ],
+        ])
+      } finally {
+        await rm(root, { recursive: true, force: true })
+        /* Cspell:disable-next-line */
+        vi.unstubAllEnvs()
       }
     }, 120_000)
   })

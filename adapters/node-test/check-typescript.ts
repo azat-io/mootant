@@ -2,7 +2,7 @@ import path from 'node:path'
 
 import { listPackageFiles } from '../../core/files/list-package-files'
 import { readPackageType } from '../../core/files/read-package-type'
-import { includesTsx } from './includes-tsx'
+import { includesTsx } from '../shared/includes-tsx'
 
 /**
  * Specifier of a module other than tsx that compiles TypeScript on load, such

@@ -1,0 +1,3 @@
+{
+  "node-option": ["require=./hook.js"]
+}

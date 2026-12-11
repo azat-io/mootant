@@ -108,10 +108,9 @@ export function getNodeTree(code: string): {
     segments: boundaries.slice(0, -1).map((start, index) => {
       let end = boundaries[index + 1]!
       return {
-        nodes: found
-          .map(({ node }, nodeIndex) => ({ ...node, nodeIndex }))
-          .filter(node => node.start <= start && node.end >= end)
-          .map(({ nodeIndex }) => nodeIndex),
+        nodes: found.flatMap(({ node }, nodeIndex) =>
+          node.start <= start && node.end >= end ? [nodeIndex] : [],
+        ),
         text: code.slice(start, end),
       }
     }),

@@ -1,4 +1,5 @@
-import type { TestProcessOutcome } from './types/test-process-outcome'
+import type { TestProcessOutcome } from '../shared/types/test-process-outcome'
+import type { NodeTestRecord } from './types/node-test-record'
 
 /**
  * Describes how a test file whose process reached its end failed outside its
@@ -11,7 +12,7 @@ import type { TestProcessOutcome } from './types/test-process-outcome'
  * @returns A sentence.
  */
 export function describeHookFailure(
-  outcome: Pick<TestProcessOutcome, 'signal' | 'code'>,
+  outcome: Pick<TestProcessOutcome<NodeTestRecord>, 'signal' | 'code'>,
   hook: { message: string } | undefined,
 ): string {
   return hook === undefined ?

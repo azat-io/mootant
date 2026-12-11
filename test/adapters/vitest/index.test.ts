@@ -188,7 +188,8 @@ describe('vitestAdapter', () => {
     expect(result.mode).toBe('isolated')
     expect(result.diagnostics).toStrictEqual([])
     /**
-     * The timeout of `settle` is confirmed in a second isolated run.
+     * The timeout of `settle` is confirmed, and the kills of the first run are
+     * repeated, in a second isolated run.
      */
     expect(result.runs).toStrictEqual({ isolated: 2, dry: 1 })
     expect(result.results.map(summarizeVerdict).toSorted()).toStrictEqual(
@@ -241,7 +242,7 @@ describe('vitestAdapter', () => {
     expect(result.diagnostics).toStrictEqual([])
     expect(result.runs).toStrictEqual({
       confirmation: 1,
-      isolated: 1,
+      isolated: 2,
       recovery: 1,
       batch: 1,
       dry: 1,
@@ -462,7 +463,7 @@ describe('vitestAdapter', () => {
       })
 
       expect(result.diagnostics).toStrictEqual([])
-      expect(result.runs).toStrictEqual({ isolated: 2, dry: 1 })
+      expect(result.runs).toStrictEqual({ isolated: 3, dry: 1 })
       expect(result.results.map(summarizeVerdict).toSorted()).toStrictEqual([
         'src/difference.ts | arithmetic-operator | left + right | Killed | isolated | - | assertion',
         'src/product.ts | arithmetic-operator | left / right | Killed | isolated | - | assertion',
@@ -475,9 +476,9 @@ describe('vitestAdapter', () => {
           ),
         ),
       ).resolves.toStrictEqual([
-        'load\nload\nload\n',
-        'load\nload\nload\n',
-        'load\nload\nload\n',
+        'load\nload\nload\nload\n',
+        'load\nload\nload\nload\n',
+        'load\nload\nload\nload\n',
       ])
     } finally {
       /* Cspell:disable-next-line */

@@ -80,7 +80,7 @@ function failLoad(facts: IsolatedFacts): IsolatedFacts {
 }
 
 describe('runIsolatedRounds', () => {
-  it('runs the files of a mutant in order and takes the first kill', async () => {
+  it('runs the files of a mutant in order and takes the first kill once its rerun repeats it', async () => {
     let { session, state, fake } = await createTestRun(
       {
         tests: [
@@ -114,9 +114,17 @@ describe('runIsolatedRounds', () => {
         ['early', '/t/a.test.ts'],
         ['late', '/t/a.test.ts'],
       ],
+      [
+        ['early', '/t/a.test.ts'],
+        ['late', '/t/b.test.ts'],
+      ],
       [['late', '/t/b.test.ts']],
     ])
-    expect(state.runs).toStrictEqual({ isolated: 2 })
+    expect(state.runs).toStrictEqual({ isolated: 3 })
+    expect(state.mutants.get('early')!.verdict).toMatchObject({
+      status: 'Killed',
+      test: 'a1',
+    })
     expect(state.mutants.get('late')!.verdict).toMatchObject({
       status: 'Killed',
       test: 'b1',
@@ -148,7 +156,7 @@ describe('runIsolatedRounds', () => {
       ['kept b', 'killed b'],
       ['kept c', 'killed c'],
       ['kept d', 'kept e', 'killed d', 'killed e'],
-      ['kept f', 'kept g', 'kept h'],
+      ['killed e', 'kept f', 'kept g', 'kept h'],
     ])
     expect(state.mutants.get('killed')!.verdict).toMatchObject({
       status: 'Killed',
@@ -328,24 +336,39 @@ describe('runIsolatedRounds', () => {
     })
   })
 
-  it('tells at the start of each round how many of its mutants confirm a timeout, run again after a lost result or run with more test files', async () => {
+  it('tells at the start of each round how many of its mutants confirm a timeout, run again after a lost result or a kill, or run with more test files', async () => {
     let { session, state } = await createTestRun(
       {
-        onIsolated: (result, plan) => ({
+        onIsolated: (result, plan, call) => ({
           units: result.units
             .filter(facts => plan.units[facts.unit]!.mutant !== 'lost')
-            .map(facts =>
-              plan.units[facts.unit]!.mutant === 'hung' ?
-                { ...facts, incomplete: 'hang' as const }
-              : facts,
-            ),
+            .map(facts => {
+              let { mutant } = plan.units[facts.unit]!
+              if (mutant === 'hung') {
+                return { ...facts, incomplete: 'hang' as const }
+              }
+              return mutant === 'slow' && call === 1 ?
+                  {
+                    ...facts,
+                    tests: facts.tests.map(test => ({
+                      ...test,
+                      timedOut: true,
+                    })),
+                  }
+                : facts
+            }),
         }),
         tests: [
-          { covers: ['hung', 'lost', 'kept'], file: '/t/a.test.ts', id: 'a1' },
+          {
+            covers: ['hung', 'lost', 'kept', 'killed', 'slow'],
+            kills: { killed: 'boom', slow: 'boom' },
+            file: '/t/a.test.ts',
+            id: 'a1',
+          },
           { file: '/t/b.test.ts', covers: ['kept'], id: 'b1' },
         ],
       },
-      { mutants: ['hung', 'lost', 'kept'], isolate: true },
+      { mutants: ['hung', 'lost', 'kept', 'killed', 'slow'], isolate: true },
     )
     let starts: unknown[] = []
     state.report = event => {
@@ -358,9 +381,13 @@ describe('runIsolatedRounds', () => {
     await runIsolatedRounds(session, state)
 
     expect(starts).toStrictEqual([
-      { confirming: 0, survivors: 0, retrying: 0, mutants: 3, round: 1 },
-      { confirming: 1, survivors: 1, retrying: 1, mutants: 3, round: 2 },
+      { confirming: 0, survivors: 0, retrying: 0, mutants: 5, round: 1 },
+      { confirming: 2, survivors: 1, retrying: 2, mutants: 5, round: 2 },
+      { confirming: 1, survivors: 0, retrying: 0, mutants: 1, round: 3 },
     ])
+    expect(
+      ['killed', 'slow'].map(id => getFinalStatus(state.mutants.get(id)!)),
+    ).toStrictEqual(['Killed', 'Killed'])
   })
 
   it('gives every unit a serial chain of its own only with parallel units', async () => {
@@ -519,7 +546,7 @@ describe('runIsolatedRounds', () => {
       fake.calls.isolated.map(plan =>
         plan.units.map(unit => unit.file.slice(3, 4)),
       ),
-    ).toStrictEqual([['a'], ['a', 'b']])
+    ).toStrictEqual([['a'], ['a', 'b'], ['b']])
     expect(state.mutants.get('m1')!.verdict).toMatchObject({
       status: 'Killed',
       test: 'b1',
@@ -572,7 +599,7 @@ describe('runIsolatedRounds', () => {
     let together = await run(['b'], 1)
 
     expect(alone.units).toStrictEqual([['a'], ['c'], ['c']])
-    expect(together.units).toStrictEqual([['a'], ['b'], ['c', 'd'], ['c']])
+    expect(together.units).toStrictEqual([['a'], ['b'], ['c', 'd'], ['c', 'd']])
     expect(alone.verdict).toMatchObject(timeout)
     expect(together.verdict).toMatchObject(timeout)
   })
@@ -608,7 +635,7 @@ describe('runIsolatedRounds', () => {
       fake.calls.isolated.map(plan =>
         plan.units.map(unit => unit.file.slice(3, 4)),
       ),
-    ).toStrictEqual([['a'], ['a'], ['b', 'c']])
+    ).toStrictEqual([['a'], ['a'], ['b', 'c'], ['c']])
     expect(state.mutants.get('m1')!.verdict).toMatchObject({
       status: 'Killed',
       test: 'c1',
@@ -874,10 +901,12 @@ describe('runIsolatedRounds', () => {
           ['a', { hitLimit: 300_000, timeout: 756 }],
           ['b', { hitLimit: 200_000, timeout: 503 }],
         ],
+        [['a', { hitLimit: 300_000, timeout: 756 }]],
       ])
       expect(starts).toStrictEqual([
         { confirming: 0, survivors: 0, retrying: 0, round: 1 },
         { confirming: 0, survivors: 0, retrying: 1, round: 2 },
+        { confirming: 0, survivors: 0, retrying: 1, round: 3 },
       ])
       expect(mutant.verdict).toStrictEqual({
         message: 'expected 2 to be 5',
@@ -906,7 +935,7 @@ describe('runIsolatedRounds', () => {
 
     await runIsolatedRounds(session, state)
 
-    expect(fake.calls.isolated).toHaveLength(2)
+    expect(fake.calls.isolated).toHaveLength(3)
     expect(getFinalStatus(state.mutants.get('m')!)).toBe('Killed')
   })
 
@@ -982,7 +1011,7 @@ describe('runIsolatedRounds', () => {
     ])
   })
 
-  it('kills without a rerun when the unit skipped the tests after the one that killed the mutant', async () => {
+  it('kills once the rerun of the kill repeats it, with no rerun for the tests the unit skipped after the one that killed the mutant', async () => {
     let { session, state, fake } = await createTestRun(
       {
         tests: [
@@ -1006,7 +1035,7 @@ describe('runIsolatedRounds', () => {
 
     await runIsolatedRounds(session, state)
 
-    expect(fake.calls.isolated).toHaveLength(1)
+    expect(fake.calls.isolated).toHaveLength(2)
     expect(state.mutants.get('m')!.verdict).toMatchObject({
       status: 'Killed',
       test: 'a1',
@@ -1031,7 +1060,7 @@ describe('runIsolatedRounds', () => {
       fake.calls.isolated.map(plan =>
         plan.units.map(unit => unit.file.slice(3, 4)),
       ),
-    ).toStrictEqual([['a'], ['a', 'b'], ['a']])
+    ).toStrictEqual([['a'], ['a', 'b'], ['a'], ['a']])
     expect(state.mutants.get('m')!.verdict).toMatchObject({
       status: 'Killed',
       test: 'a2',
@@ -1075,11 +1104,29 @@ describe('runIsolatedRounds', () => {
     })
   })
 
-  it('decides a request in its eighth run at the latest, after three lost runs, a crash, an inconclusive unit and the confirmations of a timer and a hit limit', async () => {
+  it('decides a request in its tenth run at the latest, after three lost runs, a crash, an inconclusive unit, the confirmations of a timer and a hit limit, and kills of two tests that did not count', async () => {
+    /**
+     * Makes a test of the unit fail after it reached the mutant.
+     *
+     * @param facts - Facts of a unit.
+     * @param test - Id of the test.
+     * @returns The facts of the unit with the try of the test failed.
+     */
+    function fail(facts: IsolatedFacts, test: string): IsolatedFacts {
+      return {
+        ...facts,
+        tests: facts.tests.map(entry =>
+          entry.test === test ?
+            { ...entry, message: 'expected 1 to be 2', failed: true }
+          : entry,
+        ),
+      }
+    }
     let runs: ((facts: IsolatedFacts) => IsolatedFacts[])[] = [
       () => [],
       facts => [{ ...facts, incomplete: 'crash' }],
       facts => [failHook(facts)],
+      facts => [fail(facts, 'a1')],
       facts => [
         {
           ...facts,
@@ -1087,6 +1134,7 @@ describe('runIsolatedRounds', () => {
         },
       ],
       () => [],
+      facts => [fail(facts, 'a2')],
       facts => [
         {
           ...facts,
@@ -1099,17 +1147,55 @@ describe('runIsolatedRounds', () => {
     ]
     let { session, state, fake } = await createTestRun(
       {
+        tests: [
+          { file: '/t/a.test.ts', covers: ['m'], id: 'a1' },
+          { file: '/t/a.test.ts', covers: ['m'], id: 'a2' },
+        ],
         onIsolated: (result, _plan, call) => ({
           units: result.units.flatMap(runs[call - 1]!),
         }),
-        tests: [{ file: '/t/a.test.ts', covers: ['m'], id: 'a1' }],
       },
       { mutants: ['m'], isolate: true },
     )
 
     await runIsolatedRounds(session, state)
 
-    expect(fake.calls.isolated).toHaveLength(8)
+    expect(fake.calls.isolated).toHaveLength(10)
     expect(getFinalStatus(state.mutants.get('m')!)).toBe('Survived')
+    expect(state.diagnostics.map(diagnostic => diagnostic.code)).toStrictEqual([
+      'unconfirmed-kill',
+    ])
+  })
+
+  it('takes no new test file while its kill waits for a rerun, and moves on once the rerun passes', async () => {
+    let { session, state, fake } = await createTestRun(
+      {
+        onIsolated: spoilFile([1], facts => ({
+          ...facts,
+          tests: facts.tests.map(test => ({
+            ...test,
+            message: 'expected 1 to be 2',
+            failed: true,
+          })),
+        })),
+        tests: [
+          { file: '/t/a.test.ts', covers: ['m'], id: 'a1' },
+          { file: '/t/b.test.ts', covers: ['m'], id: 'b1' },
+        ],
+      },
+      { mutants: ['m'], isolate: true },
+    )
+
+    await runIsolatedRounds(session, state)
+
+    expect(
+      fake.calls.isolated.map(plan =>
+        plan.units.map(unit => unit.file.slice(3, 4)),
+      ),
+    ).toStrictEqual([['a'], ['a'], ['b']])
+    expect(getFinalStatus(state.mutants.get('m')!)).toBe('Survived')
+    expect(state.diagnostics.map(diagnostic => diagnostic.code)).toStrictEqual([
+      'unconfirmed-kill',
+    ])
   })
 })

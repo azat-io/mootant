@@ -3,16 +3,16 @@ import path from 'node:path'
 
 import type { DetectionScore } from '../../types/adapter/built-in-adapters'
 
+import { findScriptCommand } from '../shared/find-script-command'
 import { readTestScripts } from '../shared/read-test-scripts'
 import { getDefaultPatterns } from './get-default-patterns'
 import { listNodeTestFiles } from './list-node-test-files'
-import { parseCommand } from '../shared/parse-command'
 import { resolveCommand } from './resolve-command'
 
 /**
  * Packages that run node:test, as dependencies of a project.
  */
-const WRAPPERS = ['better-node-test', 'borp']
+const RUNNER_PACKAGES = ['better-node-test', 'borp']
 
 /**
  * The quoted module name `node:test`, as an import or a `require()` writes it.
@@ -30,13 +30,10 @@ const NODE_TEST_IMPORT = /["'`]node:test["'`]/u
  */
 export async function scoreNodeTest(root: string): Promise<DetectionScore> {
   let scripts = await readTestScripts(root)
-  let called = scripts.some(script =>
-    parseCommand(script).some(words => resolveCommand(words) !== null),
-  )
-  if (called) {
+  if (findScriptCommand(scripts, resolveCommand) !== null) {
     return 2
   }
-  if (await dependsOnWrapper(root)) {
+  if (await dependsOnRunnerPackage(root)) {
     return 1
   }
   let files = await listNodeTestFiles(
@@ -55,7 +52,7 @@ export async function scoreNodeTest(root: string): Promise<DetectionScore> {
  * @returns True when one is listed; false otherwise or without a readable
  *   `package.json`.
  */
-async function dependsOnWrapper(root: string): Promise<boolean> {
+async function dependsOnRunnerPackage(root: string): Promise<boolean> {
   try {
     let manifest = JSON.parse(
       await readFile(path.join(root, 'package.json'), 'utf8'),
@@ -65,7 +62,7 @@ async function dependsOnWrapper(root: string): Promise<boolean> {
       return (
         typeof list === 'object' &&
         list !== null &&
-        WRAPPERS.some(name => Object.hasOwn(list, name))
+        RUNNER_PACKAGES.some(name => Object.hasOwn(list, name))
       )
     })
   } catch {

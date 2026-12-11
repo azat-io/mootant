@@ -53,6 +53,18 @@ describe('createEnvironmentProxy', () => {
     expect(names).toStrictEqual([])
   })
 
+  it('gives a name set on an object that inherits from it to that object, as process.env does', () => {
+    let names: string[] = []
+    let target: Record<string, string> = {}
+    let proxy = createEnvironmentProxy(target, createState(names))
+    let inheriting = Object.create(proxy) as Record<string, string>
+    inheriting['A'] = '1'
+
+    expect(target).toStrictEqual({})
+    expect(Object.hasOwn(inheriting, 'A')).toBe(true)
+    expect(names).toStrictEqual([])
+  })
+
   it('reports no symbol and no ignored name', () => {
     let names: string[] = []
     let state = createState(names)
@@ -200,6 +212,23 @@ describe('createEnvironmentProxy', () => {
     await nextRun()
 
     expect(names).toStrictEqual(['*', 'C', '*', 'A', 'A', 'C'])
+  })
+
+  it('reports each read of a variable counted by name at once while the state is late, those a listing takes too', async () => {
+    let names: string[] = []
+    let state = createState(names)
+    state.late = true
+    let proxy = createEnvironmentProxy({ D: '4', C: '3' }, state)
+
+    expect(Object.keys(proxy)).toStrictEqual(['D', 'C'])
+    expect(names).toStrictEqual(['*', 'C'])
+
+    expect(Reflect.get(proxy, 'C')).toBe('3')
+    expect(names).toStrictEqual(['*', 'C', 'C'])
+
+    await nextRun()
+
+    expect(names).toStrictEqual(['*', 'C', 'C'])
   })
 
   it('takes the values JSON.stringify reads as part of the listing after a variable was read by name', async () => {

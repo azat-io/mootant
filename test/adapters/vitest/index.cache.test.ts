@@ -977,10 +977,10 @@ describe('vitestAdapter', () => {
       fresh.result.results.map(summarizeCachedVerdict),
     )
     /**
-     * A unit of the changed file per mutant, and the confirmation of the one
-     * that went over the hit limit there.
+     * A unit of the changed file per mutant, the confirmation of the one that
+     * went over the hit limit there, and the rerun of the one it killed.
      */
-    expect(cached.units).toBe(3)
+    expect(cached.units).toBe(4)
 
     let replayed = await run(root, { replay: true })
 

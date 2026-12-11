@@ -23,7 +23,7 @@ export interface MutantClass {
   coveredBy: string[]
 
   /**
-   * Whether a test file reached it while loading.
+   * Whether a test file reached it outside tests.
    */
   static: boolean
 }

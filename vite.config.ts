@@ -183,8 +183,10 @@ export default defineConfig({
       entry: [
         'adapters/node-test/preload/reporter.ts',
         'adapters/node-test/preload/preload.ts',
-        'adapters/node-test/preload/hooks.ts',
+        'adapters/mocha/preload/preload.ts',
+        'adapters/shared/preload/hooks.ts',
         'adapters/node-test/index.ts',
+        'adapters/mocha/index.ts',
         'adapters/vitest/index.ts',
         'adapters/vitest/runner.ts',
         'adapters/jest/index.ts',

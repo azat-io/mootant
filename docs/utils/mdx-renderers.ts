@@ -12,6 +12,7 @@ import {
 import { REPORT_PREVIEW, PRESET_STATS } from '../data/guide'
 import { SKILL_REPORT, AGENTS } from '../data/agent-skill'
 import { BRAND_TYPEFACES } from '../data/brand-typefaces'
+import { RUNNERS, NODE_JS } from '../data/requirements'
 import { getChangedRange } from './get-changed-range'
 import { getProbeResult } from './get-probe-result'
 import { BRAND_COLORS } from '../data/brand-colors'
@@ -217,6 +218,10 @@ export let mdxRenderers: Record<string, MdxRenderer | undefined> = {
       ({ weights, role, name, url }) =>
         `- ${role}: [${name}](${url}), ${weights}`,
     ).join('\n'),
+  RequirementBadges: () =>
+    [NODE_JS, ...RUNNERS]
+      .map(({ title, text }) => `- **${title}**: ${toInlineCode(text)}`)
+      .join('\n'),
   AgentBadges: () =>
     `${AGENTS.label}: ${AGENTS.list.map(({ title }) => title).join(', ')} [${AGENTS.more.text}](${AGENTS.more.url}).`,
   div: ({ children }) =>

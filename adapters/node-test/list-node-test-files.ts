@@ -1,8 +1,8 @@
 import { realpath, readdir, stat } from 'node:fs/promises'
 import path from 'node:path'
 
+import { createGlobPattern } from '../shared/create-glob-pattern'
 import { compareCodeUnits } from '../../core/compare-code-units'
-import { createGlobPattern } from './create-glob-pattern'
 
 /**
  * Lists the test files of a command, as Node finds them with `--test`: a file

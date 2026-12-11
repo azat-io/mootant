@@ -71,9 +71,10 @@ export function getCacheInputs(
  * concurrency and without the values of `provide` and `define`, which count by
  * name (`hashValues`): with `dangerouslyIgnoreUnhandledErrors` and the source
  * of `onUnhandledError` of the root configuration, which decide for every
- * project whether unhandled errors count, and with `TZ`, `NODE_ENV`, `LANG` and
- * the `LC_*` variables, which change verdicts whether test code reads them or
- * not.
+ * project whether unhandled errors count, and with the hashes of `TZ`,
+ * `NODE_ENV`, `LANG`, the `LC_*` variables, `NODE_ICU_DATA`, `NODE_PATH`,
+ * `NODE_PRESERVE_SYMLINKS` and `NODE_OPTIONS` that the project's workers saw,
+ * which change verdicts whether test code reads them or not.
  *
  * @param project - Vitest project.
  * @param hashes - Hashes of the environment variables the project's workers
@@ -101,6 +102,7 @@ function describeProjectSettings(
     onUnhandledError: filter ? String(filter) : null,
     environmentOptions: config.environmentOptions,
     update: config.snapshotOptions.updateSnapshot,
+    nodeOptions: hashes['NODE_OPTIONS'] ?? null,
     maxConcurrency: config.maxConcurrency,
     environment: config.environment,
     testTimeout: config.testTimeout,

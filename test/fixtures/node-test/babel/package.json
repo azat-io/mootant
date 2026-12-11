@@ -1,0 +1,7 @@
+{
+  "name": "node-test-babel",
+  "private": true,
+  "scripts": {
+    "test": "node --require @babel/register --test"
+  }
+}

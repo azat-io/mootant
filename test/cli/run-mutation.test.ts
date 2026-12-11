@@ -137,6 +137,7 @@ describe('runMutation', () => {
     expect(Object.keys(getBuiltInAdapters())).toStrictEqual([
       'vitest',
       'jest',
+      'mocha',
       'node-test',
     ])
   })

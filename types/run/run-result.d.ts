@@ -93,7 +93,7 @@ export interface RunResult {
 
   /**
    * Tests the dry run saw, or the dry run of an earlier run that the run
-   * reused.
+   * reused, in the test files that load a mutated file.
    */
   tests: DryTest[]
 

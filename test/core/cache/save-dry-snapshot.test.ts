@@ -52,7 +52,7 @@ async function createSnapshot(
   key = 'key',
 ): Promise<{ snapshot: DrySnapshot; tree: ProjectTree }> {
   let test = path.join(root, 'a.test.ts')
-  let hashes = await hashFiles([test])
+  let hashes = await hashFiles([test], root)
   let tree = await hashTree()
   return {
     snapshot: {
@@ -184,6 +184,19 @@ describe('saveDrySnapshot', () => {
       await expect(readKey()).resolves.toBeNull()
     },
   )
+
+  it('names the root of the project when the names in it changed during the run', async () => {
+    await saveOld()
+    let { snapshot, tree } = await createSnapshot()
+    let hashes = await hashFiles([root], root)
+    snapshot.files.unshift([root, hashes.get(root)!])
+    await writeFile(path.join(root, 'b.test.ts'), 'test')
+
+    await expect(save(snapshot, tree)).resolves.toBe(
+      'the root of the project changed during the run',
+    )
+    await expect(readKey()).resolves.toBeNull()
+  })
 
   it('removes the saved one and names nothing when the tree can no longer be read', async () => {
     await saveOld()

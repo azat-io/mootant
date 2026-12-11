@@ -12,6 +12,14 @@ export interface FileInputTracking {
   stop(): { modified: string[]; files: string[] }
 
   /**
+   * Returns what the code read so far, as `stop` does, and goes on recording.
+   *
+   * @returns Each sorted: the files counted that the code changed itself, and
+   *   the files counted.
+   */
+  list(): { modified: string[]; files: string[] }
+
+  /**
    * Tells whether the code wrote a path itself, by the path it gave or by the
    * real path of its directory, also after `stop`.
    */

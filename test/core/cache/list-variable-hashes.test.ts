@@ -41,6 +41,27 @@ describe('listVariableHashes', () => {
     expect(hashes[0]![1]).toMatch(/^[\da-f]{64}$/u)
   })
 
+  it('reads a name that the variables only inherit as unset, and one of their own by its value', () => {
+    let names = [
+      'hasOwnProperty',
+      'constructor',
+      '__proto__',
+      'toString',
+      'valueOf',
+    ]
+
+    expect(listVariableHashes(names, { A: '1' }).slice(1)).toStrictEqual([
+      ['__proto__', null],
+      ['constructor', null],
+      ['hasOwnProperty', null],
+      ['toString', null],
+      ['valueOf', null],
+    ])
+    expect(
+      listVariableHashes(['constructor'], { constructor: 'own' }).slice(1),
+    ).toStrictEqual([['constructor', hash('own')]])
+  })
+
   it('changes * with any variable but those that change from shell to shell or tests never see', () => {
     let first = hashAll({ UNSET: undefined, OTHER: 'x', PWD: '/a', _: 'a' })
 

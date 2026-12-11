@@ -25,6 +25,7 @@ export interface Diagnostic {
     | 'template-skipped'
     | 'instrument-error'
     | 'unsupported-file'
+    | 'unconfirmed-kill'
     | 'teardown-failed'
     | 'outside-workers'
     | 'unknown-mutator'

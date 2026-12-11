@@ -3,6 +3,7 @@ import {
   readFile,
   realpath,
   mkdtemp,
+  symlink,
   utimes,
   mkdir,
   rm,
@@ -184,6 +185,145 @@ describe('saveRunCache', () => {
     expect(Object.keys(content.entries)).toStrictEqual(['slot-a', 'slot-b'])
   })
 
+  it('leaves out an entry whose run read a file beyond the dry run that was removed during the run', async () => {
+    let folder = path.join(root, 'removed')
+    let future = new Date(Date.now() + 10_000_000)
+    await mkdir(folder)
+    await utimes(folder, future, future)
+    let cache = createCache()
+    cache.pending.get('slot-b-extra')!.files.push(path.join(folder, 'flag.txt'))
+    let file = path.join(root, 'cache', 'run-v1.json')
+    await rm(file, { force: true })
+    let warning = await saveRunCache({
+      started: Date.now() + 1,
+      failed: false,
+      now: 2,
+      cache,
+      file,
+      root,
+    })
+    let content = JSON.parse(await readFile(file, 'utf8')) as RunCacheFile
+
+    expect(warning).toBeNull()
+    expect(Object.keys(content.entries)).toStrictEqual(['slot-a', 'slot-b'])
+  })
+
+  it('leaves out an entry whose run read a file beyond the dry run through a link whose target was removed during the run, whatever the time of the directory of the link', async () => {
+    let targets = path.join(root, 'removed-targets')
+    let links = path.join(root, 'removed-links')
+    let future = new Date(Date.now() + 10_000_000)
+    let past = new Date(Date.now() - 10_000_000)
+    await Promise.all([mkdir(targets), mkdir(links)])
+    await symlink('../removed-targets/flag.txt', path.join(links, 'flag.txt'))
+    await Promise.all([
+      utimes(targets, future, future),
+      utimes(links, past, past),
+    ])
+    let cache = createCache()
+    cache.pending.get('slot-b-extra')!.files.push(path.join(links, 'flag.txt'))
+    let file = path.join(root, 'cache', 'run-v1.json')
+    await rm(file, { force: true })
+    let warning = await saveRunCache({
+      started: Date.now() + 1,
+      failed: false,
+      now: 2,
+      cache,
+      file,
+      root,
+    })
+    let content = JSON.parse(await readFile(file, 'utf8')) as RunCacheFile
+
+    expect(warning).toBeNull()
+    expect(Object.keys(content.entries)).toStrictEqual(['slot-a', 'slot-b'])
+  })
+
+  it('leaves out the entries of a test file whose dependency was removed during the run', async () => {
+    let folder = path.join(root, 'taken')
+    let removed = path.join(folder, 'flag.txt')
+    let future = new Date(Date.now() + 10_000_000)
+    await mkdir(folder)
+    await utimes(folder, future, future)
+    let entry = createCache().entries.get('slot-b')!
+    let entries = new Map([
+      ['slot-c', entry],
+      ['slot-d', entry],
+    ])
+    let file = path.join(root, 'cache', 'run-v1.json')
+    await rm(file, { force: true })
+    let warning = await saveRunCache({
+      cache: createFakeCache({
+        dependencies: new Map([
+          ['c', [path.join(root, 'a.test.ts'), removed]],
+          ['d', [path.join(root, 'b.test.ts')]],
+        ]),
+        forget: name => {
+          entries.delete(`slot-${name}`)
+        },
+        hashes: new Map([[removed, 'flag']]),
+        entries,
+      }),
+      started: Date.now() + 1,
+      failed: false,
+      now: 2,
+      file,
+      root,
+    })
+    let content = JSON.parse(await readFile(file, 'utf8')) as RunCacheFile
+
+    expect(warning).toBeNull()
+    expect(Object.keys(content.entries)).toStrictEqual(['slot-d'])
+  })
+
+  it('leaves out the entries of a test file whose dependency, read through a link, lost its target during the run, and keeps those of one whose link led nowhere all along', async () => {
+    let targets = path.join(root, 'taken-targets')
+    let links = path.join(root, 'taken-links')
+    let taken = path.join(links, 'flag.txt')
+    let nowhere = path.join(links, 'nowhere.txt')
+    let future = new Date(Date.now() + 10_000_000)
+    let past = new Date(Date.now() - 10_000_000)
+    await Promise.all([mkdir(targets), mkdir(links)])
+    await Promise.all([
+      symlink('../taken-targets/flag.txt', taken),
+      symlink('../taken-targets/nowhere.txt', nowhere),
+    ])
+    await Promise.all([
+      utimes(targets, future, future),
+      utimes(links, past, past),
+    ])
+    let entry = createCache().entries.get('slot-b')!
+    let entries = new Map([
+      ['slot-c', entry],
+      ['slot-d', entry],
+    ])
+    let file = path.join(root, 'cache', 'run-v1.json')
+    await rm(file, { force: true })
+    let warning = await saveRunCache({
+      cache: createFakeCache({
+        dependencies: new Map([
+          ['d', [path.join(root, 'b.test.ts'), nowhere]],
+          ['c', [path.join(root, 'a.test.ts'), taken]],
+        ]),
+        hashes: new Map([
+          [taken, 'flag'],
+          [nowhere, null],
+        ]),
+        forget: name => {
+          entries.delete(`slot-${name}`)
+        },
+        entries,
+      }),
+      started: Date.now() + 1,
+      failed: false,
+      now: 2,
+      file,
+      root,
+    })
+    let content = JSON.parse(await readFile(file, 'utf8')) as RunCacheFile
+
+    expect(warning).toBeNull()
+    expect(Object.keys(content.entries)).toStrictEqual(['slot-d'])
+  })
+
   it('leaves out an entry whose run read a file changed during the run', async () => {
     let future = new Date(Date.now() + 10_000_000)
     await utimes(path.join(root, 'extra.json'), future, future)
@@ -234,6 +374,74 @@ describe('saveRunCache', () => {
       }) as unknown,
       slots: null,
     })
+  })
+
+  it('saves nothing when the test files whose dependencies changed during the run took every entry, and names the first dependency that took one', async () => {
+    let folder = path.join(root, 'lost')
+    await mkdir(folder)
+    let alone = path.join(folder, 'alone.json')
+    let shared = path.join(folder, 'shared.json')
+    let first = path.join(folder, 'c.test.ts')
+    let second = path.join(folder, 'd.test.ts')
+    let file = path.join(folder, 'run-v1.json')
+    await Promise.all(
+      [alone, shared, first, second].map(name => writeFile(name, name)),
+    )
+    let future = new Date(Date.now() + 10_000_000)
+    let past = new Date(Date.now() - 10_000_000)
+    await Promise.all([
+      utimes(alone, future, future),
+      utimes(shared, future, future),
+      utimes(first, past, past),
+      utimes(second, past, past),
+    ])
+    let entry = createCache().entries.get('slot-b')!
+    /**
+     * Saves the entries of two test files that depend on a file, after a test
+     * file without entries whose own dependency changed.
+     *
+     * @param dependency - File both test files depend on.
+     * @returns The warning.
+     */
+    function saveWith(dependency: string): ReturnType<typeof saveRunCache> {
+      let entries = new Map([
+        ['slot-c', entry],
+        ['slot-d', entry],
+      ])
+      return saveRunCache({
+        cache: createFakeCache({
+          dependencies: new Map([
+            ['without-entries', [alone]],
+            ['d', [second, dependency]],
+            ['c', [first, dependency]],
+          ]),
+          forget: name => {
+            entries.delete(`slot-${name}`)
+          },
+          entries,
+        }),
+        started: Date.now() + 1,
+        failed: false,
+        now: 2,
+        file,
+        root,
+      })
+    }
+
+    await expect(saveWith(shared)).resolves.toMatchObject({
+      message:
+        'Verdicts were not cached because lost/shared.json changed during the run.',
+      code: 'cache-skipped',
+    })
+
+    await utimes(root, future, future)
+
+    await expect(saveWith(root)).resolves.toMatchObject({
+      message:
+        'Verdicts were not cached because the root of the project changed during the run.',
+      code: 'cache-skipped',
+    })
+    await expect(readFile(file)).rejects.toMatchObject({ code: 'ENOENT' })
   })
 
   it('warns when the cache file cannot be written', async () => {

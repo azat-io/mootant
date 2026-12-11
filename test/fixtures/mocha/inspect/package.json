@@ -1,0 +1,7 @@
+{
+  "name": "mocha-inspect",
+  "private": true,
+  "scripts": {
+    "test": "mocha"
+  }
+}

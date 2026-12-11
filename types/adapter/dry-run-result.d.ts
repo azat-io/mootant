@@ -51,12 +51,14 @@ export interface DryRunResult {
   served: string[]
 
   /**
-   * Test files that ran, sorted by path.
+   * Test files that ran and loaded a mutated file, hung or failed outside their
+   * tests, or that the request named, sorted by path.
    */
   files: DryFile[]
 
   /**
-   * Tests that ran, in file order; skipped and todo tests are not listed.
+   * Tests that ran in `files`, in file order; skipped and todo tests are not
+   * listed.
    */
   tests: DryTest[]
 }

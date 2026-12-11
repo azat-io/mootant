@@ -15,6 +15,7 @@ import { listJestConfigPaths } from './list-jest-config-paths'
 import { listJestConfigFiles } from './list-jest-config-files'
 import { hashEnvironment } from '../shared/hash-environment'
 import { isTransformInput } from './is-transform-input'
+import { replaceRoot } from '../shared/replace-root'
 
 /**
  * Settings of a project configuration the cache leaves out: the cache
@@ -39,11 +40,6 @@ const GLOBAL_SETTINGS = [
 ]
 
 /**
- * What stands for the project root in the strings of the settings.
- */
-const ROOT = '<root>'
-
-/**
  * Lists what every verdict of a Jest session depends on beyond what each test
  * file read. Files: the root `package.json`; the paths the resolved
  * configuration names (`listJestConfigPaths`); the configuration file of the
@@ -62,11 +58,12 @@ const ROOT = '<root>'
  * of a file and how they run; the versions of Jest, of the `@jest/transform`
  * that strips types and of Node, whose own stripping and targets change the
  * code; whether every unit gets a new worker; and the variables that change
- * verdicts whether tests read them or not (`TZ`, `NODE_ENV`, `LANG`, `LC_*`)
- * with `BABEL_ENV`, which transformers read outside the tests, `NODE_OPTIONS`,
- * the Node flags and the variables the command and the options set.
- * Environment: the hashes of the variables of the host after global setup,
- * which every worker of every project starts from.
+ * verdicts whether tests read them or not (`TZ`, `NODE_ENV`, `LANG`, `LC_*`,
+ * `NODE_ICU_DATA`, `NODE_PATH`, `NODE_PRESERVE_SYMLINKS`) with `BABEL_ENV`,
+ * which transformers read outside the tests, `NODE_OPTIONS`, the Node flags and
+ * the variables the command and the options set. Environment: the hashes of the
+ * variables of the host after global setup, which every worker of every project
+ * starts from.
  *
  * @param input - What the session started with and what its dry runs read.
  * @param input.transforms - Files the transformers, the test environments, the
@@ -141,29 +138,4 @@ export function getJestCacheInputs(input: {
     files: [...files].toSorted(compareCodeUnits),
     settings: replaceRoot(settings, root),
   }
-}
-
-/**
- * Replaces the project root in every string of a value of plain JSON.
- *
- * @param value - Settings, or a part of them.
- * @param root - Real path of the project root.
- * @returns A copy with `<root>` in place of the root.
- */
-function replaceRoot(value: unknown, root: string): unknown {
-  if (typeof value === 'string') {
-    return value.replaceAll(root, ROOT)
-  }
-  if (Array.isArray(value)) {
-    return value.map(item => replaceRoot(item, root))
-  }
-  if (typeof value === 'object' && value !== null) {
-    return Object.fromEntries(
-      Object.entries(value).map(([key, item]) => [
-        key,
-        replaceRoot(item, root),
-      ]),
-    )
-  }
-  return value
 }

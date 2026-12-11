@@ -1,0 +1,7 @@
+{
+  "name": "mocha-ci-run",
+  "private": true,
+  "scripts": {
+    "test": "mocha"
+  }
+}

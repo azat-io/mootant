@@ -1,0 +1,7 @@
+{
+  "name": "node-test-env-file",
+  "private": true,
+  "scripts": {
+    "test": "node --env-file=early.env --test"
+  }
+}

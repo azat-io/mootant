@@ -24,6 +24,7 @@ import { shortenDryRuns } from '../../helpers/shorten-dry-runs'
 import { getJestMajors } from '../../helpers/get-jest-majors'
 import { jestAdapter } from '../../../adapters/jest/index'
 import { runReference } from '../../helpers/run-reference'
+import { listMutants } from '../../../core/list-mutants'
 import { runMutants } from '../../../core/run-mutants'
 import { isAlive } from '../../helpers/is-alive'
 import { version } from '../../../package.json'
@@ -364,7 +365,7 @@ describe('jestAdapter', { timeout: 60_000 }, () => {
           cache: false,
         }),
       ).rejects.toThrow(
-        'Tests fail without mutants; fix them first (1 test file):\n  test/parse.test.js: fails to load: Missing fixture data',
+        'Tests fail without mutants; fix them first (1 test file):\n  test/parse.test.js: fails outside its tests: Missing fixture data',
       )
     })
 
@@ -408,7 +409,7 @@ describe('jestAdapter', { timeout: 60_000 }, () => {
             cwd: root,
           }),
         ).rejects.toThrow(
-          `Tests fail without mutants; fix them first (1 test file):\n  test/${test}.test.js: fails to load: Snapshots are obsolete or failed while every test passed, which fails a plain run of Jest too.\nSnapshots may be missing or obsolete: mootant never writes or removes them, so update them with the test runner first.`,
+          `Tests fail without mutants; fix them first (1 test file):\n  test/${test}.test.js: fails outside its tests: Snapshots are obsolete or failed while every test passed, which fails a plain run of Jest too.\nSnapshots may be missing or obsolete: mootant never writes or removes them, so update them with the test runner first.`,
         )
         await expect(readFile(snapshots, 'utf8')).resolves.toBe(text)
 
@@ -489,7 +490,7 @@ describe('jestAdapter', { timeout: 60_000 }, () => {
           cwd: root,
         }),
       ).rejects.toThrow(
-        'Tests fail without mutants; fix them first (1 test file):\n  test/parse.test.js: fails to load: The setup broke',
+        'Tests fail without mutants; fix them first (1 test file):\n  test/parse.test.js: fails outside its tests: The setup broke',
       )
     })
 
@@ -728,6 +729,63 @@ describe('jestAdapter', { timeout: 60_000 }, () => {
         'Tests hang without mutants: "logs, then waits for a lock when asked" in test/hang.test.js',
       )
       expect(output.join('').match(/waiting for the lock/gu)).toHaveLength(1)
+    })
+
+    it('counts a kill once a second unit repeats it, so a test that failed only in the first unit gives Survived and a warning, while a real failure stays Killed', async () => {
+      let root = await createProject('chance')
+      let log = await mkdtemp(path.join(tmpdir(), 'mootant-chance-'))
+      directories.push(log)
+      let listing = await listMutants({ paths: ['src'], cwd: root })
+      let ids = ['percent >= 100', 'price + (price * percent) / 100'].map(
+        replacement =>
+          listing.files[0]!.mutants.find(
+            mutant => mutant.replacement === replacement,
+          )!.id,
+      )
+      /**
+       * "takes everything off at 100 percent" fails only in the first process
+       * where `percent >= 100` makes the discount throw, as a test that fails
+       * by chance would, while `price +` fails both tests in every process.
+       */
+      let result = await runMutants({
+        builtIns: createBuiltIns(
+          'jest',
+          jestAdapter({ env: { CHANCE_LOG: log } }),
+        ),
+        mutantIds: ids,
+        paths: ['src'],
+        concurrency: 1,
+        cache: false,
+        cwd: root,
+      })
+
+      expect(
+        result.results.map(entry => [
+          entry.mutant.replacement,
+          entry.status,
+          entry.cause,
+          entry.tries,
+        ]),
+      ).toStrictEqual([
+        ['percent >= 100', 'Survived', null, 2],
+        ['price + (price * percent) / 100', 'Killed', 'assertion', 2],
+      ])
+      expect(result.runs.isolated).toBe(2)
+      expect(result.diagnostics).toStrictEqual([
+        {
+          message: expect.stringMatching(
+            /^The test file test\/price\.test\.js failed with mutant .+ and passed when it ran again, so the failure did not count: "[^"]*takes everything off at 100 percent" /u,
+          ) as string,
+          file: 'test/price.test.js',
+          code: 'unconfirmed-kill',
+          severity: 'warning',
+          column: null,
+          line: null,
+        },
+      ])
+      await expect(readFile(path.join(log, 'failed'), 'utf8')).resolves.toMatch(
+        /^\d+\n$/u,
+      )
     })
 
     it.each(['jest', 'jest --passWithNoTests'])(

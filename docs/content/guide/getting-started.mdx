@@ -9,10 +9,12 @@ keywords:
   - installation
   - vitest
   - jest
+  - mocha
   - node test runner
   - test quality
 ---
 
+import RequirementBadges from '../../components/RequirementBadges.astro'
 import recheckOutput from '../../components/recheck-output.ansi?raw'
 import IconAdjustments from '../../icons/adjustments-horizontal.svg'
 import skillSession from '../../components/skill-session.ansi?raw'
@@ -22,13 +24,8 @@ import DiscountProbe from '../../components/DiscountProbe.astro'
 import DemoLink from '../../components/DemoLink.astro'
 import Terminal from '../../components/Terminal.astro'
 import IconPlay from '../../icons/player-play.svg'
-import Badge from '../../components/Badge.astro'
 import Cards from '../../components/Cards.astro'
-import IconHexagon from '../../icons/hexagon.svg'
-import IconNodejs from '../../icons/nodejs.svg'
-import IconVitest from '../../icons/vitest.svg'
 import Card from '../../components/Card.astro'
-import IconJest from '../../icons/jest.svg'
 import IconDna from '../../icons/dna.svg'
 
 Mootant makes small changes to your code, called mutants, and runs the tests
@@ -37,33 +34,11 @@ detect.** It may reveal a missing test or assertion.
 
 ## Requirements
 
-Mootant needs Node.js and tests on [Vitest](https://vitest.dev),
-[Jest](https://jestjs.io) or [Node Test](https://nodejs.org/api/test.html), the
-test runner built into Node.js. The tests have to pass as they are: Mootant runs
-them without mutants first.
+To use Mootant, you need Node.js and one of the test runners below. Your project
+should already have tests, and all of them must pass. Mootant runs these tests
+on your original code before it starts testing mutations.
 
-<div class="badges">
-  <Badge
-    icon={IconHexagon}
-    title="Node.js"
-    text="20.19, 22.12 or later"
-  />
-  <Badge
-    icon={IconVitest}
-    title="Vitest"
-    text="Version 5"
-  />
-  <Badge
-    icon={IconJest}
-    title="Jest"
-    text="Version 29.7+"
-  />
-  <Badge
-    icon={IconNodejs}
-    title="Node Test"
-    text="Built-in"
-  />
-</div>
+<RequirementBadges />
 
 See [compatibility](/guide/compatibility) for test runner and framework limits.
 Vitest 5 does not support Node.js 20.
@@ -84,10 +59,10 @@ Point Mootant at your source code:
 npx mootant run src
 ```
 
-Mootant finds Vitest, Jest or Node Test and uses your existing configuration.
-The mutants are compiled into your code in memory: Mootant does not rewrite your
-source files to apply them. Each mutant runs only the test files that reach it.
-Tests still run in your project directory; see
+Mootant finds Vitest, Jest, Mocha or Node Test and uses your existing
+configuration. The mutants are compiled into your code in memory: Mootant does
+not rewrite your source files to apply them. Each mutant runs only the test
+files that reach it. Tests still run in your project directory; see
 [compatibility](/guide/compatibility) for the effects of tests that write files.
 
 Here is an example report for a discount function:

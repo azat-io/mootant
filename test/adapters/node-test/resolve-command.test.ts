@@ -10,7 +10,7 @@ import { parseCommand } from '../../../adapters/shared/parse-command'
  * @returns What `resolveCommand` gives.
  */
 function resolve(text: string): ReturnType<typeof resolveCommand> {
-  return resolveCommand(parseCommand(text)[0] ?? [])
+  return resolveCommand(parseCommand(text)[0] ?? [], [])
 }
 
 describe('resolveCommand', () => {
@@ -23,10 +23,21 @@ describe('resolveCommand', () => {
       flags: [['--import', 'tsx'], ['--test']],
       env: { A: '1', B: '2', C: '3' },
       files: ['test/**/*.test.ts'],
+      diagnostics: [],
       tool: 'node',
     })
     expect(resolve('/usr/local/bin/node.exe --test')).toMatchObject({
       tool: 'node',
+    })
+  })
+
+  it('reads a flag of Node spelled with underscores as Node does, with its value', () => {
+    expect(resolve('node --experimental_loader ./l.mjs --test')).toStrictEqual({
+      flags: [['--experimental_loader', './l.mjs'], ['--test']],
+      diagnostics: [],
+      tool: 'node',
+      files: [],
+      env: {},
     })
   })
 
@@ -56,10 +67,60 @@ describe('resolveCommand', () => {
       'A=1',
       'bnt --help',
       'better-node-test -h',
+      'c8 --reports-dir coverage/node vitest run',
+      'nyc npm test',
     ]) {
       expect(resolve(text)).toBeNull()
     }
   })
+
+  it.each<[string, ReturnType<typeof resolveCommand>]>([
+    [
+      'c8 node --test test/unit/*.test.js',
+      {
+        files: ['test/unit/*.test.js'],
+        flags: [['--test']],
+        diagnostics: [],
+        tool: 'node',
+        env: {},
+      },
+    ],
+    [
+      'nyc --reporter=lcov node --import tsx --test',
+      {
+        flags: [['--import', 'tsx'], ['--test']],
+        diagnostics: [],
+        tool: 'node',
+        files: [],
+        env: {},
+      },
+    ],
+    [
+      'c8 --reports-dir coverage/node node --test',
+      {
+        flags: [['--test']],
+        diagnostics: [],
+        tool: 'node',
+        files: [],
+        env: {},
+      },
+    ],
+    [
+      'A=1 npx c8 --all tsx --test a.ts',
+      {
+        flags: [['--import', 'tsx'], ['--test']],
+        env: { A: '1' },
+        diagnostics: [],
+        files: ['a.ts'],
+        tool: 'tsx',
+      },
+    ],
+  ])(
+    'reads the command that the coverage tool of %s runs, past its options and their values, without a warning',
+    (text, command) => {
+      expect(resolve(text)).toStrictEqual(command)
+    },
+  )
 
   it('reads tsx with --test as Node with tsx', () => {
     expect(
@@ -67,6 +128,7 @@ describe('resolveCommand', () => {
     ).toStrictEqual({
       flags: [['--import', 'tsx'], ['--test'], ['--test-only']],
       env: { TSX_TSCONFIG_PATH: 'tsconfig.test.json' },
+      diagnostics: [],
       files: ['a.ts'],
       tool: 'tsx',
     })
@@ -86,6 +148,7 @@ describe('resolveCommand', () => {
       flags: [['--test-name-pattern=some name']],
       env: { NODE_ENV: 'test' },
       files: ['a.test.ts'],
+      diagnostics: [],
       tool: 'bnt',
     })
     expect(resolve('better-node-test -t')).toMatchObject({
@@ -107,6 +170,7 @@ describe('resolveCommand', () => {
         ['--expose-gc'],
       ],
       files: ['test/*.test.js', 'x', 'z.test.js'],
+      diagnostics: [],
       tool: 'borp',
       env: {},
     })

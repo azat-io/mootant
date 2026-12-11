@@ -1,3 +1,7 @@
+import type { UnitEndRecord } from '../../shared/types/unit-end-record'
+import type { LateRecord } from '../../shared/types/late-record'
+import type { UnitRecord } from '../../shared/types/unit-record'
+
 /**
  * One line of the out file of a test process. The preload writes each record
  * when it happens, synchronously, so a process that is killed or exits without
@@ -36,33 +40,6 @@ export type NodeTestRecord =
     }
   | {
       /**
-       * Which module hooks switch modules: `registerHooks` in the main thread,
-       * or `module.register()` in a thread of their own.
-       */
-      hooks: 'async' | 'sync'
-
-      /**
-       * Kind of the record.
-       */
-      kind: 'start'
-
-      /**
-       * Epoch milliseconds when the preload started.
-       */
-      time: number
-
-      /**
-       * Version of Node, such as `v22.12.0`.
-       */
-      node: string
-
-      /**
-       * Process id.
-       */
-      pid: number
-    }
-  | {
-      /**
        * Earlier tries of the process with the same full name.
        */
       occurrence: number
@@ -97,19 +74,6 @@ export type NodeTestRecord =
     }
   | {
       /**
-       * Kind of the record.
-       */
-      kind: 'mismatched' | 'served' | 'load'
-
-      /**
-       * Absolute path of the file: a module the process loaded, a switched file
-       * whose loaded text differed from the original, or a switched file whose
-       * switched text ran.
-       */
-      file: string
-    }
-  | {
-      /**
        * Kind of the record: a failed try turned out a todo test after it was
        * recorded, or it made the unit stop starting tests.
        */
@@ -140,85 +104,8 @@ export type NodeTestRecord =
   | NodeTestReport
   | NodeTestTry
   | NodeTestEnd
-
-/**
- * Facts of a test process at its exit.
- */
-export interface NodeTestEnd {
-  /**
-   * Ids of the mutants whose sites ran outside tries, sorted, or null when
-   * coverage is not collected.
-   */
-  covers: string[] | null
-
-  /**
-   * Names of the environment variables the code read, or `*` when it listed
-   * them all, sorted.
-   */
-  environment: string[]
-
-  /**
-   * Milliseconds the process spent outside tries after the first try started.
-   */
-  hookDuration: number
-
-  /**
-   * Milliseconds from the start of the preload to the start of the first try,
-   * or to the exit without one.
-   */
-  loadDuration: number
-
-  /**
-   * Whether a try started while another one that is not its parent ran.
-   */
-  concurrent: boolean
-
-  /**
-   * Files and directories among `files` that the code changed itself, sorted.
-   */
-  modified: string[]
-
-  /**
-   * Absolute paths in Node's `require` cache at the exit.
-   */
-  required: string[]
-
-  /**
-   * Milliseconds from the start of the preload to the exit.
-   */
-  duration: number
-
-  /**
-   * Whether the active mutant's site returned true anywhere in the process.
-   */
-  reached: boolean
-
-  /**
-   * Files and directories the code read through `node:fs` that count as inputs
-   * (`createInputFilter`), a missing one included, sorted.
-   */
-  files: string[]
-
-  /**
-   * Site evaluations of the whole process, in tries and outside them.
-   */
-  total: number
-
-  /**
-   * Exit code of the process.
-   */
-  code: number
-
-  /**
-   * Site evaluations outside tries.
-   */
-  hits: number
-
-  /**
-   * Kind of the record.
-   */
-  kind: 'end'
-}
+  | LateRecord
+  | UnitRecord
 
 /**
  * Facts of one try once node:test finished its test, as the preload records
@@ -288,6 +175,58 @@ export interface NodeTestTry {
    * Kind of the record.
    */
   kind: 'try'
+}
+
+/**
+ * Facts of a test process at its exit.
+ */
+export interface NodeTestEnd extends UnitEndRecord {
+  /**
+   * Ids of the mutants whose sites ran outside tries, sorted, or null when
+   * coverage is not collected.
+   */
+  covers: string[] | null
+
+  /**
+   * Milliseconds the process spent outside tries after the first try started.
+   */
+  hookDuration: number
+
+  /**
+   * Milliseconds from the start of the preload to the start of the first try,
+   * or to the exit without one.
+   */
+  loadDuration: number
+
+  /**
+   * Whether a try started while another one that is not its parent ran.
+   */
+  concurrent: boolean
+
+  /**
+   * Milliseconds from the start of the preload to the exit.
+   */
+  duration: number
+
+  /**
+   * Whether the active mutant's site returned true anywhere in the process.
+   */
+  reached: boolean
+
+  /**
+   * Site evaluations of the whole process, in tries and outside them.
+   */
+  total: number
+
+  /**
+   * Exit code of the process.
+   */
+  code: number
+
+  /**
+   * Site evaluations outside tries.
+   */
+  hits: number
 }
 
 /**

@@ -1,4 +1,5 @@
-import type { TestProcessOutcome } from './types/test-process-outcome'
+import type { TestProcessOutcome } from '../shared/types/test-process-outcome'
+import type { NodeTestRecord } from './types/node-test-record'
 import type { DryFile } from '../../types/adapter/dry-file'
 import type { DryTest } from '../../types/adapter/dry-test'
 import type { NodeTestUnit } from './types/node-test-unit'
@@ -46,8 +47,9 @@ interface DryFileReport {
  * mootant's reporter records since plain `node` exits with 0 after it from Node
  * 22 on (`describeHookFailure`). The uncaught errors that count against the
  * file are its errors (`listFileErrors`). Uncaught errors that node:test gave
- * to a todo test count nowhere (`dropTodoErrors`). Dependencies are left for
- * the caller.
+ * to a todo test count nowhere (`dropTodoErrors`). The time outside tries
+ * counts to the exit of the process, so it holds what the project's own exit
+ * listeners take after the end record. Dependencies are left for the caller.
  *
  * @param outcome - What the process left behind.
  * @param input - Test file and project root.
@@ -56,7 +58,7 @@ interface DryFileReport {
  * @returns The test file, its tests, its expected failures and its hang.
  */
 export function buildDryFile(
-  outcome: TestProcessOutcome,
+  outcome: TestProcessOutcome<NodeTestRecord>,
   input: { root: string; file: string },
 ): DryFileReport {
   let records = dropTodoErrors(outcome.records)
@@ -67,8 +69,13 @@ export function buildDryFile(
     root,
     file,
   })
+  let start = records.find(record => record.kind === 'start')
   let end = records.find(record => record.kind === 'end')
   let hook = records.find(record => record.kind === 'root-hook')
+  let afterEnd = 0
+  if (start !== undefined && end !== undefined) {
+    afterEnd = Math.max(0, outcome.exited - start.time - end.duration)
+  }
   let fileErrors = listFileErrors(records)
   let errors = fileErrors.map(entry => entry.message)
   let loadErrors = fileErrors.filter(entry => entry.load).length
@@ -90,8 +97,8 @@ export function buildDryFile(
         environment: end.environment,
         modified: end.modified,
       }),
+      hookDuration: (end?.hookDuration ?? 0) + afterEnd,
       loadDuration: end?.loadDuration ?? 0,
-      hookDuration: end?.hookDuration ?? 0,
       concurrent: end?.concurrent ?? false,
       covers: end?.covers ?? [],
       hits: end?.hits ?? 0,
@@ -126,7 +133,7 @@ export function buildDryFile(
  * @returns Id and full name of the test, or nulls outside tests.
  */
 function findRunningTest(
-  outcome: TestProcessOutcome,
+  outcome: TestProcessOutcome<NodeTestRecord>,
   input: { root: string; file: string },
 ): { name: string | null; test: string | null } {
   let last = listRunningTries(outcome.records).at(-1)

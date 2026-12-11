@@ -7,8 +7,8 @@ import type { TryContext } from './try-context'
  */
 export interface TryTracker {
   /**
-   * Ends the process's records: records the tries not recorded yet and the end
-   * record with the inputs the process read.
+   * Records the tries not recorded yet and the end record, with the inputs the
+   * process read so far.
    */
   exit(
     code: number,

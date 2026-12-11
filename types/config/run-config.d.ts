@@ -26,11 +26,12 @@ export interface RunConfig {
   hitLimit?: { factor?: number; floor?: number }
 
   /**
-   * Test runner: a built-in name (`vitest`, `jest` or `node-test`, no options),
-   * or an adapter object that the configuration file imports, such as
+   * Test runner: a built-in name (`vitest`, `jest`, `mocha` or `node-test`, no
+   * options), or an adapter object that the configuration file imports, such as
    * `vitestAdapter({ config: 'vitest.unit.config.ts' })`, `jestAdapter({
-   * command: 'jest --config jest.unit.js' })` or `nodeTestAdapter({ command:
-   * 'bnt' })`. Detected when omitted.
+   * command: 'jest --config jest.unit.js' })`, `mochaAdapter({ command: 'mocha
+   * --require ts-node/register' })` or `nodeTestAdapter({ command: 'bnt' })`.
+   * Detected when omitted.
    */
   runner?: TestAdapter | string
 
@@ -43,11 +44,11 @@ export interface RunConfig {
 
   /**
    * Parallel units: run one test file for several mutants at once, each run in
-   * a process of its own, with Vitest and Node Test; faster when a few test
-   * files cover most mutants, but runs of one test file that share something
-   * outside their processes, such as a fixed file, port or database, may give
-   * false verdicts. False when omitted, so a test file runs for one mutant at a
-   * time, as a plain run never runs a test file twice at once.
+   * a process of its own, with Vitest, Mocha and Node Test; faster when a few
+   * test files cover most mutants, but runs of one test file that share
+   * something outside their processes, such as a fixed file, port or database,
+   * may give false verdicts. False when omitted, so a test file runs for one
+   * mutant at a time, as a plain run never runs a test file twice at once.
    */
   parallelUnits?: boolean
 
@@ -61,7 +62,8 @@ export interface RunConfig {
   incremental?: boolean
 
   /**
-   * Most test files at once; the runner's own setting when omitted.
+   * Most test files at once; the runner's own setting when omitted, or CPU
+   * cores minus one for Mocha and Node Test.
    */
   concurrency?: number
 

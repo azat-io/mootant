@@ -7,7 +7,7 @@ import { runIsolatedRounds } from '../../../core/run/run-isolated-rounds'
 import { createTestRun } from '../../helpers/create-test-run'
 
 describe('previewIsolatedUnit', () => {
-  it('counts the verdicts of isolated units as they end', async () => {
+  it('counts the verdicts of isolated units as they end, a kill once its rerun repeats it', async () => {
     let { session, state, fake } = await createTestRun(
       {
         tests: [
@@ -40,11 +40,14 @@ describe('previewIsolatedUnit', () => {
       'end 0',
       'end 1',
       'end 2',
-      { kind: 'verdicts', survived: 0, timeout: 0, killed: 1, error: 0 },
       'run 2',
       'end 0',
-      { kind: 'verdicts', survived: 1, timeout: 0, killed: 1, error: 0 },
+      { kind: 'verdicts', survived: 0, timeout: 0, killed: 1, error: 0 },
       'end 1',
+      { kind: 'verdicts', survived: 1, timeout: 0, killed: 1, error: 0 },
+      'end 2',
+      'run 3',
+      'end 0',
       { kind: 'verdicts', survived: 1, timeout: 0, killed: 2, error: 0 },
     ])
     expect(state.live!.running).toBeNull()

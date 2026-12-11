@@ -16,7 +16,7 @@ import { rankTestFile } from './rank-test-file'
  * counts the tests that reach any mutant of its module instead
  * (`RunState.moduleTests`), as few tests or none reach it from a try. The files
  * are those of its covering tests and, for a static mutant, the files that
- * reached it while loading. The order depends only on paths, imports and the
+ * reached it outside tests. The order depends only on paths, imports and the
  * coverage of the dry run, which hosts every mutant of the files of the run
  * whatever the selection, never on its durations, so the same project gets the
  * same plan on every run and for any selection of mutants.

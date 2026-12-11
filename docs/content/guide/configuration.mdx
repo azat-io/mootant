@@ -301,19 +301,19 @@ export default defineConfig({
 })
 ```
 
-| Setting                           | Default                                                           | For one run                               |
-| --------------------------------- | ----------------------------------------------------------------- | ----------------------------------------- |
-| [`paths`](#paths)                 | None                                                              | The paths after `mootant run`             |
-| [`threshold`](#threshold)         | None                                                              | `--threshold`                             |
-| [`concurrency`](#concurrency)     | `maxWorkers` of Vitest or Jest, CPU cores minus one for Node Test | `--concurrency`                           |
-| [`fast`](#fast)                   | `false`                                                           | `--fast`, `--no-fast`                     |
-| [`parallelUnits`](#parallelunits) | `false`                                                           | `--parallel-units`, `--no-parallel-units` |
-| [`cache`](#cache)                 | `true`                                                            | `--cache`, `--no-cache`                   |
-| [`incremental`](#incremental)     | `false`                                                           | `--incremental`, `--no-incremental`       |
-| [`html`](#html)                   | No report                                                         | `--html`, `--no-html`                     |
-| [`runner`](#runner)               | Detected                                                          | None                                      |
-| [`timeout`](#timeout)             | `{ factor: 3, constant: 250 }`                                    | None                                      |
-| [`hitLimit`](#hitlimit)           | `{ factor: 100, floor: 100000 }`                                  | None                                      |
+| Setting                           | Default                                                                     | For one run                               |
+| --------------------------------- | --------------------------------------------------------------------------- | ----------------------------------------- |
+| [`paths`](#paths)                 | None                                                                        | The paths after `mootant run`             |
+| [`threshold`](#threshold)         | None                                                                        | `--threshold`                             |
+| [`concurrency`](#concurrency)     | `maxWorkers` of Vitest or Jest, CPU cores minus one for Mocha and Node Test | `--concurrency`                           |
+| [`fast`](#fast)                   | `false`                                                                     | `--fast`, `--no-fast`                     |
+| [`parallelUnits`](#parallelunits) | `false`                                                                     | `--parallel-units`, `--no-parallel-units` |
+| [`cache`](#cache)                 | `true`                                                                      | `--cache`, `--no-cache`                   |
+| [`incremental`](#incremental)     | `false`                                                                     | `--incremental`, `--no-incremental`       |
+| [`html`](#html)                   | No report                                                                   | `--html`, `--no-html`                     |
+| [`runner`](#runner)               | Detected                                                                    | None                                      |
+| [`timeout`](#timeout)             | `{ factor: 3, constant: 250 }`                                              | None                                      |
+| [`hitLimit`](#hitlimit)           | `{ factor: 100, floor: 100000 }`                                            | None                                      |
 
 ### `paths`
 
@@ -329,8 +329,8 @@ is 1. No threshold by default. The `--threshold` option sets it for one run.
 ### `concurrency`
 
 The maximum number of test files to run at once. By default, Mootant uses the
-`maxWorkers` of Vitest or Jest, or the number of CPU cores minus one for Node
-Test. The `--concurrency` option sets it for one run.
+`maxWorkers` of Vitest or Jest, or the number of CPU cores minus one for Mocha
+and Node Test. The `--concurrency` option sets it for one run.
 
 This limits running test files, not the total number of worker processes.
 Mootant may also start idle processes for upcoming test files. The limit for
@@ -341,14 +341,14 @@ these spare processes is the number of CPU cores left after subtracting
 
 Fast mode tries many mutants in one test run and trusts their kills. It is
 faster, but a kill may be false, and tests that run concurrently run one at a
-time. It works with Vitest and changes nothing with Jest and Node Test. `false`
-by default. `--fast` and `--no-fast` set it for one run.
+time. It works with Vitest and changes nothing with Jest, Mocha and Node Test.
+`false` by default. `--fast` and `--no-fast` set it for one run.
 
 ### `parallelUnits`
 
 Runs a test file for several mutants at once. This speeds up runs where a few
-test files cover most mutants. It works with Vitest and Node Test and changes
-nothing with Jest. `false` by default. `--parallel-units` and
+test files cover most mutants. It works with Vitest, Mocha and Node Test and
+changes nothing with Jest. `false` by default. `--parallel-units` and
 `--no-parallel-units` set it for one run.
 
 Turn it on only if a test file can safely run twice at once: its tests use no
@@ -382,7 +382,8 @@ can reuse individual verdicts or skip starting the test runner entirely.
 
 A verdict is reused while the mutated file and the inputs read by its tests stay
 unchanged. Tracked inputs include files, environment variables and, with Vitest,
-`provide` and `define` values.
+`provide` and `define` values. A kill by a crash and a `Timeout` caused by
+exceeding the time limit depend on the load of the machine and are never cached.
 
 Mootant tracks files read by tests, including files outside the project root,
 such as workspace fixtures, and files of installed packages. Inputs that need
@@ -441,7 +442,7 @@ Otherwise, delete the cache directory after changing that file.
 - Files that editors and other tools keep in the project, such as `.idea`, count
   as changes too.
 - A mutant without a cached verdict starts the test runner too. This includes a
-  `Timeout` caused by exceeding the time limit.
+  `Timeout` caused by exceeding the time limit and a kill by a crash.
 - No tests run, and neither do global setup and teardown. Results that depend on
   global setup, such as a server it starts, stay those of the saved run. A
   global setup that would fail now goes unnoticed.
@@ -454,7 +455,7 @@ Mootant does not save a dry run for reuse if:
 
 - The run has errors.
 - A test file fails, then passes when it runs again.
-- A file changes during the run. A note names that file.
+- A file changes during the run. A note or a warning may name that file.
 - The test runner reports a problem as it stops.
 - Mootant cannot tell which files a test file read.
 - Mootant cannot list a directory of the project.
@@ -503,9 +504,10 @@ report only with `--html`, so a re-check keeps the report of the whole run.
 
 ### `runner`
 
-The test runner: `'vitest'`, `'jest'`, `'node-test'` or an adapter object. By
-default, Mootant detects it, and a runner that the test scripts of
-`package.json` call wins over one that is only installed.
+The test runner: `'vitest'`, `'jest'`, `'mocha'`, `'node-test'` or an adapter
+object. By default, Mootant detects it, and a runner that the test scripts of
+`package.json` call in a form Mootant reads wins over one that is only
+installed.
 
 To run Vitest with another configuration file than the one it finds, import the
 adapter from `mootant/vitest`. The path is relative to the root of the project:
@@ -544,6 +546,29 @@ export default defineConfig({
 - `freshWorkers`: `true` gives every run of a test file a new worker, so nothing
   a test file leaves in a worker reaches the next one. It is slower, and what
   global setup started and the files on disk stay shared. `false` by default.
+
+</details>
+
+The adapter of Mocha comes from `mootant/mocha`:
+
+```ts
+import { mochaAdapter } from 'mootant/mocha'
+import { defineConfig } from 'mootant'
+
+export default defineConfig({
+  run: {
+    runner: mochaAdapter({ command: 'mocha --require ts-node/register' }),
+  },
+})
+```
+
+<details>
+<summary>Options of `mochaAdapter`</summary>
+
+- `command`: the test command as a script of `package.json` has it, with one
+  Mocha call, such as `mocha --require ts-node/register`. Mootant reads its
+  variables and flags and never runs it. Taken from the test scripts by default.
+- `env`: environment variables added to the test processes
 
 </details>
 

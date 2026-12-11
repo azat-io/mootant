@@ -201,6 +201,7 @@ describe('getCacheInputs', () => {
         hookTimeout: 10_000,
         maxConcurrency: 5,
         testTimeout: 5000,
+        nodeOptions: null,
         env: { A: '1' },
         isolate: true,
         update: 'new',
@@ -266,6 +267,51 @@ describe('getCacheInputs', () => {
       'define=__D__',
       'define=a.b',
       'defines=',
+    ])
+  })
+
+  it('keeps NODE_ICU_DATA, NODE_PATH and NODE_PRESERVE_SYMLINKS among the variables of a project, as Node reads them before any module', () => {
+    let inputs = getCacheInputs(
+      {
+        vite: { config: { configFileDependencies: [] } },
+        projects: [createProject({})],
+      } as never,
+      {
+        '': {
+          NODE_PRESERVE_SYMLINKS: 's',
+          NODE_ICU_DATA: 'i',
+          NODE_PATH: 'n',
+          PATH: 'p',
+        },
+      },
+    )
+    let [settings] = inputs.settings as { variables: [string, string][] }[]
+
+    expect(settings!.variables).toStrictEqual([
+      ['NODE_ICU_DATA', 'i'],
+      ['NODE_PATH', 'n'],
+      ['NODE_PRESERVE_SYMLINKS', 's'],
+    ])
+  })
+
+  it('keeps the hash of NODE_OPTIONS that the workers of each project saw, as Node reads it before any module', () => {
+    let inputs = getCacheInputs(
+      {
+        projects: [createProject({}), createProject({ name: 'web' })],
+        vite: { config: { configFileDependencies: [] } },
+      } as never,
+      { '': { NODE_OPTIONS: 'o', PATH: 'p' } },
+    )
+    let settings = inputs.settings as {
+      variables: [string, string][]
+      nodeOptions: string | null
+    }[]
+
+    expect(
+      settings.map(({ nodeOptions, variables }) => [nodeOptions, variables]),
+    ).toStrictEqual([
+      ['o', []],
+      [null, []],
     ])
   })
 

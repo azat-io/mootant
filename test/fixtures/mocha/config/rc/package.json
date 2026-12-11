@@ -1,0 +1,7 @@
+{
+  "name": "mocha-config",
+  "private": true,
+  "mocha": {
+    "spec": "spec"
+  }
+}

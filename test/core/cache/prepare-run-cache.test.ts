@@ -454,6 +454,27 @@ describe('prepareRunCache', () => {
     }
   })
 
+  it('keeps the cache and the key of a test file when a file of the environment and a dependency are missing in a directory that changed during the run', async () => {
+    let a = path.join(root, 'a.test.ts')
+    let folder = path.join(root, 'probed')
+    let missing = path.join(folder, 'missing.ts')
+    let config = path.join(folder, 'vitest.config.ts')
+    let future = new Date(Date.now() + 10_000_000)
+    await mkdir(folder)
+    await utimes(folder, future, future)
+    let inputs = { ...createInputs(), files: [config] }
+
+    let { warning, cache } = await prepare(
+      { files: [{ dependencies: [missing], file: a }], cacheInputs: inputs },
+      { started: Date.now() + 1 },
+    )
+
+    expect(warning).toBeNull()
+    expect([...cache!.dependencies.values()]).toStrictEqual([[a, missing]])
+    expect(cache!.environment).toContain(config)
+    expect(cache!.entries.size).toBe(1)
+  })
+
   it('gives no cache, with a warning that names the file, when a file of the environment, or one that left every test file without a key, changed during the run', async () => {
     let a = path.join(root, 'a.test.ts')
     let b = path.join(root, 'b.test.ts')

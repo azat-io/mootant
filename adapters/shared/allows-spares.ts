@@ -32,9 +32,9 @@ const WATCHING_FLAGS = [
 /**
  * Tells whether Node flags let a test process start before its unit, as a
  * spare: none of them takes flags or code from a file before the modules of the
- * command line, which mootant cannot see, and none makes an idle process listen
- * for a debugger, write a profile or spend its time limit. Names are read as
- * Node's option parser reads them (`readFlagName`).
+ * command line, and none makes an idle process listen for a debugger, write a
+ * profile or spend its time limit. Names are read as Node's option parser reads
+ * them (`readFlagName`).
  *
  * @param flags - Node flags of the process, those of `NODE_OPTIONS` too.
  * @returns Whether the process may start as a spare.

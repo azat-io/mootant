@@ -7,7 +7,7 @@ import * as moduleApi from 'node:module'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 
-import { buildNodeTestPreload } from '../helpers/build-node-test-preload'
+import { buildPreload } from '../helpers/build-preload'
 import { listMutants } from '../../core/list-mutants'
 
 /**
@@ -225,7 +225,7 @@ describe.skipIf(
   let preload = { remove: () => Promise.resolve(), path: '' }
 
   beforeAll(async () => {
-    preload = await buildNodeTestPreload()
+    preload = await buildPreload('node-test')
   })
 
   afterEach(async () => {

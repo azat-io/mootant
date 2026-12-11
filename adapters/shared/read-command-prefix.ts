@@ -7,7 +7,8 @@ const SCRIPT_WORDS = new Set(['run-script', 'test', 'run', 't'])
  * Reads what comes before the binary of one simple command of a script
  * (`parseCommand`): leading `NAME=value` words and `env` or `cross-env` set
  * variables; `pnpm`, `pnpm exec`, `npx`, `npm exec`, `yarn` and `yarn exec` run
- * the binary that follows.
+ * the binary that follows. The options of `env`, `cross-env` and `npx` are
+ * passed over, and the package that npx's `-p` or `--package` names.
  *
  * @param words - Words of the simple command.
  * @returns The variables the command sets, the words after the binary and the
@@ -28,7 +29,10 @@ export function readCommandPrefix(words: readonly string[]): {
       environment[assignment.groups!['name']!] = assignment.groups!['value']!
     } else if (['cross-env', 'env', 'npx'].includes(binary)) {
       while (rest[0]?.startsWith('-')) {
-        rest.shift()
+        let option = rest.shift()!
+        if (binary === 'npx' && ['--package', '-p'].includes(option)) {
+          rest.shift()
+        }
       }
     } else if (['pnpm', 'yarn', 'npm'].includes(binary)) {
       let word = rest[0] ?? 'run'

@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs'
 import path from 'node:path'
 
-import { TRANSFORM_CONFIG_NAMES } from './transform-config-names'
+import { TRANSFORM_CONFIG_NAMES } from '../shared/transform-config-names'
 
 /**
  * Names of the configuration files of Babel, swc and Browserslist.

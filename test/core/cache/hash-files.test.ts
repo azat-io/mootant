@@ -10,7 +10,14 @@ import {
   it,
   vi,
 } from 'vitest'
-import { writeFile, mkdtemp, mkdir, rm } from 'node:fs/promises'
+import {
+  writeFile,
+  realpath,
+  symlink,
+  mkdtemp,
+  mkdir,
+  rm,
+} from 'node:fs/promises'
 import { execFileSync } from 'node:child_process'
 import { Readable } from 'node:stream'
 import { tmpdir } from 'node:os'
@@ -70,12 +77,15 @@ describe('hashFiles', () => {
 
   it('hashes each file once, equal contents equally', async () => {
     let first = path.join(directory, '0.ts')
-    let hashes = await hashFiles([
-      first,
-      first,
-      path.join(directory, '1.ts'),
-      path.join(directory, '2.ts'),
-    ])
+    let hashes = await hashFiles(
+      [
+        first,
+        first,
+        path.join(directory, '1.ts'),
+        path.join(directory, '2.ts'),
+      ],
+      directory,
+    )
 
     expect(readFile).toHaveBeenCalledTimes(3)
     expect(createReadStream).not.toHaveBeenCalled()
@@ -87,10 +97,10 @@ describe('hashFiles', () => {
 
   it('gives null for files that cannot be read', async () => {
     vi.mocked(readdir).mockRejectedValueOnce(new Error('EACCES'))
-    let hashes = await hashFiles([
-      path.join(directory, 'missing.ts'),
+    let hashes = await hashFiles(
+      [path.join(directory, 'missing.ts'), directory],
       directory,
-    ])
+    )
 
     expect([...hashes.values()]).toStrictEqual([null, null])
   })
@@ -98,23 +108,23 @@ describe('hashFiles', () => {
   it('reads a large file as a stream, with the hash of a whole read', async () => {
     let file = path.join(directory, 'chunks.txt')
     await writeFile(file, 'one two three')
-    let whole = (await hashFiles([file])).get(file)
+    let whole = (await hashFiles([file], directory)).get(file)
     let real = await actual.stat(file)
     vi.mocked(stat).mockResolvedValue(
       Object.assign(real, { size: 16 * 1024 * 1024 + 1 }),
     )
-    let streamed = (await hashFiles([file])).get(file)
+    let streamed = (await hashFiles([file], directory)).get(file)
     vi.mocked(createReadStream).mockImplementation(
       () =>
         Readable.from(
           ['one ', 'two ', 'three'].map(text => Buffer.from(text)),
         ) as never,
     )
-    let chunked = (await hashFiles([file])).get(file)
+    let chunked = (await hashFiles([file], directory)).get(file)
     vi.mocked(createReadStream).mockImplementation(
       () => Readable.from([Buffer.from('one two four')]) as never,
     )
-    let other = (await hashFiles([file])).get(file)
+    let other = (await hashFiles([file], directory)).get(file)
     await rm(file)
 
     expect(whole).toMatch(/^[\da-f]{64}$/u)
@@ -127,7 +137,7 @@ describe('hashFiles', () => {
     let pipe = path.join(directory, 'pipe')
     /* Cspell:disable-next-line */
     execFileSync('mkfifo', [pipe])
-    let hashes = await hashFiles([pipe, '/dev/null'])
+    let hashes = await hashFiles([pipe, '/dev/null'], directory)
 
     expect(Object.fromEntries(hashes)).toStrictEqual({
       '/dev/null': UNKNOWN_HASH,
@@ -143,18 +153,18 @@ describe('hashFiles', () => {
     await mkdir(folder)
     await writeFile(path.join(folder, 'b.json'), '')
     await writeFile(path.join(folder, 'a.json'), '')
-    let before = (await hashFiles([folder])).get(folder)
+    let before = (await hashFiles([folder], directory)).get(folder)
     await writeFile(path.join(folder, 'a.json'), 'changed')
-    let edited = (await hashFiles([folder])).get(folder)
+    let edited = (await hashFiles([folder], directory)).get(folder)
     await writeFile(path.join(folder, 'c.json'), '')
-    let added = (await hashFiles([folder])).get(folder)
+    let added = (await hashFiles([folder], directory)).get(folder)
     await mkdir(path.join(folder, 'd'))
-    let nested = (await hashFiles([folder])).get(folder)
+    let nested = (await hashFiles([folder], directory)).get(folder)
     await writeFile(path.join(folder, 'd/e.json'), '')
-    let inner = (await hashFiles([folder])).get(folder)
+    let inner = (await hashFiles([folder], directory)).get(folder)
     await rm(path.join(folder, 'd'), { recursive: true })
     await writeFile(path.join(folder, 'd'), '')
-    let replaced = (await hashFiles([folder])).get(folder)
+    let replaced = (await hashFiles([folder], directory)).get(folder)
     await rm(folder, { recursive: true })
 
     expect(before).toMatch(/^[\da-f]{64}$/u)
@@ -164,6 +174,61 @@ describe('hashFiles', () => {
     expect(inner).toBe(nested)
     expect(replaced).not.toBe(nested)
   })
+
+  it.each([
+    ['.mootant', 'mootant writes its reports there after a run'],
+    ['node_modules', 'mootant makes it for its cache in a root that has none'],
+  ])('leaves %s out of the names of the root, as %s', async (name, _reason) => {
+    let folder = path.join(directory, 'project')
+    await mkdir(folder)
+    await writeFile(path.join(folder, 'a.json'), '')
+    let before = (await hashFiles([folder], folder)).get(folder)
+    await mkdir(path.join(folder, name))
+    let after = (await hashFiles([folder], folder)).get(folder)
+    await rm(folder, { recursive: true })
+
+    expect(before).toMatch(/^[\da-f]{64}$/u)
+    expect(after).toBe(before)
+  })
+
+  it('leaves them out of the names of the root read by its real path, when the run gives the root by a link', async () => {
+    let folder = path.join(directory, 'project')
+    let link = path.join(directory, 'link')
+    await mkdir(folder)
+    await writeFile(path.join(folder, 'a.json'), '')
+    await symlink(folder, link)
+    let real = await realpath(folder)
+    let before = (await hashFiles([real], link)).get(real)
+    await mkdir(path.join(folder, 'node_modules'))
+    await mkdir(path.join(folder, '.mootant'))
+    let after = (await hashFiles([real], link)).get(real)
+    await rm(link)
+    await rm(folder, { recursive: true })
+
+    expect(before).toMatch(/^[\da-f]{64}$/u)
+    expect(after).toBe(before)
+  })
+
+  it.each(['.mootant', 'node_modules'])(
+    'keeps %s in the names of any other directory, as a folder or a file',
+    async name => {
+      let folder = path.join(directory, 'data')
+      await mkdir(folder)
+      await writeFile(path.join(folder, 'a.json'), '')
+      let before = (await hashFiles([folder], directory)).get(folder)
+      await mkdir(path.join(folder, name))
+      let withFolder = (await hashFiles([folder], directory)).get(folder)
+      await rm(path.join(folder, name), { recursive: true })
+      await writeFile(path.join(folder, name), '')
+      let withFile = (await hashFiles([folder], directory)).get(folder)
+      await rm(folder, { recursive: true })
+
+      expect(before).toMatch(/^[\da-f]{64}$/u)
+      expect(withFolder).not.toBe(before)
+      expect(withFile).not.toBe(before)
+      expect(withFile).not.toBe(withFolder)
+    },
+  )
 
   it('reads at most 32 files at once', async () => {
     vi.mocked(stat).mockResolvedValue({
@@ -186,6 +251,7 @@ describe('hashFiles', () => {
       Array.from({ length: 40 }, (_value, index) =>
         path.join(directory, `${index}.ts`),
       ),
+      directory,
     )
 
     expect(hashes.size).toBe(40)

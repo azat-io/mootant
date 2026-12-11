@@ -1,7 +1,7 @@
 /**
  * Why a mutant took the isolated path:
  *
- * - `static`: a test file reached it while loading;
+ * - `static`: a test file reached it outside tests;
  * - `first-reach`: in fast mode, a test reached it in only one of its two dry
  *   tries;
  * - `unrepeatable`: in fast mode, a covering test passed once and failed once

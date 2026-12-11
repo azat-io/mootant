@@ -81,7 +81,7 @@ export interface MutantState {
   cached: boolean
 
   /**
-   * Whether a test file reached it while loading.
+   * Whether a test file reached it outside tests.
    */
   static: boolean
 
@@ -102,7 +102,7 @@ export interface MutantState {
 }
 
 /**
- * Final evidence about a mutant: a kill, a confirmed timeout, or no verdict.
+ * Evidence about a mutant: a kill, a timeout, or no verdict.
  */
 export interface MutantVerdict {
   /**

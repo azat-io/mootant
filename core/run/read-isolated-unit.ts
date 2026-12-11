@@ -158,10 +158,10 @@ export function readIsolatedUnit(
  * to do with it. A test missing from the unit counts only when no test of the
  * unit passed under an id that the dry run did not have, since such a test may
  * be the missing one under another name: a name that holds the time or a
- * process id gives a test another id in each run in Node Test and Jest. A unit
- * that shows nothing that stopped it is complete either way. Otherwise a unit
- * that reached the mutant is survived evidence, and one that did not reach it
- * decided nothing.
+ * process id gives a test another id in each run in Node Test, Jest and Mocha.
+ * A unit that shows nothing that stopped it is complete either way. Otherwise a
+ * unit that reached the mutant is survived evidence, and one that did not reach
+ * it decided nothing.
  *
  * @param state - State of the run.
  * @param mutant - State of the unit's mutant.

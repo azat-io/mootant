@@ -24,3 +24,5 @@ updateConfig:
   ignoreDependencies:
     - jest-29
     - jest-environment-jsdom-29
+    - mocha-10
+    - mocha-11

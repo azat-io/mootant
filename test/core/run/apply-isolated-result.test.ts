@@ -1,6 +1,9 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import type { IsolatedFacts } from '../../../types/adapter/isolated-result'
+import type { DryRunResult } from '../../../types/adapter/dry-run-result'
+import type { IsolatedPlan } from '../../../types/adapter/isolated-plan'
+import type { MutantVerdict } from '../../../types/run/mutant-state'
 import type { IsolatedRequest } from '../../../types/run/run-state'
 import type { FakeWorld } from '../../helpers/create-fake-adapter'
 import type { TryFacts } from '../../../types/adapter/try-facts'
@@ -8,9 +11,89 @@ import type { RunCache } from '../../../types/cache/run-cache'
 
 import { createHitLimitError } from '../../../core/runtime/create-hit-limit-error'
 import { applyIsolatedResult } from '../../../core/run/apply-isolated-result'
+import { getFinalStatus } from '../../../core/run/get-final-status'
 import { createFakeCache } from '../../helpers/create-fake-cache'
 import { planIsolated } from '../../../core/run/plan-isolated'
 import { createTestRun } from '../../helpers/create-test-run'
+
+/**
+ * Message of a mutant whose units went missing twice.
+ */
+const UNREPORTED = 'The test runner did not report this mutant.'
+
+/**
+ * Runs units of the given mutants in `/t/a.test.ts` round after round in one
+ * run, each round the requests the round before returned, and records the
+ * results.
+ *
+ * @param world - Simulated project.
+ * @param mutants - Ids of the pending mutants, run in the first round.
+ * @param options - Changes to the units, and the cache.
+ * @param options.rounds - Changes the facts of a unit of a mutant, one function
+ *   per round; a unit whose `unit` becomes -1 goes missing.
+ * @param options.cache - Cache of the run; none by default.
+ * @returns State after the last round, the plans of the rounds and the requests
+ *   each round returned.
+ */
+async function applyRounds(
+  world: FakeWorld,
+  mutants: string[],
+  options: {
+    rounds: ((facts: IsolatedFacts, mutant: string) => IsolatedFacts)[]
+    cache?: RunCache
+  },
+): Promise<{
+  state: Awaited<ReturnType<typeof createTestRun>>['state']
+  next: IsolatedRequest[][]
+  plans: IsolatedPlan[]
+}> {
+  let { session, state } = await createTestRun(world, {
+    isolate: true,
+    mutants,
+  })
+  state.cache = options.cache ?? null
+  let plans: IsolatedPlan[] = []
+  let next: IsolatedRequest[][] = []
+
+  /**
+   * Runs the requests of a round with its changes, then the requests it
+   * returned in the next round, until no round is left.
+   *
+   * @param requests - What the round runs, one unit each.
+   * @param round - Number of the round, from 0.
+   */
+  async function runRound(
+    requests: IsolatedRequest[],
+    round: number,
+  ): Promise<void> {
+    let change = options.rounds[round]
+    if (change === undefined) {
+      return
+    }
+    let plan = planIsolated(state, requests)
+    let result = await session.runIsolated(plan)
+    let units = result.units
+      .map(facts => change(facts, plan.units[facts.unit]!.mutant))
+      .filter(facts => facts.unit >= 0)
+    let pending = applyIsolatedResult(state, { requests, plan }, { units })
+    plans.push(plan)
+    next.push(pending)
+    await runRound(pending, round + 1)
+  }
+
+  await runRound(
+    mutants.map(mutant => ({
+      file: '/t/a.test.ts',
+      confirming: false,
+      crashed: false,
+      retried: false,
+      raised: false,
+      mutant,
+    })),
+    0,
+  )
+  return { state, plans, next }
+}
 
 /**
  * Runs one isolated unit per mutant in `/t/a.test.ts` and records the result.
@@ -83,8 +166,42 @@ function stopTest(
   }
 }
 
+/**
+ * Makes the try of a test fail after it reached the mutant.
+ *
+ * @param facts - Facts of a unit.
+ * @param test - Id of the test.
+ * @param message - Failure message of the try.
+ * @returns The facts of the unit with the try changed.
+ */
+function failTest(
+  facts: IsolatedFacts,
+  test: string,
+  message: string,
+): IsolatedFacts {
+  return {
+    ...facts,
+    tests: facts.tests.map(entry =>
+      entry.test === test ? { ...entry, failed: true, message } : entry,
+    ),
+  }
+}
+
+/**
+ * Gives every test of a dry run the name `named <id>`.
+ *
+ * @param result - What the dry run reported.
+ * @returns The result with the tests named.
+ */
+function nameTests(result: DryRunResult): DryRunResult {
+  return {
+    ...result,
+    tests: result.tests.map(test => ({ ...test, name: `named ${test.id}` })),
+  }
+}
+
 describe('applyIsolatedResult', () => {
-  it('kills on failures, load errors and stray errors, runs a crashed unit once more, and costs units with their start', async () => {
+  it('runs a unit once more after a failure, a load error or a stray error that killed its mutant, as after a crash, and costs units with their start', async () => {
     let { state, next } = await apply(
       {
         tests: [
@@ -128,6 +245,40 @@ describe('applyIsolatedResult', () => {
 
     expect(next).toStrictEqual([
       {
+        kills: [
+          {
+            message: 'expected 1 to be 2',
+            file: '/t/a.test.ts',
+            cause: 'assertion',
+            status: 'Killed',
+            test: 'a2',
+          },
+        ],
+        file: '/t/a.test.ts',
+        confirming: false,
+        mutant: 'failed',
+        retried: false,
+        crashed: false,
+        raised: false,
+      },
+      {
+        kills: [
+          {
+            file: '/t/a.test.ts',
+            message: 'load boom',
+            cause: 'load-error',
+            status: 'Killed',
+            test: null,
+          },
+        ],
+        file: '/t/a.test.ts',
+        confirming: false,
+        mutant: 'loading',
+        retried: false,
+        crashed: false,
+        raised: false,
+      },
+      {
         file: '/t/a.test.ts',
         confirming: false,
         mutant: 'crash',
@@ -135,26 +286,35 @@ describe('applyIsolatedResult', () => {
         crashed: true,
         raised: false,
       },
+      {
+        kills: [
+          {
+            file: '/t/a.test.ts',
+            cause: 'stray-error',
+            message: 'late boom',
+            status: 'Killed',
+            test: null,
+          },
+        ],
+        file: '/t/a.test.ts',
+        confirming: false,
+        mutant: 'stray',
+        retried: false,
+        crashed: false,
+        raised: false,
+      },
     ])
     expect(state.mutants.get('failed')).toMatchObject({
-      verdict: {
-        message: 'expected 1 to be 2',
-        file: '/t/a.test.ts',
-        cause: 'assertion',
-        status: 'Killed',
-        test: 'a2',
-      },
+      evidence: new Map([['/t/a.test.ts', 'confirming']]),
       unitDuration: 124,
+      verdict: null,
       duration: 4,
       units: 1,
       tries: 1,
     })
-    expect(state.mutants.get('loading')!.verdict).toStrictEqual({
-      file: '/t/a.test.ts',
-      message: 'load boom',
-      cause: 'load-error',
-      status: 'Killed',
-      test: null,
+    expect(state.mutants.get('loading')).toMatchObject({
+      evidence: new Map([['/t/a.test.ts', 'confirming']]),
+      verdict: null,
     })
     expect(state.mutants.get('crash')).toMatchObject({
       evidence: new Map([['/t/a.test.ts', 'confirming']]),
@@ -163,15 +323,15 @@ describe('applyIsolatedResult', () => {
       units: 1,
       tries: 1,
     })
-    expect(state.mutants.get('stray')!.verdict).toMatchObject({
-      cause: 'stray-error',
-      message: 'late boom',
-      status: 'Killed',
+    expect(state.mutants.get('stray')).toMatchObject({
+      evidence: new Map([['/t/a.test.ts', 'confirming']]),
+      verdict: null,
     })
     expect(state.mutants.get('passed')).toMatchObject({
       survived: true,
       verdict: null,
     })
+    expect(state.diagnostics).toStrictEqual([])
   })
 
   it('kills on a second crash only, and runs a crashed retry or confirmation once more as it was planned', async () => {
@@ -340,7 +500,7 @@ describe('applyIsolatedResult', () => {
     })
   })
 
-  it('gives the cache final evidence only, not a timeout that waits for its confirmation', async () => {
+  it('gives the cache final evidence only, not a timeout or a kill that waits for another unit', async () => {
     let world: FakeWorld = {
       tests: [
         {
@@ -350,6 +510,12 @@ describe('applyIsolatedResult', () => {
           id: 'a1',
         },
         { file: '/t/a.test.ts', covers: ['lost'], id: 'a2' },
+        {
+          kills: { killed: 'expected 1 to be 2' },
+          file: '/t/a.test.ts',
+          covers: ['killed'],
+          id: 'a3',
+        },
       ],
     }
     /**
@@ -362,10 +528,11 @@ describe('applyIsolatedResult', () => {
       options: Parameters<typeof apply>[2],
     ): Promise<unknown[]> {
       let recordUnit = vi.fn<RunCache['recordUnit']>()
-      await apply(world, ['looped', 'passed', 'late', 'lost', 'unreached'], {
-        ...options,
-        cache: createFakeCache({ recordUnit }),
-      })
+      await apply(
+        world,
+        ['looped', 'passed', 'late', 'lost', 'unreached', 'killed'],
+        { ...options, cache: createFakeCache({ recordUnit }) },
+      )
       return recordUnit.mock.calls.map(([mutant, file, { verdict }]) => [
         mutant.mutant.id,
         file,
@@ -1065,7 +1232,7 @@ describe('applyIsolatedResult', () => {
     })
   })
 
-  it('keeps the kill of the first file when later units of the run pass or go missing', async () => {
+  it('keeps the kill of the first file for its rerun when later units of the run pass or go missing, and takes it once the rerun repeats it', async () => {
     let { session, state } = await createTestRun(
       {
         tests: [
@@ -1099,10 +1266,30 @@ describe('applyIsolatedResult', () => {
       { units: result.units.slice(0, 2) },
     )
 
-    expect(next).toStrictEqual([])
+    expect(next).toStrictEqual([
+      {
+        ...requests[0],
+        kills: [
+          {
+            file: '/t/a.test.ts',
+            cause: 'assertion',
+            status: 'Killed',
+            message: 'boom',
+            test: 'a1',
+          },
+        ],
+      },
+      { ...requests[2], retried: true },
+    ])
+    expect(state.mutants.get('m1')).toMatchObject({ verdict: null, units: 2 })
+
+    let rerun = planIsolated(state, next)
+    let repeated = await session.runIsolated(rerun)
+    applyIsolatedResult(state, { requests: next, plan: rerun }, repeated)
+
     expect(state.mutants.get('m1')).toMatchObject({
       verdict: { status: 'Killed', test: 'a1' },
-      units: 2,
+      units: 4,
     })
   })
 
@@ -1140,7 +1327,21 @@ describe('applyIsolatedResult', () => {
       { units: result.units.slice(1) },
     )
 
-    expect(next).toStrictEqual([{ ...requests[0], retried: true }])
+    expect(next).toStrictEqual([
+      {
+        ...requests[1],
+        kills: [
+          {
+            file: '/t/b.test.ts',
+            cause: 'assertion',
+            status: 'Killed',
+            message: 'boom',
+            test: 'b1',
+          },
+        ],
+      },
+      { ...requests[0], retried: true },
+    ])
     expect(mutant.verdict).toBeNull()
     expect(mutant.evidence.get('/t/a.test.ts')).toBe('retrying')
 
@@ -1150,10 +1351,11 @@ describe('applyIsolatedResult', () => {
       state,
       { requests: next, plan: retry },
       {
-        units: retried.units.map(facts => ({
-          ...facts,
-          hits: facts.hits + 1_000_000,
-        })),
+        units: retried.units.map(facts =>
+          retry.units[facts.unit]!.file === '/t/a.test.ts' ?
+            { ...facts, hits: facts.hits + 1_000_000 }
+          : facts,
+        ),
       },
     )
 
@@ -1224,8 +1426,8 @@ describe('applyIsolatedResult', () => {
     })
   })
 
-  it('kills on a stray error only once the mutant was reached', async () => {
-    let { state } = await apply(
+  it('takes a stray error for a kill, which waits for a rerun, only once the mutant was reached', async () => {
+    let { state, next } = await apply(
       {
         tests: [
           { file: '/t/a.test.ts', id: 'a1' },
@@ -1249,17 +1451,30 @@ describe('applyIsolatedResult', () => {
       survived: true,
       verdict: null,
     })
-    expect(state.mutants.get('late')!.verdict).toStrictEqual({
-      file: '/t/a.test.ts',
-      cause: 'stray-error',
-      message: 'a2 stray',
-      status: 'Killed',
-      test: 'a2',
-    })
+    expect(state.mutants.get('late')!.verdict).toBeNull()
+    expect(next).toStrictEqual([
+      {
+        kills: [
+          {
+            file: '/t/a.test.ts',
+            cause: 'stray-error',
+            message: 'a2 stray',
+            status: 'Killed',
+            test: 'a2',
+          },
+        ],
+        file: '/t/a.test.ts',
+        confirming: false,
+        crashed: false,
+        retried: false,
+        mutant: 'late',
+        raised: false,
+      },
+    ])
   })
 
-  it('kills a static mutant in a test that ran after loading reached it', async () => {
-    let { state } = await apply(
+  it('takes a failed test of a static mutant that loading reached for a kill, which waits for a rerun', async () => {
+    let { state, next } = await apply(
       {
         files: [{ file: '/t/a.test.ts', loadCovers: ['m1'] }],
         tests: [{ file: '/t/a.test.ts', id: 'a1' }],
@@ -1277,12 +1492,26 @@ describe('applyIsolatedResult', () => {
       },
     )
 
-    expect(state.mutants.get('m1')!.verdict).toMatchObject({
-      message: 'expected 1 to be 2',
-      cause: 'assertion',
-      status: 'Killed',
-      test: 'a1',
-    })
+    expect(state.mutants.get('m1')!.verdict).toBeNull()
+    expect(next).toStrictEqual([
+      {
+        kills: [
+          {
+            message: 'expected 1 to be 2',
+            file: '/t/a.test.ts',
+            cause: 'assertion',
+            status: 'Killed',
+            test: 'a1',
+          },
+        ],
+        file: '/t/a.test.ts',
+        confirming: false,
+        crashed: false,
+        retried: false,
+        raised: false,
+        mutant: 'm1',
+      },
+    ])
   })
 
   it('waits to confirm a suite hook that ran out of time', async () => {
@@ -1341,8 +1570,8 @@ describe('applyIsolatedResult', () => {
     })
   })
 
-  it('kills on a suite hook error once the unit reached the mutant', async () => {
-    let { state } = await apply(
+  it('takes a suite hook error for a kill, which waits for a rerun, once the unit reached the mutant', async () => {
+    let { state, next } = await apply(
       {
         tests: [
           { covers: ['spoils', 'elsewhere'], file: '/t/a.test.ts', id: 'a1' },
@@ -1352,20 +1581,33 @@ describe('applyIsolatedResult', () => {
       ['spoils', 'unreached'],
     )
 
-    expect(state.mutants.get('spoils')!.verdict).toStrictEqual({
-      file: '/t/a.test.ts',
-      message: 'hook boom',
-      cause: 'hook-error',
-      status: 'Killed',
-      test: null,
-    })
+    expect(state.mutants.get('spoils')!.verdict).toBeNull()
+    expect(next).toStrictEqual([
+      {
+        kills: [
+          {
+            file: '/t/a.test.ts',
+            message: 'hook boom',
+            cause: 'hook-error',
+            status: 'Killed',
+            test: null,
+          },
+        ],
+        file: '/t/a.test.ts',
+        confirming: false,
+        mutant: 'spoils',
+        crashed: false,
+        retried: false,
+        raised: false,
+      },
+    ])
     expect(state.mutants.get('unreached')).toMatchObject({
       survived: false,
       verdict: null,
     })
   })
 
-  it('kills on a load error once the unit reached the mutant or the mutant is static, and otherwise runs the unit once more and gives the cache no kill', async () => {
+  it('takes a load error for a kill, which waits for a rerun, once the unit reached the mutant or the mutant is static, otherwise runs the unit once more, and gives the cache no kill', async () => {
     let recordUnit = vi.fn<RunCache['recordUnit']>()
     let { state, next } = await apply(
       {
@@ -1400,14 +1642,38 @@ describe('applyIsolatedResult', () => {
       test: null,
     }
 
-    expect(state.mutants.get('reached')!.verdict).toStrictEqual(kill)
-    expect(state.mutants.get('static')!.verdict).toStrictEqual(kill)
+    expect(state.mutants.get('reached')).toMatchObject({
+      evidence: new Map([['/t/a.test.ts', 'confirming']]),
+      verdict: null,
+    })
+    expect(state.mutants.get('static')).toMatchObject({
+      evidence: new Map([['/t/a.test.ts', 'confirming']]),
+      verdict: null,
+    })
     expect(state.mutants.get('unreached')).toMatchObject({
       evidence: new Map([['/t/a.test.ts', 'retrying']]),
       survived: false,
       verdict: null,
     })
     expect(next).toStrictEqual([
+      {
+        file: '/t/a.test.ts',
+        confirming: false,
+        mutant: 'reached',
+        crashed: false,
+        retried: false,
+        raised: false,
+        kills: [kill],
+      },
+      {
+        file: '/t/a.test.ts',
+        confirming: false,
+        mutant: 'static',
+        crashed: false,
+        retried: false,
+        raised: false,
+        kills: [kill],
+      },
       {
         file: '/t/a.test.ts',
         mutant: 'unreached',
@@ -1423,10 +1689,608 @@ describe('applyIsolatedResult', () => {
         mutant.mutant.id,
         typeof verdict === 'string' ? verdict : [verdict.status, verdict.cause],
       ]),
-    ).toStrictEqual([
-      ['reached', ['Killed', 'load-error']],
-      ['static', ['Killed', 'load-error']],
-      ['unreached', ['Error', null]],
+    ).toStrictEqual([['unreached', ['Error', null]]])
+  })
+
+  it('counts a kill once its rerun fails the same test, with the message of the rerun, and gives the cache only that kill, with no warning', async () => {
+    let recordUnit = vi.fn<RunCache['recordUnit']>()
+    let { state, next } = await applyRounds(
+      { tests: [{ file: '/t/a.test.ts', covers: ['m1'], id: 'a1' }] },
+      ['m1'],
+      {
+        rounds: [
+          facts => failTest(facts, 'a1', 'expected 1 to be 2'),
+          facts => failTest(facts, 'a1', 'expected 1 to be 3'),
+        ],
+        cache: createFakeCache({ recordUnit }),
+      },
+    )
+    let repeated = {
+      message: 'expected 1 to be 3',
+      file: '/t/a.test.ts',
+      cause: 'assertion',
+      status: 'Killed',
+      test: 'a1',
+    }
+
+    expect(next).toStrictEqual([
+      [
+        {
+          kills: [{ ...repeated, message: 'expected 1 to be 2' }],
+          file: '/t/a.test.ts',
+          confirming: false,
+          crashed: false,
+          retried: false,
+          raised: false,
+          mutant: 'm1',
+        },
+      ],
+      [],
     ])
+    expect(state.mutants.get('m1')).toMatchObject({
+      verdict: repeated,
+      units: 2,
+      tries: 2,
+    })
+    expect(
+      recordUnit.mock.calls.map(([mutant, file, { verdict }]) => [
+        mutant.mutant.id,
+        file,
+        verdict,
+      ]),
+    ).toStrictEqual([['m1', '/t/a.test.ts', repeated]])
+    expect(state.diagnostics).toStrictEqual([])
+  })
+
+  it('takes a kill whose rerun passed for no kill, records the reached pass, and warns once, as it does after a rerun that did not reach the mutant, which it does not record', async () => {
+    let recordUnit = vi.fn<RunCache['recordUnit']>()
+    let { state, next } = await applyRounds(
+      {
+        tests: [{ file: '/t/a.test.ts', covers: ['m1', 'm2'], id: 'a1' }],
+        onDry: nameTests,
+      },
+      ['m1', 'm2'],
+      {
+        rounds: [
+          facts => failTest(facts, 'a1', 'expected 1 to be 2'),
+          (facts, mutant) =>
+            mutant === 'm1' ? facts : (
+              {
+                ...facts,
+                tests: facts.tests.map(test => ({ ...test, reached: false })),
+                reached: false,
+              }
+            ),
+        ],
+        cache: createFakeCache({ recordUnit }),
+      },
+    )
+    let kill = {
+      message: 'expected 1 to be 2',
+      file: '/t/a.test.ts',
+      cause: 'assertion',
+      status: 'Killed',
+      test: 'a1',
+    }
+
+    expect(next).toStrictEqual([
+      ['m1', 'm2'].map(mutant => ({
+        file: '/t/a.test.ts',
+        confirming: false,
+        crashed: false,
+        retried: false,
+        kills: [kill],
+        raised: false,
+        mutant,
+      })),
+      [],
+    ])
+    expect(state.mutants.get('m1')).toMatchObject({
+      evidence: new Map([['/t/a.test.ts', 'none']]),
+      survived: true,
+      verdict: null,
+      units: 2,
+    })
+    expect(state.mutants.get('m2')).toMatchObject({
+      evidence: new Map([['/t/a.test.ts', 'none']]),
+      survived: false,
+      verdict: null,
+      units: 2,
+    })
+    expect(
+      ['m1', 'm2'].map(id => getFinalStatus(state.mutants.get(id)!)),
+    ).toStrictEqual(['Survived', 'NoCoverage'])
+    expect(
+      recordUnit.mock.calls.map(([mutant, file, { verdict }]) => [
+        mutant.mutant.id,
+        file,
+        verdict,
+      ]),
+    ).toStrictEqual([['m1', '/t/a.test.ts', 'survived']])
+    expect(state.diagnostics).toStrictEqual(
+      ['m1', 'm2'].map(mutant => ({
+        message: `The test file t/a.test.ts failed with mutant ${mutant} and passed when it ran again, so the failure did not count: "named a1" expected 1 to be 2`,
+        code: 'unconfirmed-kill',
+        file: 't/a.test.ts',
+        severity: 'warning',
+        column: null,
+        line: null,
+      })),
+    )
+  })
+
+  it('runs a third unit after a rerun that failed another test, counts its kill whatever test it names, and names both failures when the third unit passes', async () => {
+    let { state, next } = await applyRounds(
+      {
+        tests: ['a1', 'a2', 'a3'].map(id => ({
+          covers: ['m1', 'm2'],
+          file: '/t/a.test.ts',
+          id,
+        })),
+        onDry: nameTests,
+      },
+      ['m1', 'm2'],
+      {
+        rounds: [
+          facts => failTest(facts, 'a1', 'expected 1 to be 2'),
+          facts => failTest(facts, 'a2', 'expected 3 to be 4'),
+          (facts, mutant) =>
+            mutant === 'm1' ?
+              failTest(facts, 'a3', 'expected 5 to be 6')
+            : facts,
+        ],
+      },
+    )
+    let first = {
+      message: 'expected 1 to be 2',
+      file: '/t/a.test.ts',
+      cause: 'assertion',
+      status: 'Killed',
+      test: 'a1',
+    }
+    let second = { ...first, message: 'expected 3 to be 4', test: 'a2' }
+    /**
+     * Lists the rerun of each mutant with the kills that wait.
+     *
+     * @param kills - Kills of the earlier units.
+     * @returns One request per mutant.
+     */
+    function rerun(kills: unknown[]): unknown[] {
+      return ['m1', 'm2'].map(mutant => ({
+        file: '/t/a.test.ts',
+        confirming: false,
+        crashed: false,
+        retried: false,
+        raised: false,
+        mutant,
+        kills,
+      }))
+    }
+
+    expect(next).toStrictEqual([rerun([first]), rerun([first, second]), []])
+    expect(state.mutants.get('m1')!.verdict).toStrictEqual({
+      ...first,
+      message: 'expected 5 to be 6',
+      test: 'a3',
+    })
+    expect(state.mutants.get('m2')).toMatchObject({
+      evidence: new Map([['/t/a.test.ts', 'none']]),
+      survived: true,
+      verdict: null,
+    })
+    expect(state.diagnostics).toStrictEqual([
+      {
+        message:
+          'The test file t/a.test.ts failed with mutant m2 twice and passed when it ran again, so the failures did not count: "named a1" expected 1 to be 2; "named a2" expected 3 to be 4',
+        code: 'unconfirmed-kill',
+        file: 't/a.test.ts',
+        severity: 'warning',
+        column: null,
+        line: null,
+      },
+    ])
+  })
+
+  it('keeps the doubled time of a timeout confirmation for the rerun of a kill in it, and decides a timeout or a crash after a kill by their own rules, with no warning', async () => {
+    /**
+     * Makes every test of a unit run out of time after it reached the mutant.
+     *
+     * @param facts - Facts of a unit.
+     * @returns The facts of the unit with its tries timed out.
+     */
+    function stallTests(facts: IsolatedFacts): IsolatedFacts {
+      return {
+        ...facts,
+        tests: facts.tests.map(test => ({ ...test, timedOut: true })),
+      }
+    }
+    /**
+     * Fails `a1` again with `m1`, times out with `m2` and crashes with `m3`.
+     *
+     * @param facts - Facts of a unit.
+     * @param mutant - Id of the mutant of the unit.
+     * @returns The changed facts.
+     */
+    function repeat(facts: IsolatedFacts, mutant: string): IsolatedFacts {
+      if (mutant === 'm1') {
+        return failTest(facts, 'a1', 'expected 1 to be 2')
+      }
+      return mutant === 'm2' ?
+          stallTests(facts)
+        : { ...facts, incomplete: 'crash' }
+    }
+    let { state, plans, next } = await applyRounds(
+      {
+        tests: [{ covers: ['m1', 'm2', 'm3'], file: '/t/a.test.ts', id: 'a1' }],
+      },
+      ['m1', 'm2', 'm3'],
+      {
+        rounds: [
+          (facts, mutant) =>
+            mutant === 'm1' ?
+              stallTests(facts)
+            : failTest(facts, 'a1', 'expected 1 to be 2'),
+          repeat,
+          repeat,
+        ],
+      },
+    )
+    let kill = {
+      message: 'expected 1 to be 2',
+      file: '/t/a.test.ts',
+      cause: 'assertion',
+      status: 'Killed',
+      test: 'a1',
+    }
+
+    expect(
+      plans.map(plan =>
+        plan.units.map(unit => [unit.mutant, unit.limits.timeout]),
+      ),
+    ).toStrictEqual([
+      [
+        ['m1', 503],
+        ['m2', 503],
+        ['m3', 503],
+      ],
+      [
+        ['m1', 1006],
+        ['m2', 503],
+        ['m3', 503],
+      ],
+      [
+        ['m1', 1006],
+        ['m2', 1006],
+        ['m3', 503],
+      ],
+    ])
+    expect(next[1]).toStrictEqual([
+      {
+        file: '/t/a.test.ts',
+        confirming: true,
+        crashed: false,
+        retried: false,
+        kills: [kill],
+        raised: false,
+        mutant: 'm1',
+      },
+      {
+        file: '/t/a.test.ts',
+        confirming: true,
+        crashed: false,
+        retried: false,
+        kills: [kill],
+        raised: false,
+        mutant: 'm2',
+      },
+      {
+        file: '/t/a.test.ts',
+        confirming: false,
+        retried: false,
+        kills: [kill],
+        crashed: true,
+        raised: false,
+        mutant: 'm3',
+      },
+    ])
+    expect(next[2]).toStrictEqual([])
+    expect(
+      ['m1', 'm2', 'm3'].map(id => state.mutants.get(id)!.verdict),
+    ).toStrictEqual([
+      kill,
+      {
+        file: '/t/a.test.ts',
+        cause: 'time-limit',
+        status: 'Timeout',
+        message: null,
+        test: 'a1',
+      },
+      {
+        file: '/t/a.test.ts',
+        status: 'Killed',
+        cause: 'crash',
+        message: null,
+        test: null,
+      },
+    ])
+    expect(state.diagnostics).toStrictEqual([])
+  })
+
+  it('keeps a kill waiting through a lost rerun and gives Error with a warning that names the kill when the retry is lost too, as it gives Error, tests-stopped-early and that warning after a second inconclusive unit', async () => {
+    let world: FakeWorld = {
+      tests: [{ file: '/t/a.test.ts', covers: ['m1', 'm2'], id: 'a1' }],
+      onDry: nameTests,
+    }
+    /**
+     * Loses the unit of `m1` and ends that of `m2` as after a suite hook that
+     * failed before any test ran.
+     *
+     * @param facts - Facts of a unit.
+     * @param mutant - Id of the mutant of the unit.
+     * @returns The changed facts.
+     */
+    function stop(facts: IsolatedFacts, mutant: string): IsolatedFacts {
+      return mutant === 'm1' ?
+          { ...facts, unit: -1 }
+        : { ...facts, hookError: 'hook boom', reached: false, tests: [] }
+    }
+    let rounds = [
+      (facts: IsolatedFacts) => failTest(facts, 'a1', 'expected 1 to be 2'),
+      stop,
+      stop,
+    ]
+    let held = await applyRounds(world, ['m1', 'm2'], {
+      rounds: rounds.slice(0, 2),
+    })
+    let ended = await applyRounds(world, ['m1', 'm2'], { rounds })
+    let kill = {
+      message: 'expected 1 to be 2',
+      file: '/t/a.test.ts',
+      cause: 'assertion',
+      status: 'Killed',
+      test: 'a1',
+    }
+    let stopped =
+      '1 test in t/a.test.ts that reaches this mutant did not run: hook boom'
+
+    expect(held.next[1]).toStrictEqual([
+      {
+        file: '/t/a.test.ts',
+        inconclusive: true,
+        confirming: false,
+        crashed: false,
+        retried: false,
+        kills: [kill],
+        raised: false,
+        mutant: 'm2',
+      },
+      {
+        file: '/t/a.test.ts',
+        confirming: false,
+        crashed: false,
+        kills: [kill],
+        retried: true,
+        raised: false,
+        mutant: 'm1',
+      },
+    ])
+    expect(
+      ['m1', 'm2'].map(id =>
+        held.state.mutants.get(id)!.evidence.get('/t/a.test.ts'),
+      ),
+    ).toStrictEqual(['confirming', 'confirming'])
+    expect(held.state.diagnostics).toStrictEqual([])
+    expect(ended.next[2]).toStrictEqual([])
+    expect(
+      ['m1', 'm2'].map(id => ended.state.mutants.get(id)!.verdict),
+    ).toStrictEqual([
+      {
+        message: UNREPORTED,
+        status: 'Error',
+        cause: null,
+        file: null,
+        test: null,
+      },
+      {
+        message: stopped,
+        status: 'Error',
+        cause: null,
+        file: null,
+        test: null,
+      },
+    ])
+    expect(ended.state.diagnostics).toHaveLength(3)
+    expect(ended.state.diagnostics).toStrictEqual(
+      expect.arrayContaining([
+        {
+          message: `The test file t/a.test.ts gave mutant m2 no verdict in two runs. ${stopped}`,
+          code: 'tests-stopped-early',
+          file: 't/a.test.ts',
+          severity: 'warning',
+          column: null,
+          line: null,
+        },
+        ...['m1', 'm2'].map(mutant => ({
+          message: `The test file t/a.test.ts failed with mutant ${mutant} and gave no result when it ran again, so the failure did not count: "named a1" expected 1 to be 2`,
+          code: 'unconfirmed-kill',
+          file: 't/a.test.ts',
+          severity: 'warning',
+          column: null,
+          line: null,
+        })),
+      ]),
+    )
+  })
+
+  it('holds back the kill of a later file while the kill of an earlier file waits for its rerun, and takes it once the rerun passes', async () => {
+    let { session, state } = await createTestRun(
+      {
+        tests: [
+          {
+            kills: { m1: 'expected 1 to be 2' },
+            file: '/t/a.test.ts',
+            covers: ['m1'],
+            id: 'a1',
+          },
+          {
+            kills: { m1: 'expected 3 to be 4' },
+            file: '/t/b.test.ts',
+            covers: ['m1'],
+            id: 'b1',
+          },
+        ],
+      },
+      { mutants: ['m1'], isolate: true },
+    )
+    let mutant = state.mutants.get('m1')!
+    let later: MutantVerdict = {
+      message: 'expected 3 to be 4',
+      file: '/t/b.test.ts',
+      cause: 'assertion',
+      status: 'Killed',
+      test: 'b1',
+    }
+    let requests: IsolatedRequest[] = mutant.files.splice(0).map(file => ({
+      ...(file === '/t/b.test.ts' && { kills: [later] }),
+      confirming: false,
+      crashed: false,
+      retried: false,
+      raised: false,
+      mutant: 'm1',
+      file,
+    }))
+    let plan = planIsolated(state, requests)
+    let result = await session.runIsolated(plan)
+
+    let next = applyIsolatedResult(state, { requests, plan }, result)
+
+    expect(requests.map(request => request.file)).toStrictEqual([
+      '/t/a.test.ts',
+      '/t/b.test.ts',
+    ])
+    expect(mutant.verdict).toBeNull()
+    expect(mutant.evidence.get('/t/a.test.ts')).toBe('confirming')
+    expect(mutant.evidence.get('/t/b.test.ts')).toStrictEqual(later)
+
+    let rerun = planIsolated(state, next)
+    let passed = await session.runIsolated(rerun)
+    applyIsolatedResult(
+      state,
+      { requests: next, plan: rerun },
+      {
+        units: passed.units.map(facts => ({
+          ...facts,
+          tests: facts.tests.map(test => ({
+            ...test,
+            failed: false,
+            message: null,
+          })),
+        })),
+      },
+    )
+
+    expect(mutant.verdict).toStrictEqual(later)
+    expect(state.diagnostics.map(diagnostic => diagnostic.code)).toStrictEqual([
+      'unconfirmed-kill',
+    ])
+  })
+
+  it('names a failure outside tests by its message, and a test the dry run did not have by its id, in the warning of a kill that did not count', async () => {
+    let { state } = await applyRounds(
+      {
+        tests: [{ file: '/t/a.test.ts', covers: ['m1', 'm2'], id: 'a1' }],
+        onDry: nameTests,
+      },
+      ['m1', 'm2'],
+      {
+        rounds: [
+          (facts, mutant) =>
+            mutant === 'm1' ?
+              { ...facts, hookError: 'hook boom' }
+            : {
+                ...facts,
+                tests: facts.tests.map(test => ({
+                  ...test,
+                  message: 'expected 1 to be 2',
+                  test: 'a1 at 12:00',
+                  failed: true,
+                })),
+              },
+          facts => facts,
+        ],
+      },
+    )
+
+    expect(
+      state.diagnostics.map(diagnostic => diagnostic.message),
+    ).toStrictEqual([
+      'The test file t/a.test.ts failed with mutant m1 and passed when it ran again, so the failure did not count: hook boom',
+      'The test file t/a.test.ts failed with mutant m2 and passed when it ran again, so the failure did not count: "a1 at 12:00" expected 1 to be 2',
+    ])
+  })
+
+  it('leaves a lost unit of a mutant that a kill decided in the same run without a verdict or a warning, though its own kill waited', async () => {
+    let { session, state } = await createTestRun(
+      {
+        tests: [
+          {
+            kills: { m1: 'expected 1 to be 2' },
+            file: '/t/a.test.ts',
+            covers: ['m1'],
+            id: 'a1',
+          },
+          {
+            kills: { m1: 'expected 3 to be 4' },
+            file: '/t/b.test.ts',
+            covers: ['m1'],
+            id: 'b1',
+          },
+        ],
+      },
+      { mutants: ['m1'], isolate: true },
+    )
+    let mutant = state.mutants.get('m1')!
+    let kills: Record<string, MutantVerdict> = {
+      '/t/a.test.ts': {
+        message: 'expected 1 to be 2',
+        file: '/t/a.test.ts',
+        cause: 'assertion',
+        status: 'Killed',
+        test: 'a1',
+      },
+      '/t/b.test.ts': {
+        message: 'expected 3 to be 4',
+        file: '/t/b.test.ts',
+        cause: 'assertion',
+        status: 'Killed',
+        test: 'b1',
+      },
+    }
+    let requests: IsolatedRequest[] = mutant.files.splice(0).map(file => ({
+      kills: [kills[file]!],
+      confirming: false,
+      crashed: false,
+      retried: true,
+      raised: false,
+      mutant: 'm1',
+      file,
+    }))
+    let plan = planIsolated(state, requests)
+    let result = await session.runIsolated(plan)
+
+    let next = applyIsolatedResult(
+      state,
+      { requests, plan },
+      { units: result.units.slice(0, 1) },
+    )
+
+    expect(requests.map(request => request.file)).toStrictEqual([
+      '/t/a.test.ts',
+      '/t/b.test.ts',
+    ])
+    expect(next).toStrictEqual([])
+    expect(mutant.verdict).toStrictEqual(kills['/t/a.test.ts'])
+    expect(mutant.evidence.has('/t/b.test.ts')).toBe(false)
+    expect(state.diagnostics).toStrictEqual([])
   })
 })

@@ -12,7 +12,7 @@ export interface CachedInputs {
 
   /**
    * Paths relative to the project root with the hash of their contents, or null
-   * for a missing file, sorted.
+   * for a file missing throughout the run, sorted.
    */
   files: [string, string | null][]
 }

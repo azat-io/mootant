@@ -1,0 +1,4 @@
+{
+  "require": "support/plugin.js",
+  "spec": "test/*.spec.js"
+}

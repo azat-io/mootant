@@ -1,0 +1,7 @@
+{
+  "name": "mocha-removal",
+  "private": true,
+  "scripts": {
+    "test": "mocha"
+  }
+}

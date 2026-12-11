@@ -68,4 +68,64 @@ describe('trackInputs', () => {
     expect(vi.mocked(trackFileReads)).toHaveBeenLastCalledWith(null)
     expect(vi.mocked(trackEnvironment)).toHaveBeenLastCalledWith(options, null)
   })
+
+  it('returns what was read as stop does, and hands each variable and file read for the first time after follow to its receiver, with no read held back by a listing', () => {
+    let options = { ignored: [] }
+    let inputs = trackInputs(
+      { directory: path.resolve('/work'), root: path.resolve('/project') },
+      options,
+    )
+    let receiver = vi.mocked(trackFileReads).mock.lastCall![0]!
+    let record = vi.mocked(trackEnvironment).mock.lastCall![1]!
+    let calls = vi.mocked(trackEnvironment).mock.calls.length
+    let received: { environment: string[]; files: string[] }[] = []
+    receiver.read(file('a.json'))
+    record('A')
+    let read = inputs.follow(late => {
+      received.push(late)
+    })
+    receiver.read(file('a.json'))
+    receiver.read(file('b.json'))
+    receiver.read(file('b.json'))
+    record('A')
+    record('B')
+    record('B')
+    inputs.skipped.add('C')
+    record('C')
+
+    expect(read).toStrictEqual({
+      files: [file('a.json')],
+      environment: ['A'],
+      modified: [],
+    })
+    expect(vi.mocked(trackEnvironment).mock.calls.slice(calls)).toStrictEqual([
+      [{ ...options, late: true }, record],
+    ])
+    expect(received).toStrictEqual([
+      { files: [file('b.json')], environment: [] },
+      { environment: ['B'], files: [] },
+    ])
+    expect(inputs.stop()).toStrictEqual({
+      files: [file('a.json'), file('b.json')],
+      environment: ['A', 'B'],
+      modified: [],
+    })
+  })
+
+  it('leaves out reads of the skipped names while they are skipped, and records them again after', () => {
+    let inputs = trackInputs(
+      { directory: path.resolve('/work'), root: path.resolve('/project') },
+      { ignored: [] },
+    )
+    let record = vi.mocked(trackEnvironment).mock.lastCall![1]!
+    inputs.skipped.add('SHELL').add('_')
+    record('SHELL')
+    record('_')
+    record('HOME')
+    record('*')
+    inputs.skipped.delete('SHELL')
+    record('SHELL')
+
+    expect(inputs.stop().environment).toStrictEqual(['*', 'HOME', 'SHELL'])
+  })
 })

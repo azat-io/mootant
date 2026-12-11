@@ -241,7 +241,7 @@ describe('runDryPhase', () => {
     await expect(run(world, { progress })).rejects.toThrow(
       [
         'Tests fail without mutants; fix them first (11 tests, 1 test file):',
-        '  t/a.test.ts: fails to load: unknown error',
+        '  t/a.test.ts: fails outside its tests: unknown error',
         '  t/a.test.ts > t0: Snapshot `t0 1` mismatched',
         '  t/a.test.ts > t1: expected true to be false',
         '  t/a.test.ts > t2: expected true to be false',
@@ -879,7 +879,7 @@ describe('runDryPhase', () => {
         { repeat: false },
       ),
     ).rejects.toThrow(
-      'Tests fail without mutants; fix them first (1 test file):\n  t/a.test.ts: fails to load: Port in use',
+      'Tests fail without mutants; fix them first (1 test file):\n  t/a.test.ts: fails outside its tests: Port in use',
     )
   })
 
@@ -1052,7 +1052,7 @@ describe('runDryPhase', () => {
         files: [{ file: '/t/a.test.ts', loadCovers: ['a1'] }],
       }),
     ).rejects.toThrow(
-      "Tests still fail with mootant's switched files after the files that broke them were dropped (2 test files):\n  t/a.test.ts: fails to load: boom\n  t/b.test.ts: fails to load: boom",
+      "Tests still fail with mootant's switched files after the files that broke them were dropped (2 test files):\n  t/a.test.ts: fails outside its tests: boom\n  t/b.test.ts: fails outside its tests: boom",
     )
   })
 

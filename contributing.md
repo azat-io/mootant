@@ -103,6 +103,7 @@ existing mutators miss.
 mootant/
 ├── adapters/          # Test runner adapters
 │   ├── jest/          # Jest: session, host runner, worker pool, workers
+│   ├── mocha/         # Mocha: session, test processes, preload
 │   ├── node-test/     # Node Test: session, test processes, preload
 │   ├── shared/        # Helpers shared by adapters
 │   └── vitest/        # Vitest: session, Vite plugin, worker runner

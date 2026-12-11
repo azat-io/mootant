@@ -4,7 +4,7 @@ import { promisify } from 'node:util'
 
 /**
  * Functions of `node:child_process` that start a process; it gets the variables
- * of the process when the options name no `env`.
+ * of the process when the options own no `env` or a falsy one.
  */
 const SPAWNERS = [
   'execFileSync',
@@ -26,6 +26,12 @@ const SPAWNER_SLOT = Symbol.for('mootant.spawners')
  * What the wrappers of a process report to.
  */
 interface SpawnerSlot {
+  /**
+   * Variables the process set for its own use, by name, with the value set
+   * (`own`) and the one from before (`user`), which a child gets in its place.
+   */
+  kept: Map<string, { user: undefined | string; own: string }>
+
   /**
    * Receives `*` while it is the current receiver, or null.
    */
@@ -59,25 +65,32 @@ type Spawner = (...parameters: unknown[]) => unknown
 /**
  * Makes the functions of `node:child_process` that start a process report `*`
  * before they start one with the variables of the process: options that are
- * missing or name no `env`, or name `process.env` itself, since Node passes the
- * variables on without reading them where tracking sees it. The functions are
- * wrapped once in a process, with their `util.promisify.custom` too; later
- * calls only replace the receiver. A promisified `execFile` or `exec` made
- * before the first call, as a preload may make and hand to tests through a
- * global, starts processes without the wrappers, which only the caller can make
- * up for; a function a preload put in place of one with no promisified form of
- * its own is wrapped as it is.
+ * missing, own no `env` or a falsy one, as Node reads only an own one and takes
+ * `process.env` in place of a falsy one, or name `process.env` itself, since
+ * Node passes the variables on without reading them where tracking sees it. The
+ * functions are wrapped once in a process, with their `util.promisify.custom`
+ * too; later calls only replace the receiver. A promisified `execFile` or
+ * `exec` made before the first call, as a preload may make and hand to tests
+ * through a global, starts processes without the wrappers, which only the
+ * caller can make up for; a function a preload put in place of one with no
+ * promisified form of its own is wrapped as it is. A variable set through `own`
+ * is the process's own, and no child gets it: a wrapper that starts a process
+ * with variables that hold the value set, as `process.env` or a copy of it,
+ * gives the child the value from before instead, or no such variable when there
+ * was none.
  *
  * @param real - `process.env` as Node made it; the one of the first call
  *   applies.
  * @param record - Receives `*` while it is the current receiver; the next call
  *   replaces it, and null stops recording.
+ * @param own - Variables to set in `real` for the process's own use.
  * @returns Whether such a promisified function was made before the first call,
  *   so that any process may get the variables with no word.
  */
 export function trackSpawners(
   real: object,
   record: ((name: string) => void) | null,
+  own: Record<string, string> = {},
 ): boolean {
   let global = globalThis as { [SPAWNER_SLOT]?: SpawnerSlot }
   let slot = global[SPAWNER_SLOT]
@@ -94,6 +107,7 @@ export function trackSpawners(
         )
       }),
       wrappers: new WeakMap(),
+      kept: new Map(),
       record: null,
       real,
     }
@@ -105,15 +119,34 @@ export function trackSpawners(
     syncBuiltinESMExports()
   }
   slot.record = record
+  for (let [name, value] of Object.entries(own)) {
+    slot.kept.set(name, {
+      user: Reflect.get(slot.real, name) as undefined | string,
+      own: value,
+    })
+    Reflect.set(slot.real, name, value)
+  }
   return slot.early
 }
 
 /**
  * Wraps a function of `node:child_process` so it reports `*` before it starts a
- * process with the variables of the process. A function is wrapped once:
- * wrapping it again, or wrapping its wrapper, returns the same wrapper, so a
- * function that names itself as its `util.promisify.custom`, as the result of
- * `util.promisify(execFile)` does, gets a wrapper that names itself.
+ * process with the variables of the process. While it calls the function, the
+ * variables Node gives the child, an `env` that the options own, unless it is
+ * falsy, or else `process.env`, as Node reads only an own one and takes
+ * `process.env` in place of a falsy one, hold the value from before in place of
+ * each value the process set for its own use, or lack the variable when it had
+ * none. `process.env` holds it in place, and the value set is back once the
+ * function returns, since Node reads the variables before that. An `env` of the
+ * caller's own is never changed: when it holds a value set, Node gets a copy of
+ * it with every name it lists, own and inherited, and no prototype, so no value
+ * set reaches the child through a frozen or inheriting `env` either, and a
+ * variable named `__proto__` still does. Node gets the options as the wrapper
+ * read them, once, as one object of their own names, as Node itself spreads
+ * them, with that copy as their `env` when one is due. A function is wrapped
+ * once: wrapping it again, or wrapping its wrapper, returns the same wrapper,
+ * so a function that names itself as its `util.promisify.custom`, as the result
+ * of `util.promisify(execFile)` does, gets a wrapper that names itself.
  *
  * @param original - Function to wrap.
  * @param slot - What the wrappers report to.
@@ -128,7 +161,7 @@ function wrapSpawner(original: Spawner, slot: SpawnerSlot): Spawner {
   }
   /**
    * Reports `*` when the process inherits the variables, then calls the
-   * function.
+   * function with the process's own variables as they were before.
    *
    * @param parameters - Arguments of the call.
    * @returns What the function returns.
@@ -140,12 +173,45 @@ function wrapSpawner(original: Spawner, slot: SpawnerSlot): Spawner {
         (value): value is { env?: unknown } =>
           typeof value === 'object' && value !== null && !Array.isArray(value),
       )
-    if (
-      [process.env, undefined, slot.real, null].includes(options?.env as never)
-    ) {
+    let read = { ...options }
+    // eslint-disable-next-line typescript/prefer-nullish-coalescing -- Node takes process.env in place of any falsy env.
+    let variables = (read.env || process.env) as Record<string, unknown>
+    if (variables === process.env || variables === slot.real) {
       slot.record?.('*')
     }
-    return original.apply(this, parameters)
+    let swapped = [...slot.kept].filter(
+      ([name, { own }]) => variables[name] === own,
+    )
+    let called =
+      options === undefined ? parameters : (
+        parameters.with(parameters.indexOf(options, 1), read)
+      )
+    if (
+      swapped.length > 0 &&
+      variables !== process.env &&
+      variables !== slot.real
+    ) {
+      let copy = Object.create(null) as Record<string, unknown>
+      for (let name in variables) {
+        copy[name] = variables[name]
+      }
+      read.env = copy
+      variables = copy
+    }
+    for (let [name, { user }] of swapped) {
+      if (user === undefined) {
+        Reflect.deleteProperty(variables, name)
+      } else {
+        Reflect.set(variables, name, user)
+      }
+    }
+    try {
+      return original.apply(this, called)
+    } finally {
+      for (let [name, { own }] of swapped) {
+        Reflect.set(variables, name, own)
+      }
+    }
   }
   slot.wrappers.set(original, wrapper)
   slot.wrappers.set(wrapper, wrapper)

@@ -11,9 +11,9 @@ class MootantBailError extends Error {
 
 /**
  * Creates the error the root `beforeEach` throws to skip a test once an earlier
- * test failed after the mutant was reached, which kills the mutant whatever
+ * test failed after the mutant was reached, which decides the unit whatever
  * runs next. Node:test then skips the test's body, and still runs its
- * `afterEach` hooks and those of its suites..
+ * `afterEach` hooks and those of its suites.
  *
  * @returns Error named `MootantBailError`.
  */

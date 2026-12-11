@@ -1,0 +1,7 @@
+{
+  "name": "mocha-spawn",
+  "private": true,
+  "scripts": {
+    "test": "mocha --config rc/gc.cjs --expose-gc"
+  }
+}

@@ -117,7 +117,7 @@ interface Breakage {
  */
 interface DryFailures {
   /**
-   * Test files that failed to load.
+   * Test files that failed outside their tests.
    */
   unloaded: DryFile[]
 
@@ -591,9 +591,10 @@ function diagnoseServedFiles(
  * test or file and message, and a hint when a line names snapshots.
  *
  * @param heading - Sentence that names what the tests do.
- * @param failures - Failing tests and test files that failed to load.
+ * @param failures - Failing tests and test files that failed outside their
+ *   tests.
  * @param failures.tests - Tests whose first try failed.
- * @param failures.files - Test files that failed to load.
+ * @param failures.files - Test files that failed outside their tests.
  * @param root - Directory display paths are relative to.
  * @returns Message of several lines.
  */
@@ -606,7 +607,7 @@ function formatFailures(
   let lines = [
     ...files.map(
       file =>
-        `  ${getDisplayPath(file.file, root)}: fails to load: ${file.errors[0] ?? 'unknown error'}`,
+        `  ${getDisplayPath(file.file, root)}: fails outside its tests: ${file.errors[0] ?? 'unknown error'}`,
     ),
     ...tests.map(
       test =>

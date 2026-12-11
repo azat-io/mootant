@@ -46,11 +46,15 @@ export async function saveDrySnapshot(input: {
     await remove(file)
     return null
   }
-  let hashes = await hashFiles(snapshot.files.map(([name]) => name))
+  let hashes = await hashFiles(
+    snapshot.files.map(([name]) => name),
+    root,
+  )
   let changed = snapshot.files.find(([name, hash]) => hashes.get(name) !== hash)
   if (changed !== undefined) {
     await remove(file)
-    return `${getDisplayPath(changed[0], root)} changed during the run`
+    let display = getDisplayPath(changed[0], root)
+    return `${display === '' ? 'the root of the project' : display} changed during the run`
   }
   let after = await hashProjectTree(root, input.outputs)
   if (after?.hash !== tree.hash) {

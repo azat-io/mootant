@@ -1,0 +1,7 @@
+{
+  "name": "mocha-variables",
+  "private": true,
+  "scripts": {
+    "test": "mocha"
+  }
+}

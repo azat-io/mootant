@@ -100,7 +100,7 @@ export async function hashProjectTree(
   if (unread > 0) {
     return null
   }
-  let hashes = await hashFiles(files)
+  let hashes = await hashFiles(files, root)
   for (let file of files) {
     entries.push([getPortablePath(file, root), 'file', hashes.get(file)!])
   }

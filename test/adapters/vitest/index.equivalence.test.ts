@@ -263,7 +263,7 @@ describe('vitestAdapter', () => {
       fast.results.map(result => result.mutant.id),
     )
     expect(isolated.results.every(result => result.path !== 'batch')).toBe(true)
-    expect(isolated.runs).toStrictEqual({ isolated: 1, dry: 1 })
+    expect(isolated.runs).toStrictEqual({ isolated: 2, dry: 1 })
 
     expectAgreement(rows)
     expect(
@@ -1024,7 +1024,7 @@ describe('vitestAdapter', () => {
     ).toStrictEqual(
       scale
         .filter(entry => entry.status === 'Killed' && entry !== unit)
-        .map(() => ['doubles', 'test/scale.test.ts', 'assertion', 1]),
+        .map(() => ['doubles', 'test/scale.test.ts', 'assertion', 2]),
     )
     /**
      * The cheaper files reach the static mutant too, but the first round takes
@@ -1033,7 +1033,7 @@ describe('vitestAdapter', () => {
     expect(unit).toMatchObject({
       isolatedBecause: 'static',
       status: 'Killed',
-      tries: 1,
+      tries: 2,
     })
     expect(path.relative(rounds, unit.killedIn!)).toBe('test/scale.test.ts')
     /**

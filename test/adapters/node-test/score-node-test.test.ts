@@ -48,6 +48,7 @@ describe('scoreNodeTest', () => {
     'pnpm bnt --coverage 100',
     'cross-env NODE_ENV=test borp',
     'npx tsx --test',
+    'c8 node --test',
   ])('gives 2 when a test script runs node:test: %s', async test => {
     await expect(
       scoreNodeTest(await createProject({ scripts: { test } })),
@@ -63,7 +64,7 @@ describe('scoreNodeTest', () => {
   })
 
   it.each(['devDependencies', 'dependencies'])(
-    'gives 1 when %s list a node:test wrapper',
+    'gives 1 when %s list a package that runs node:test',
     async field => {
       let project = await createProject({
         [field]: { 'better-node-test': '^1.0.0' },

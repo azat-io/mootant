@@ -52,19 +52,21 @@ These pages also show how to add your own mutators and presets through plugins.
    test reaches gets `NoCoverage` and never runs.
 4. **Isolated runs.** Each covered mutant runs alone, on a fresh module graph,
    with every test file that reaches it. A test that fails once the mutant ran
-   kills it, as does a failing hook in a run that reaches it. A mutant that
-   passes every test survives. Mootant retries a test file that exceeds a limit
-   or stops before reaching the mutant, as the table below explains.
+   kills it, as does a failing hook in a run that reaches it, once a rerun of
+   the test file confirms the failure. A mutant that passes every test survives.
+   Mootant reruns a test file that fails, exceeds a limit or stops before
+   reaching the mutant, as the table below explains.
 5. **Cache.** Mootant [saves](/guide/configuration#cache) the verdicts. A later
    run can reuse them when the mutated file and its tracked inputs have not
    changed.
 
-The outcome of a retry depends on why the test file stopped:
+The outcome of a retry depends on how the first attempt ended:
 
-| First attempt                                                                                                   | Retry                                                                     | Verdict                                                                                   |
-| --------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| The mutant exceeds the [time limit](/guide/configuration#timeout) or [hit limit](/guide/configuration#hitlimit) | Run the test file again with more time and a raised hit limit when needed | `Timeout` if it exceeds the raised limit again                                            |
-| Tests stop before reaching the mutant, for example because a hook fails or a test exceeds its own timeout       | Run the test file again                                                   | `Error` if it stops before reaching the mutant again, unless another test file detects it |
+| First attempt                                                                                                   | Retry                                                                     | Verdict                                                                                                                                                                                                                                                                                   |
+| --------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The test file fails after reaching the mutant                                                                   | Run the test file again, and a third time if it fails differently         | `Killed` if the same test fails again, the same kind of failure outside tests (a hook, load or uncaught error) happens again, or anything fails in the third run. If a rerun passes, the failure does not count, and [`unconfirmed-kill`](/reports/diagnostics#unconfirmed-kill) names it |
+| The mutant exceeds the [time limit](/guide/configuration#timeout) or [hit limit](/guide/configuration#hitlimit) | Run the test file again with more time and a raised hit limit when needed | `Timeout` if it exceeds the raised limit again                                                                                                                                                                                                                                            |
+| Tests stop before reaching the mutant, for example because a hook fails or a test exceeds its own timeout       | Run the test file again                                                   | `Error` if it stops before reaching the mutant again, unless another test file detects it                                                                                                                                                                                                 |
 
 ## Where verdicts can be wrong
 
@@ -77,6 +79,10 @@ mutant written in would give, except in these cases:
 - A flaky test can kill a mutant by chance. Mootant warns about tests that
   behave differently without mutants with
   [`unrepeatable-test`](/reports/diagnostics#test-runner).
+- A mutant whose change makes a test fail only in some runs, such as one that
+  changes timing, can survive, since a failure must repeat to kill. This lowers
+  the score. [`unconfirmed-kill`](/reports/diagnostics#unconfirmed-kill) names
+  each failure that did not repeat.
 - [Compatibility](/guide/compatibility) lists what each test runner can hide,
   such as child processes, which run the original code.
 

@@ -37,6 +37,20 @@ describe('splitNodeArguments', () => {
     })
   })
 
+  it('reads the names of flags as Node does, and takes no next word for a flag with a value after =', () => {
+    expect(
+      splitNodeArguments([
+        '--experimental_loader',
+        './loader.mjs',
+        '--require=./a.cjs',
+        'b.js',
+      ]),
+    ).toStrictEqual({
+      flags: [['--experimental_loader', './loader.mjs'], ['--require=./a.cjs']],
+      files: ['b.js'],
+    })
+  })
+
   it('takes a value flag at the end as a flag alone', () => {
     expect(splitNodeArguments(['--test', '--import'])).toStrictEqual({
       flags: [['--test'], ['--import']],

@@ -1,11 +1,11 @@
-import type { AdapterContext } from '../../../types/adapter/adapter-context'
+import type { ProcessHandle } from '../../shared/types/process-handle'
 import type { NodeTestUnit } from './node-test-unit'
 
 /**
- * Live node:test session: how it starts test processes and what its runs
- * learned.
+ * Live node:test session: how it starts test processes (`ProcessHandle`) and
+ * what its runs learned.
  */
-export interface NodeTestHandle {
+export interface NodeTestHandle extends ProcessHandle {
   /**
    * Checks that the test processes can load TypeScript files and mootant can
    * switch them (`checkTypeScript`).
@@ -14,17 +14,6 @@ export interface NodeTestHandle {
    * @returns A sentence naming the problem, or null.
    */
   checkTypeScript(files: readonly string[]): string | null
-
-  /**
-   * Context the core started the session with.
-   */
-  context: AdapterContext
-
-  /**
-   * Environment variables of every test process, before `MOOTANT_UNIT` or
-   * `MOOTANT_UNIT_FD`.
-   */
-  env: NodeJS.ProcessEnv
 
   /**
    * What a run learned for later runs of the session.
@@ -36,20 +25,6 @@ export interface NodeTestHandle {
    * budgets of dry runs add.
    */
   testTimeout: number
-
-  /**
-   * Process groups of the session's test processes that run, which closing the
-   * session stops; another session's stay.
-   */
-  groups: Set<number>
-
-  /**
-   * Whether the module hooks of the test processes send CommonJS modules
-   * through Node's CommonJS loader, since the Node binary compiles them past
-   * `Module.prototype._compile` once a synchronous hook is registered
-   * (`readNodeRuntime`).
-   */
-  commonjs: boolean
 
   /**
    * Real absolute paths of the test files, sorted.
@@ -67,34 +42,10 @@ export interface NodeTestHandle {
   workers: number
 
   /**
-   * Most spare test processes of an isolated run at once
-   * (`createSpareProcesses`), or 0 for none.
-   */
-  spares: number
-
-  /**
-   * Flags of every test process before its test file: mootant's preload first,
-   * unless `NODE_OPTIONS` loads modules and carries it, then the command's
-   * filtered flags and the extra ones of the options.
-   */
-  args: string[]
-
-  /**
-   * Whether test processes get their unit as a line on file descriptor 3 rather
-   * than in `MOOTANT_UNIT`; not on Windows.
-   */
-  pipe: boolean
-
-  /**
    * Whether the test processes load tsx, so `tsconfig.json` files decide how
    * modules compile.
    */
   tsx: boolean
-
-  /**
-   * Node binary of the test processes.
-   */
-  node: string
 }
 
 /**

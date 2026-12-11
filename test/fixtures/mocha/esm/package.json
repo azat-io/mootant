@@ -1,0 +1,8 @@
+{
+  "name": "mocha-esm",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "mocha --forbid-only"
+  }
+}

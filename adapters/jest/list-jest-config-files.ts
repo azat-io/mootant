@@ -1,7 +1,7 @@
 import path from 'node:path'
 
+import { TRANSFORM_CONFIG_NAMES } from '../shared/transform-config-names'
 import { listTsconfigFiles } from '../shared/list-tsconfig-files'
-import { TRANSFORM_CONFIG_NAMES } from './transform-config-names'
 
 /**
  * Names of the configuration files Jest looks for by itself, beside

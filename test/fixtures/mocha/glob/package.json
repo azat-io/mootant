@@ -1,0 +1,7 @@
+{
+  "name": "mocha-glob",
+  "private": true,
+  "scripts": {
+    "test": "mocha test/**/*.js"
+  }
+}

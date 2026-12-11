@@ -1,0 +1,7 @@
+{
+  "name": "jest-chance",
+  "private": true,
+  "scripts": {
+    "test": "jest"
+  }
+}

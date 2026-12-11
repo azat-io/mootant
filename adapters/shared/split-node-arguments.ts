@@ -1,3 +1,5 @@
+import { readFlagName } from './read-flag-name'
+
 /**
  * Node flags that take their value from the next word when it is not given
  * after `=`.
@@ -47,9 +49,10 @@ const VALUE_FLAGS = new Set([
 /**
  * Splits the words after `node` into Node flags and what Node runs: every word
  * up to the first that is not a flag is a flag, with the next word as its value
- * when the flag takes one and has no `=`; that word and every word after it, as
- * everything after `--`, are `files`: test files or globs under `--test`, else
- * a script and its arguments.
+ * when the flag takes one and has no `=`, its name read as Node reads it
+ * (`readFlagName`); that word and every word after it, as everything after
+ * `--`, are `files`: test files or globs under `--test`, else a script and its
+ * arguments.
  *
  * @param words - Words after the Node binary.
  * @returns Flags in order, each with its value, and the words after them.
@@ -69,7 +72,11 @@ export function splitNodeArguments(words: readonly string[]): {
     if (word === '-' || !word.startsWith('-')) {
       break
     }
-    if (index + 1 < words.length && VALUE_FLAGS.has(word)) {
+    if (
+      index + 1 < words.length &&
+      !word.includes('=') &&
+      VALUE_FLAGS.has(readFlagName(word))
+    ) {
       flags.push([word, words[index + 1]!])
       index += 2
     } else {

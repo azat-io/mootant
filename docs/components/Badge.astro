@@ -16,13 +16,30 @@ type Props = (
     }
 ) & {
   font?: 'base' | 'code'
+  target?: string
+  href?: string
 }
 
-let { font = 'code', icon: Icon, title, text } = Astro.props
+let { font = 'code', icon: Icon, target, title, text, href } = Astro.props
+
+let Tag: 'div' | 'a' = href ? 'a' : 'div'
+let InlineTag: 'span' | 'a' = href ? 'a' : 'span'
+
+let linkProps =
+  href ?
+    {
+      rel: target === '_blank' ? 'noopener noreferrer' : undefined,
+      target,
+      href,
+    }
+  : {}
 ---
 
 {Icon && title ?
-  <div class="card">
+  <Tag
+    class:list={['card', { 'card-link': href, static: !href }]}
+    {...linkProps}
+  >
     <Icon
       aria-hidden="true"
       class="icon"
@@ -43,8 +60,14 @@ let { font = 'code', icon: Icon, title, text } = Astro.props
         {text}
       </Typography>
     </div>
-  </div>
-: <span class:list={['badge', { 'font-base': font === 'base' }]}>
+  </Tag>
+: <InlineTag
+    class:list={[
+      'badge',
+      { 'font-base': font === 'base', 'card-link': href, static: !href },
+    ]}
+    {...linkProps}
+  >
     {Icon && (
       <Icon
         aria-hidden="true"
@@ -52,7 +75,7 @@ let { font = 'code', icon: Icon, title, text } = Astro.props
       />
     )}
     <slot />
-  </span>
+  </InlineTag>
 }
 
 <style>
@@ -62,9 +85,14 @@ let { font = 'code', icon: Icon, title, text } = Astro.props
     gap: var(--space-s);
     align-items: center;
     padding: var(--space-s) var(--space-m);
+    color: inherit;
+    text-decoration: none;
+    border-radius: var(--border-radius-m);
+  }
+
+  .static {
     background: var(--color-background-secondary);
     border: 1px solid var(--color-border-primary);
-    border-radius: var(--border-radius-m);
   }
 
   .icon {
@@ -95,8 +123,7 @@ let { font = 'code', icon: Icon, title, text } = Astro.props
     font: normal var(--font-size-2xs) / 1 var(--font-family-code);
     color: var(--color-content-primary);
     white-space: nowrap;
-    background: var(--color-background-secondary);
-    border: 1px solid var(--color-border-primary);
+    text-decoration: none;
     border-radius: var(--border-radius-s);
   }
 

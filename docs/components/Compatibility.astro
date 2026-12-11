@@ -149,8 +149,7 @@ let { extensions, runners, demo } = COMPATIBILITY
     max-inline-size: 100%;
 
     @media (width >= 800px) {
-      grid-auto-columns: 1fr;
-      grid-auto-flow: column;
+      grid-template-columns: repeat(3, [column] 1fr);
     }
   }
 

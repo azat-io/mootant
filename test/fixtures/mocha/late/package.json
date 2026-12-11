@@ -1,0 +1,7 @@
+{
+  "name": "mocha-late",
+  "private": true,
+  "scripts": {
+    "test": "mocha"
+  }
+}

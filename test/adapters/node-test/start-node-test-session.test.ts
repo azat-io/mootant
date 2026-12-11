@@ -12,14 +12,14 @@ import type { AdapterContext } from '../../../types/adapter/adapter-context'
 import { startNodeTestSession } from '../../../adapters/node-test/start-node-test-session'
 import { trackProcessGroup } from '../../../adapters/shared/track-process-group'
 import { readPreforkSwitch } from '../../../adapters/shared/read-prefork-switch'
-import { readNodeRuntime } from '../../../adapters/node-test/read-node-runtime'
 import { stopProcessGroup } from '../../../adapters/shared/stop-process-group'
 import { getPreloadPath } from '../../../adapters/node-test/get-preload-path'
+import { readNodeRuntime } from '../../../adapters/shared/read-node-runtime'
 import { getSpareLimit } from '../../../adapters/shared/get-spare-limit'
 import { runIsolated } from '../../../adapters/node-test/run-isolated'
 import { runDry } from '../../../adapters/node-test/run-dry'
 
-vi.mock(import('../../../adapters/node-test/read-node-runtime'), () => ({
+vi.mock(import('../../../adapters/shared/read-node-runtime'), () => ({
   readNodeRuntime: vi.fn(),
 }))
 
@@ -252,6 +252,28 @@ describe('startNodeTestSession', () => {
     expect(getSpareLimit).toHaveBeenCalledWith(2)
   })
 
+  it('gives the warnings of the test command', async () => {
+    let context = await createProject(
+      { scripts: { test: 'A=$(pwd) node --test' } },
+      ['a.test.js'],
+    )
+    mockRuntime('v26.11.1', true)
+
+    let session = await startNodeTestSession(context, {})
+
+    expect(session.diagnostics).toStrictEqual([
+      {
+        message:
+          'mootant cannot expand the value of A in the test command, so it keeps it as written; give A in the env option of the adapter.',
+        code: 'config-overridden',
+        severity: 'warning',
+        column: null,
+        line: null,
+        file: null,
+      },
+    ])
+  })
+
   it('starts no spare processes when switched off, on Windows, with a legacy loader, or with flags that load a file first or watch the process', async () => {
     let context = await createProject({}, ['a.test.js'])
     mockRuntime('v22.12.0')
@@ -401,6 +423,64 @@ describe('startNodeTestSession', () => {
     expect(handle.env['NODE_OPTIONS']).toBe(`--import=${PRELOAD} --import tsx`)
   })
 
+  it('lists the modules NODE_OPTIONS loads by path among the setup files, before those of the flags', async () => {
+    process.env['NODE_OPTIONS'] = '--require ./hook.cjs --require dotenv/config'
+    let context = await createProject(
+      { scripts: { test: 'node --test --import ./setup.mjs' } },
+      ['a.test.js'],
+    )
+    mockRuntime('v26.11.1', true)
+
+    let session = await startNodeTestSession(context, {})
+
+    await expect(session.listTestFiles()).resolves.toStrictEqual([
+      path.join(root, 'a.test.js'),
+      path.join(root, 'hook.cjs'),
+      path.join(root, 'setup.mjs'),
+    ])
+  })
+
+  it('gives the test processes the NODE_OPTIONS of an env file of the flags while the environment has none, as Node takes it from there, with the preload required first, and lists its modules', async () => {
+    let context = await createProject(
+      { scripts: { test: 'node --env-file=units.env --test' } },
+      ['a.test.js', 'hook.cjs'],
+    )
+    await writeFile(
+      path.join(root, 'units.env'),
+      'NODE_OPTIONS=--require ./hook.cjs\nKEPT=file\n',
+    )
+    mockRuntime('v26.11.1', true)
+
+    let session = await startNodeTestSession(context, {})
+
+    await expect(session.listTestFiles()).resolves.toStrictEqual([
+      path.join(root, 'a.test.js'),
+      path.join(root, 'hook.cjs'),
+    ])
+    await expect(session.cacheInputs!()).resolves.toMatchObject({
+      settings: { nodeOptions: '--require ./hook.cjs' },
+    })
+
+    let handle = await readHandle(context)
+
+    expect(handle.args).toStrictEqual(['--env-file=units.env', ...REPORTERS])
+    expect(handle.env['NODE_OPTIONS']).toBe(
+      `--require=${JSON.stringify(getPreloadPath())} --require ./hook.cjs`,
+    )
+    expect(handle.env['KEPT']).toBeUndefined()
+
+    process.env['NODE_OPTIONS'] = ''
+    handle = await readHandle(context)
+
+    expect(handle.args).toStrictEqual([
+      '--import',
+      PRELOAD,
+      '--env-file=units.env',
+      ...REPORTERS,
+    ])
+    expect(handle.env['NODE_OPTIONS']).toBe('')
+  })
+
   it('requires the preload first when the project requires modules', async () => {
     let context = await createProject(
       { scripts: { test: 'node --test --require ./setup.cjs' } },
@@ -508,10 +588,13 @@ describe('startNodeTestSession', () => {
     await expect(startNodeTestSession(context, {})).rejects.toThrow(
       'No test files match "test/"; set nodeTestAdapter({ files }) or fix the test script.',
     )
+  })
 
-    let empty = await createProject({}, ['src/a.js'])
+  it('rejects a project in which no file matches the default test file patterns', async () => {
+    let context = await createProject({}, ['src/a.js'])
+    mockRuntime('v26.11.1', true)
 
-    await expect(startNodeTestSession(empty, {})).rejects.toThrow(
+    await expect(startNodeTestSession(context, {})).rejects.toThrow(
       'No test files match the default test file patterns; set nodeTestAdapter({ files }) or fix the test script.',
     )
   })

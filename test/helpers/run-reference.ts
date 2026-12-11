@@ -27,6 +27,11 @@ interface ReferenceOptions {
   testFiles(file: string): string[]
 
   /**
+   * Variables the runs get over those of the process.
+   */
+  env?: Record<string, string>
+
+  /**
    * Milliseconds a mutant's run may take before it counts as `Timeout`; the run
    * without a mutant may take five times as long.
    */
@@ -67,8 +72,8 @@ interface Reference {
  *
  * @param root - Root of the project.
  * @param mutants - Mutants to apply one at a time.
- * @param options - Node binary, its arguments, the test files of a mutant and
- *   the time limit of a run.
+ * @param options - Node binary, its arguments and variables, the test files of
+ *   a mutant and the time limit of a run.
  * @returns Whether the untouched copy passed, and a verdict per mutant.
  */
 export async function runReference(
@@ -91,6 +96,7 @@ export async function runReference(
       (await runTests(copies[0]!, options.node, {
         timeout: options.timeout * ORIGINAL_TIME_FACTOR,
         args: [...options.args, ...files],
+        env: options.env,
       })) === 'survived'
     let verdicts = new Map<string, string>()
     let queue = [...mutants]
@@ -113,6 +119,7 @@ export async function runReference(
         await runTests(copy, options.node, {
           args: [...options.args, ...options.testFiles(mutant.file)],
           timeout: options.timeout,
+          env: options.env,
         }),
       )
       await writeFile(file, text)
@@ -135,16 +142,18 @@ export async function runReference(
  *
  * @param copy - Root of the copy.
  * @param node - Node binary that runs the tests.
- * @param options - Arguments of Node and the time limit of the run.
+ * @param options - Arguments of Node, the variables and the time limit of the
+ *   run.
  * @param options.args - Arguments after `node`.
  * @param options.timeout - Milliseconds the run may take.
+ * @param options.env - Variables the run gets over those of the process.
  * @returns `survived` when the run passed, `killed` when it failed, `Timeout`
  *   when it did not end in time.
  */
 function runTests(
   copy: string,
   node: string,
-  options: { timeout: number; args: string[] },
+  options: { env?: Record<string, string>; timeout: number; args: string[] },
 ): Promise<string> {
   let environment = Object.fromEntries(
     Object.entries(process.env).filter(
@@ -154,7 +163,7 @@ function runTests(
     ),
   )
   let child = spawn(node, options.args, {
-    env: environment,
+    env: { ...environment, ...options.env },
     stdio: 'ignore',
     detached: true,
     cwd: copy,

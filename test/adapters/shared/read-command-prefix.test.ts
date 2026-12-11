@@ -60,6 +60,20 @@ describe('readCommandPrefix', () => {
     }
   })
 
+  it("reads the binary behind the package that npx's -p or --package names", () => {
+    for (let words of [
+      ['npx', '-p', 'mocha', 'mocha', '-b'],
+      ['npx', '--yes', '--package', 'mocha', 'mocha', '-b'],
+      ['npx', '--package=mocha', 'mocha', '-b'],
+    ]) {
+      expect(readCommandPrefix(words)).toStrictEqual({
+        environment: {},
+        name: 'mocha',
+        rest: ['-b'],
+      })
+    }
+  })
+
   it('takes x as the binary behind pnpm, where only npm has that shorthand', () => {
     expect(readCommandPrefix(['pnpm', 'x', 'jest'])).toStrictEqual({
       environment: {},

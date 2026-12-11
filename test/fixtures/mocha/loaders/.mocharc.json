@@ -1,0 +1,4 @@
+{
+  "require": ["tsx/cjs", "./hooks/compile.js", "./hooks/buffer.js"],
+  "spec": ["test/*.test.js", "test/*.test.mjs"]
+}

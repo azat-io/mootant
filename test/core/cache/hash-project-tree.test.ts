@@ -108,7 +108,7 @@ describe('hashProjectTree', () => {
   it('lists what each path is by its path from the root', async () => {
     let file = path.join(root, 'src/a.ts')
     await symlink('src', path.join(root, 'link'))
-    let hashes = await hashFiles([file])
+    let hashes = await hashFiles([file], root)
     let tree = await hashProjectTree(root, [])
 
     expect(tree?.entries).toStrictEqual(

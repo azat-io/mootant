@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
+import type { NodeTestRecord } from '../../../adapters/node-test/types/node-test-record'
+
 import { createTestProcessOutcome } from '../../helpers/create-test-process-outcome'
 import { buildDryFile } from '../../../adapters/node-test/build-dry-file'
 import { createNodeTestEnd } from '../../helpers/create-node-test-end'
@@ -78,6 +80,22 @@ describe('buildDryFile', () => {
       expected: [],
       hung: null,
     })
+  })
+
+  it('counts the time outside tries to the exit of the process, as in an exit listener of the project after the end record', () => {
+    let records: NodeTestRecord[] = [
+      { node: 'v26.0.0', hooks: 'sync', kind: 'start', time: 1000, pid: 1 },
+      createNodeTestTry({ name: 'a', seq: 0 }),
+      createNodeTestEnd({ hookDuration: 1, duration: 20 }),
+    ]
+
+    expect(
+      [4020, 1010].map(
+        exited =>
+          buildDryFile(createTestProcessOutcome(records, { exited }), INPUT)
+            .entry.hookDuration,
+      ),
+    ).toStrictEqual([3001, 1])
   })
 
   it('keeps failures of a process that exited with 0 as expected', () => {

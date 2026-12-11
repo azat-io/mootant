@@ -1,8 +1,8 @@
+import type { MutantVerdict, MutantState } from './mutant-state'
 import type { Diagnostic } from '../mutant/diagnostic'
 import type { LiveVerdicts } from './live-verdicts'
 import type { RunCache } from '../cache/run-cache'
 import type { DryAnalysis } from './dry-analysis'
-import type { MutantState } from './mutant-state'
 import type { RunEvent } from './run-event'
 import type { RunKind } from './run-kind'
 
@@ -88,6 +88,12 @@ export interface RunState {
  * One mutant planned in one test file on the isolated path.
  */
 export interface IsolatedRequest {
+  /**
+   * Kills of earlier units of the mutant in the test file that have not counted
+   * yet, oldest first; omitted when none.
+   */
+  kills?: MutantVerdict[]
+
   /**
    * Whether an earlier unit of the mutant in the test file was inconclusive:
    * something else stopped the tests that reach the mutant before they got to

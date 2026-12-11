@@ -4,8 +4,8 @@ import { Transform } from 'node:stream'
 
 import type { NodeTestReport } from '../types/node-test-record'
 
+import { REPORTED_KEY } from '../../shared/preload/reported-key'
 import { createReportReader } from './create-report-reader'
-import { REPORTED_KEY } from './reported-key'
 
 /**
  * Reader of the events of the process.

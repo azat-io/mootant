@@ -1,5 +1,5 @@
 import { execFileSync, spawnSync } from 'node:child_process'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import childProcess from 'node:child_process'
 import { promisify } from 'node:util'
 
@@ -163,6 +163,62 @@ describe('trackEnvironment', () => {
     await nextRun()
 
     expect(names).toStrictEqual(['MOOTANT_READ', 'MOOTANT_SKIPPED'])
+  })
+
+  it("reports a read of the variable that marks Babel's worker thread at once during a listing, which never holds it", async () => {
+    let names: string[] = []
+    trackEnvironment({ ignored: [] }, name => {
+      names.push(name)
+    })
+
+    expect(Object.keys(process.env).length).toBeGreaterThan(0)
+    expect(
+      process.env['___INTERNAL___IS_INSIDE_BABEL_REGISTER_WORKER___'],
+    ).toBeUndefined()
+    expect(names).toStrictEqual([
+      '*',
+      '___INTERNAL___IS_INSIDE_BABEL_REGISTER_WORKER___',
+    ])
+
+    await nextRun()
+    trackEnvironment({ ignored: [] }, null)
+
+    expect(names).toStrictEqual([
+      '*',
+      '___INTERNAL___IS_INSIDE_BABEL_REGISTER_WORKER___',
+    ])
+  })
+
+  it('reports at once a variable counted by name that a listing reads while the call says late, and holds such a read back again after a call that does not', async () => {
+    vi.stubEnv('GITHUB_SHA', 'commit')
+    let names: string[] = []
+    try {
+      trackEnvironment({ ignored: [], late: true }, name => {
+        names.push(name)
+      })
+
+      expect(Object.keys(process.env)).toContain('GITHUB_SHA')
+      expect(names[0]).toBe('*')
+      expect(names).toContain('GITHUB_SHA')
+
+      await nextRun()
+      names.length = 0
+      trackEnvironment({ ignored: [] }, name => {
+        names.push(name)
+      })
+
+      expect(Object.keys(process.env)).toContain('GITHUB_SHA')
+      expect(process.env['GITHUB_SHA']).toBe('commit')
+      expect(names).toStrictEqual(['*'])
+
+      await nextRun()
+
+      expect(names).toStrictEqual(['*', 'GITHUB_SHA'])
+    } finally {
+      trackEnvironment({ ignored: [] }, null)
+      /* Cspell:disable-next-line */
+      vi.unstubAllEnvs()
+    }
   })
 
   it('installs once and passes reads to the current receiver only', async () => {

@@ -36,11 +36,14 @@ let getRealPath = realpathSync
  * a module that names it by that path, as `require` does, is the same.
  *
  * @param accept - Tells whether a path counts when it is read.
- * @returns The files read so far, whether a path is one the code wrote, and the
- *   function that stops recording and returns what was read.
+ * @param added - Receives each path that counts as it is first read, if given.
+ * @returns The files read so far, whether a path is one the code wrote, the
+ *   function that returns what was read, and the one that stops recording and
+ *   returns it.
  */
 export function trackFileInputs(
   accept: (file: string) => boolean,
+  added?: (file: string) => void,
 ): FileInputTracking {
   let written = new Set<string>()
   let touched = new Set<string>()
@@ -54,22 +57,25 @@ export function trackFileInputs(
       }
     },
     read: file => {
-      if (accept(file) && !written.has(file)) {
+      if (accept(file) && !written.has(file) && !files.has(file)) {
         files.add(file)
+        added?.(file)
       }
     },
   })
-  return {
+  let tracking: FileInputTracking = {
+    list: () => ({
+      modified: [...files].filter(file => touched.has(file)).toSorted(),
+      files: [...files].toSorted(),
+    }),
     stop: () => {
       trackFileReads(null)
-      return {
-        modified: [...files].filter(file => touched.has(file)).toSorted(),
-        files: [...files].toSorted(),
-      }
+      return tracking.list()
     },
     owns: file => written.has(file),
     files,
   }
+  return tracking
 }
 
 /**

@@ -1,0 +1,5 @@
+{
+  "require": "./support/limits.js",
+  "file": "./support/setup.js",
+  "spec": "test/*.test.js"
+}

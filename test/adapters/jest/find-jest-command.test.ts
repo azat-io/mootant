@@ -46,8 +46,8 @@ describe('findJestCommand', () => {
     })
   })
 
-  it('falls back to plain jest', async () => {
-    await writeScripts({ test: 'vitest run' })
+  it('falls back to plain jest, without a warning when there is no test script', async () => {
+    await writeScripts({ build: 'tsc' })
 
     await expect(findJestCommand(root, undefined)).resolves.toStrictEqual({
       diagnostics: [],
@@ -57,15 +57,17 @@ describe('findJestCommand', () => {
     })
   })
 
-  it.each([
-    'pnpm -s jest --config custom.js',
-    'npm exec --yes -- jest --config custom.js',
-    'yarn run jest --config custom.js',
-    'node --experimental-vm-modules $(npm bin)/jest',
-    'yarn node --experimental-vm-modules $(yarn bin jest)',
-    'node --experimental-vm-modules $(npm bin)/jest.js',
-  ])('warns when it runs plain jest in place of %s', async script => {
-    await writeScripts({ test: script })
+  it.each<[string, Record<string, string>]>([
+    ['pnpm -s jest --config custom.js', {}],
+    ['npm exec --yes -- jest --config custom.js', {}],
+    ['yarn run jest --config custom.js', {}],
+    ['node --experimental-vm-modules $(npm bin)/jest', {}],
+    ['yarn node --experimental-vm-modules $(yarn bin jest)', {}],
+    ['node --experimental-vm-modules $(npm bin)/jest.js', {}],
+    ['c8 npm run unit', { unit: 'jest test/unit' }],
+    ['vitest run', {}],
+  ])('warns when it runs plain jest in place of %s', async (test, scripts) => {
+    await writeScripts({ ...scripts, test })
 
     await expect(findJestCommand(root, undefined)).resolves.toStrictEqual({
       diagnostics: [
@@ -136,6 +138,9 @@ describe('findJestCommand', () => {
     ['jest --ci 2>err.txt', ['--ci']],
     ['jest --ci < in.txt', ['--ci']],
     ['jest --ci 2>&1 | tee out.txt', ['--ci']],
+    ['jest 2>&1 --ci', ['--ci']],
+    ['jest --ci >&2 -i <&3', ['--ci', '-i']],
+    ['jest --ci 2>& 1 -i', ['--ci', '-i']],
     ['jest --ci >', ['--ci']],
     ['node jest.js --ci > out.txt', ['--ci']],
     ['jest -t "<Button />"', ['-t', '<Button />']],
@@ -165,6 +170,17 @@ describe('findJestCommand', () => {
       })
     },
   )
+
+  it('reads $* and $? in double quotes as written', async () => {
+    await expect(
+      findJestCommand(root, 'QUOTED="$*$?" jest "$*" "$?"'),
+    ).resolves.toStrictEqual({
+      env: { QUOTED: '$*$?' },
+      args: ['$*', '$?'],
+      diagnostics: [],
+      nodeFlags: [],
+    })
+  })
 
   it('keeps a shell variable in a word as written', async () => {
     await expect(
@@ -343,6 +359,37 @@ describe('findJestCommand', () => {
     })
   })
 
+  it.each<[string, Record<string, string>]>([
+    ['export MODE=lax; MODE=strict; jest', { MODE: 'strict' }],
+    ['LOCAL=2; jest', {}],
+  ])(
+    'hands Jest a variable set alone before it only under a name that an export before it named, as the shell does: %s',
+    async (test, env) => {
+      vi.stubEnv('LOCAL', undefined)
+      vi.stubEnv('MODE', undefined)
+      await writeScripts({ test })
+
+      await expect(findJestCommand(root, undefined)).resolves.toStrictEqual({
+        diagnostics: [],
+        nodeFlags: [],
+        args: [],
+        env,
+      })
+    },
+  )
+
+  it('hands Jest a new value, set alone before it, of a variable that mootant inherits, as the shell does', async () => {
+    vi.stubEnv('MODE', 'lax')
+    await writeScripts({ test: 'MODE=strict; jest' })
+
+    await expect(findJestCommand(root, undefined)).resolves.toStrictEqual({
+      env: { MODE: 'strict' },
+      diagnostics: [],
+      nodeFlags: [],
+      args: [],
+    })
+  })
+
   it.each([
     'node',
     'node build.js',
@@ -369,6 +416,20 @@ describe('findJestCommand', () => {
     await expect(
       findJestCommand(root, String.raw`node "node_modules\.bin\jest" -i`),
     ).resolves.toMatchObject({ args: ['-i'] })
+  })
+
+  it('reads a flag of Node spelled with underscores as Node does, with its value', async () => {
+    await expect(
+      findJestCommand(
+        root,
+        'node --experimental_loader ./l.mjs node_modules/jest/bin/jest.js -i',
+      ),
+    ).resolves.toStrictEqual({
+      nodeFlags: ['--experimental_loader', './l.mjs'],
+      diagnostics: [],
+      args: ['-i'],
+      env: {},
+    })
   })
 
   it('leaves out the inspector and debug flags of Node with a warning', async () => {

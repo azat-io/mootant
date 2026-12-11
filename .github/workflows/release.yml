@@ -16,9 +16,15 @@ jobs:
     secrets:
       CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
 
+  docs:
+    name: Docs
+    uses: ./.github/workflows/docs.yml
+
   publish:
     name: Publish
-    needs: checks
+    needs:
+      - checks
+      - docs
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -97,11 +103,3 @@ jobs:
         run: pnpm run ci:changelog
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-  docs:
-    name: Docs
-    needs: release
-    uses: ./.github/workflows/docs.yml
-    secrets:
-      NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
-      NETLIFY_SITE_ID: ${{ secrets.NETLIFY_SITE_ID }}

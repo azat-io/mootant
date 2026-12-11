@@ -4,19 +4,19 @@ import { readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 
-import type { TestProcessOutcome } from '../../../adapters/node-test/types/test-process-outcome'
+import type { TestProcessOutcome } from '../../../adapters/shared/types/test-process-outcome'
 import type { NodeTestHandle } from '../../../adapters/node-test/types/node-test-handle'
 import type { NodeTestRecord } from '../../../adapters/node-test/types/node-test-record'
 import type { DryRunRequest } from '../../../types/adapter/dry-run-request'
 
 import { createTestProcessOutcome } from '../../helpers/create-test-process-outcome'
-import { runTestFile } from '../../../adapters/node-test/run-test-file'
 import { createNodeTestEnd } from '../../helpers/create-node-test-end'
 import { createNodeTestTry } from '../../helpers/create-node-test-try'
+import { runTestFile } from '../../../adapters/shared/run-test-file'
 import { getTestId } from '../../../adapters/shared/get-test-id'
 import { runDry } from '../../../adapters/node-test/run-dry'
 
-vi.mock(import('../../../adapters/node-test/run-test-file'), () => ({
+vi.mock(import('../../../adapters/shared/run-test-file'), () => ({
   runTestFile: vi.fn(),
 }))
 
@@ -68,10 +68,13 @@ async function createHandle(): Promise<NodeTestHandle> {
  * @param byFile - Records and exit code by test file.
  */
 function mockRuns(
-  byFile: Record<string, [NodeTestRecord[], Partial<TestProcessOutcome>?]>,
+  byFile: Record<
+    string,
+    [NodeTestRecord[], Partial<TestProcessOutcome<NodeTestRecord>>?]
+  >,
 ): void {
   vi.mocked(runTestFile).mockImplementation((_handle, input) => {
-    let [records, fields = {}] = byFile[input.file]!
+    let [records, fields = {}] = byFile[input.file!]!
     return Promise.resolve(createTestProcessOutcome(records, fields))
   })
 }
@@ -126,7 +129,11 @@ describe('runDry', () => {
         ],
       ],
       '/p/b.test.js': [
-        [createStart('sync'), createNodeTestTry({ name: 'b', seq: 0 })],
+        [
+          createStart('sync'),
+          createNodeTestTry({ failed: true, name: 'b', seq: 0 }),
+          createNodeTestEnd(),
+        ],
         { code: 1 },
       ],
     })
@@ -137,6 +144,7 @@ describe('runDry', () => {
       result.files.map(file => [file.file, file.loadFailed]),
     ).toStrictEqual([['/p/a.test.js', false]])
     expect(result.files[0]!.dependencies).toContain('/p/src/a.js')
+    expect(result.files[0]!.dependencies).toContain('/p/a.test.js.snapshot')
     expect(result.tests.map(test => test.name)).toStrictEqual(['a', 'todo'])
     expect(result).toMatchObject({
       mismatched: ['/p/src/c.js'],
@@ -164,6 +172,77 @@ describe('runDry', () => {
     })
     expect(input.deadline({ records: [], spawned: 0, last: 5 })).toBe(1005)
     expect(onUnitEnd.mock.calls).toStrictEqual([[], []])
+  })
+
+  it('reports the files that failed to load before they loaded a related file, as they may have loaded one later', async () => {
+    let handle = await createHandle()
+    mockRuns({
+      '/p/a.test.js': [
+        [
+          createStart('sync'),
+          {
+            message: "Cannot find module './data.json'",
+            kind: 'error',
+            load: true,
+            tries: [],
+            hits: 0,
+          },
+          createNodeTestEnd({ code: 1 }),
+        ],
+        { code: 1 },
+      ],
+      '/p/b.test.js': [[createStart('sync')], { code: 1 }],
+    })
+
+    let result = await runDry(handle, createRequest())
+
+    expect(
+      result.files.map(file => [file.file, file.loadFailed, file.errors]),
+    ).toStrictEqual([
+      ['/p/a.test.js', true, ["Cannot find module './data.json'"]],
+      [
+        '/p/b.test.js',
+        true,
+        ['The test process exited with code 1 before the test file ended.'],
+      ],
+    ])
+  })
+
+  it('reports what a test file read after the end record of its process, as by the exit listeners of the project, with what it read before', async () => {
+    let handle = await createHandle()
+    mockRuns({
+      '/p/a.test.js': [
+        [
+          createStart('sync'),
+          { file: '/p/src/a.js', kind: 'load' },
+          createNodeTestEnd({ files: ['/p/a.json'], environment: ['A'] }),
+          {
+            environment: ['LATE'],
+            kind: 'late',
+            covers: [],
+            files: [],
+            hits: 0,
+          },
+          {
+            files: ['/p/late.json'],
+            environment: [],
+            kind: 'late',
+            covers: [],
+            hits: 0,
+          },
+        ],
+      ],
+      '/p/b.test.js': [[createStart('sync'), createNodeTestEnd()]],
+    })
+
+    let result = await runDry(handle, createRequest())
+
+    expect(
+      result.files.map(file => [file.file, file.environment, file.loadFailed]),
+    ).toStrictEqual([['/p/a.test.js', ['A', 'LATE'], false]])
+    expect(result.files[0]!.dependencies).toStrictEqual(
+      expect.arrayContaining(['/p/a.json', '/p/late.json']),
+    )
   })
 
   it('runs later only the files whose modules include a related file', async () => {

@@ -1,0 +1,7 @@
+{
+  "name": "mocha-config",
+  "private": true,
+  "scripts": {
+    "test": "node_modules/.bin/mocha --file setup.js $MOCHA_FLAGS spec > mocha.log"
+  }
+}

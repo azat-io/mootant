@@ -23,8 +23,8 @@ interface ClassifySettings {
 
 /**
  * Decides the route of every pending mutant from the dry run, first match wins:
- * reached while a test file loaded → isolated (`static`); reached by no test →
- * no coverage; outside fast mode → isolated without a reason; reached by an
+ * reached outside tests → isolated (`static`); reached by no test → no
+ * coverage; outside fast mode → isolated without a reason; reached by an
  * unrepeatable test, reached by a test in only one of its tries, or an adapter
  * without batch mode → isolated with that reason; otherwise → batch.
  *
@@ -87,7 +87,7 @@ export function classifyMutants(
  * @param facts.unrepeatable - Whether an unrepeatable test reached it.
  * @param facts.firstReach - Whether a test reached it in only one try.
  * @param facts.covered - Whether any test reached it.
- * @param facts.static - Whether a test file reached it while loading.
+ * @param facts.static - Whether a test file reached it outside tests.
  * @returns The first reason that applies, or null for batch, no coverage, or a
  *   covered mutant outside fast mode.
  */

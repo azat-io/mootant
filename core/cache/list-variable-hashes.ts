@@ -9,7 +9,9 @@ import { createDigest } from './create-digest'
  * (`DrySnapshot.variables`): each variable that test code read, by name, set or
  * not, and under `*` every variable but those that change from one shell to
  * another (`VOLATILE_VARIABLES`), so that adding, removing or changing any of
- * them changes it. The configuration of the test runner and its own code read
+ * them changes it. A name that the variables only inherit, as test code reads
+ * `constructor` or `hasOwnProperty` of `process.env`, is no variable and reads
+ * as unset. The configuration of the test runner and its own code read
  * variables in the main process, where nothing tracks which, and what they read
  * goes into the settings and the variables a replay takes from the saved run.
  *
@@ -26,7 +28,11 @@ export function listVariableHashes(
     .toSorted(compareCodeUnits)
     .map(name => [
       name,
-      name === '*' ? hashAll(environment) : hashValue(environment[name]),
+      name === '*' ?
+        hashAll(environment)
+      : hashValue(
+          Object.hasOwn(environment, name) ? environment[name] : undefined,
+        ),
     ])
 }
 

@@ -1,4 +1,7 @@
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest'
+import { writeFile, mkdtemp, mkdir, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
 
 import type {
   BuiltInAdapters,
@@ -6,6 +9,7 @@ import type {
 } from '../../../types/adapter/built-in-adapters'
 import type { TestAdapter } from '../../../types/adapter/test-adapter'
 
+import { getBuiltInAdapters } from '../../../cli/get-built-in-adapters'
 import { resolveAdapter } from '../../../core/run/resolve-adapter'
 
 /**
@@ -133,5 +137,52 @@ describe('resolveAdapter', () => {
       'Unknown test runner "mootant-adapter-jest" in run.runner: use a built-in name (vitest) or import an adapter object in the configuration.',
     )
     expect(builtIns['vitest']!.load).not.toHaveBeenCalled()
+  })
+
+  describe('with the built-in adapters', () => {
+    let root = ''
+
+    beforeEach(async () => {
+      root = await mkdtemp(path.join(tmpdir(), 'mootant-resolve-'))
+    })
+
+    afterEach(async () => {
+      await rm(root, { recursive: true, force: true })
+    })
+
+    it.each([
+      'node --test test/mocha.js',
+      'node --test --test-name-pattern mocha',
+    ])(
+      'picks node-test, without a note, for the test script %s',
+      async test => {
+        await writeFile(
+          path.join(root, 'package.json'),
+          JSON.stringify({ scripts: { test } }),
+        )
+
+        await expect(
+          resolveAdapter(undefined, root, getBuiltInAdapters()),
+        ).resolves.toMatchObject({ adapter: { name: 'node-test' }, note: null })
+      },
+    )
+
+    it('picks node-test over mocha, without a note, for a test file that imports node:test beside a test script whose coverage tool writes to a folder named like Mocha', async () => {
+      await mkdir(path.join(root, 'test'))
+      await writeFile(
+        path.join(root, 'test', 'a.test.js'),
+        "import test from 'node:test'\n",
+      )
+      await writeFile(
+        path.join(root, 'package.json'),
+        JSON.stringify({
+          scripts: { test: 'c8 --reports-dir coverage/mocha node --test' },
+        }),
+      )
+
+      await expect(
+        resolveAdapter(undefined, root, getBuiltInAdapters()),
+      ).resolves.toMatchObject({ adapter: { name: 'node-test' }, note: null })
+    })
   })
 })

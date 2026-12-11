@@ -154,14 +154,16 @@ interface PreparedCache {
  * from: a test file that depends on one gets no key, and no test file gets one
  * when a file of the environment changed. The same goes for a path whose
  * content is unknown, such as a device or a pipe (`UNKNOWN_HASH`), whatever its
- * time. Files the test code of the dry run changed itself (`DryFile.modified`),
- * files of the environment among them, are hashed as they are now, which is
- * what the next run starts from; `saveRunCache` checks that their contents
- * stayed so. A test runner that read such a file before the test code wrote it,
- * as Vitest loads the `.env` files of its mode when it starts, may have run
- * with an earlier text than the keys show, whether the test code or the user
- * changed it. A run with parallel units has an environment key of its own.
- * Outside fast mode, the cache keeps timeouts by the hit limit too.
+ * time, but not for a missing file, whatever the time of its directory
+ * (`findChangedFiles`): the keys take in its absence, which the units then see.
+ * Files the test code of the dry run changed itself (`DryFile.modified`), files
+ * of the environment among them, are hashed as they are now, which is what the
+ * next run starts from; `saveRunCache` checks that their contents stayed so. A
+ * test runner that read such a file before the test code wrote it, as Vitest
+ * loads the `.env` files of its mode when it starts, may have run with an
+ * earlier text than the keys show, whether the test code or the user changed
+ * it. A run with parallel units has an environment key of its own. Outside fast
+ * mode, the cache keeps timeouts by the hit limit too.
  *
  * @param input - Session, dry run, settings and the stored entries.
  * @returns Cache of the run, with what the session said verdicts depend on. No
@@ -202,21 +204,27 @@ export async function prepareRunCache(
     changed.delete(file)
   }
   let stored = await input.stored
-  let hashes = await hashFiles([
-    ...all,
-    ...[...stored.inputs.values()].flatMap(value =>
-      value.files.map(([relative]) => path.resolve(root, relative)),
-    ),
-  ])
+  let hashes = await hashFiles(
+    [
+      ...all,
+      ...[...stored.inputs.values()].flatMap(value =>
+        value.files.map(([relative]) => path.resolve(root, relative)),
+      ),
+    ],
+    root,
+  )
   /**
-   * Tells whether a file leaves what depends on it without a key: it changed
-   * during the run, or its content is unknown.
+   * Tells whether a file leaves what depends on it without a key: it exists and
+   * changed during the run, or its content is unknown.
    *
    * @param file - Absolute path.
    * @returns Whether it does.
    */
   function isUnsure(file: string): boolean {
-    return changed.has(file) || hashes.get(file) === UNKNOWN_HASH
+    return (
+      (changed.has(file) && hashes.get(file) !== null) ||
+      hashes.get(file) === UNKNOWN_HASH
+    )
   }
   /**
    * Leaves the run without a cache because of a file that changed during the

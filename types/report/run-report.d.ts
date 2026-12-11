@@ -22,7 +22,7 @@ export interface RunReportMutant extends Omit<ListReportMutant, 'status'> {
    * then the others by how many of their tests reach it; the file of `test`
    * comes after them when it ranks lower, as when the files before it only load
    * the module. They are the files of the covering tests and of the test files
-   * that reached the mutant while loading; for a mutant no test reaches, the
+   * that reached the mutant outside tests; for a mutant no test reaches, the
    * files named after its module, importing it or reaching its other mutants.
    * Each maps to the number of its covering tests, which may be 0. Null for a
    * mutant killed or timed out.
@@ -31,7 +31,7 @@ export interface RunReportMutant extends Omit<ListReportMutant, 'status'> {
 
   /**
    * Why it ran isolated in fast mode, or `static` when a test file reached it
-   * while loading; null when it did not run isolated, and outside fast mode for
+   * outside tests; null when it did not run isolated, and outside fast mode for
    * every other mutant, since every covered mutant runs isolated there.
    */
   isolatedBecause: IsolatedReason | null
@@ -217,7 +217,7 @@ export interface RunReportSummary {
 
   /**
    * Tests the dry run ran, or the dry run of an earlier run that the run
-   * reused.
+   * reused, in the test files that load a mutated file.
    */
   totalTests: number
 

@@ -1,0 +1,5 @@
+{
+  "plugins": ["./plugins/mark.cjs"],
+  "sourceMaps": false,
+  "generatorOpts": { "minified": true, "jsescOption": { "quotes": "single" } }
+}

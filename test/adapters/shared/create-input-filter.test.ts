@@ -28,6 +28,15 @@ let made: string[] = []
 let tsxCache = `tsx-${process.geteuid?.() ?? userInfo().username}`
 
 /**
+ * Name of the cache of v8-compile-cache in the temporary directory for this
+ * user, as v8-compile-cache gives it.
+ */
+let compileCache =
+  process.getuid === undefined ?
+    'v8-compile-cache'
+  : `v8-compile-cache-${process.getuid()}`
+
+/**
  * Lists the paths a filter counts.
  *
  * @param filter - Filter to ask.
@@ -86,6 +95,26 @@ describe('createInputFilter', () => {
       path.join(root, 'node_modules/.cached/data.json'),
       path.resolve('/projects/shop/node_modules/.pnpm/a/index.js'),
     ])
+  })
+
+  it("counts a node_modules directory that is neither the root's nor that of a directory that holds it", () => {
+    let filter = createInputFilter({ directory: work, root })
+    let counted = [
+      path.join(root, 'test/fixtures/resolve/node_modules'),
+      path.join(root, 'node_modules/vitest/node_modules'),
+      path.resolve('/projects/shop/packages/other/node_modules'),
+      path.resolve('/data/node_modules'),
+    ]
+
+    expect(
+      listCounted(filter, [
+        ...counted,
+        path.join(root, 'node_modules'),
+        path.resolve('/projects/shop/node_modules'),
+        path.resolve('/projects/node_modules'),
+        path.resolve('/node_modules'),
+      ]),
+    ).toStrictEqual(counted)
   })
 
   it('leaves out the work directory, as given and by its real path', async () => {
@@ -163,6 +192,29 @@ describe('createInputFilter', () => {
     ])
   })
 
+  it('leaves out the node_modules of the root and of the directories that hold it in either form of the temporary directory', () => {
+    let temporary = path.resolve(tmpdir())
+    let real = realpathSync(temporary)
+    let filter = createInputFilter({
+      root: path.join(real, 'workspace/packages/app'),
+      directory: work,
+    })
+
+    expect(
+      listCounted(filter, [
+        path.join(temporary, 'workspace/packages/app/node_modules'),
+        path.join(real, 'workspace/packages/app/node_modules'),
+        path.join(temporary, 'workspace/node_modules'),
+        path.join(real, 'workspace/node_modules'),
+        path.join(temporary, 'workspace/fixtures/node_modules'),
+        path.join(real, 'workspace/packages/other/node_modules'),
+      ]),
+    ).toStrictEqual([
+      path.join(temporary, 'workspace/fixtures/node_modules'),
+      path.join(real, 'workspace/packages/other/node_modules'),
+    ])
+  })
+
   it('leaves out the directories that hold the real path of a root given through a link', async () => {
     let folder = await realpath(
       await mkdtemp(path.join(tmpdir(), 'mootant-filter-')),
@@ -213,6 +265,29 @@ describe('createInputFilter', () => {
       path.join(real, 'tsx-project/fixtures/limits.json'),
       path.join(real, 'tsx-notes.json'),
       path.join(real, 'tsx2/limits.json'),
+    ])
+  })
+
+  it('counts what lies in the temporary directory of the system, but the cache of v8-compile-cache there, as given and by its real path', () => {
+    let temporary = path.resolve(tmpdir())
+    let real = realpathSync(temporary)
+    let filter = createInputFilter({ directory: work, root })
+    let version = '14.6.202.34-node.58'
+
+    expect(
+      listCounted(filter, [
+        path.join(temporary, compileCache),
+        path.join(real, compileCache, version, 'cli.js.BLOB'),
+        path.join(temporary, compileCache, version, 'cli.js.MAP'),
+        path.join(real, 'v8-compile-cache', version, 'cli.js.BLOB'),
+        path.join(real, `${compileCache}-project/limits.json`),
+        path.join(temporary, 'v8-compile-cache.json'),
+        path.join(temporary, 'shared/limits.json'),
+      ]),
+    ).toStrictEqual([
+      path.join(real, `${compileCache}-project/limits.json`),
+      path.join(temporary, 'v8-compile-cache.json'),
+      path.join(temporary, 'shared/limits.json'),
     ])
   })
 

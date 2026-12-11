@@ -152,12 +152,12 @@ Both `run` and `list` use these fields, in either format:
 
 A run also has:
 
-| Field           | Meaning                                                                                                    |
-| --------------- | ---------------------------------------------------------------------------------------------------------- |
-| `listed`        | `"actionable"` by default, or `"all"` with `--all`                                                         |
-| `runner`        | Name of the test runner adapter                                                                            |
-| `mode`          | `"isolated"` or `"fast"`; see [fast mode](/guide/configuration#fast)                                       |
-| `parallelUnits` | `true` when Vitest or Node Test ran [parallel units](/guide/configuration#parallelunits); absent otherwise |
+| Field           | Meaning                                                                                                           |
+| --------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `listed`        | `"actionable"` by default, or `"all"` with `--all`                                                                |
+| `runner`        | Name of the test runner adapter                                                                                   |
+| `mode`          | `"isolated"` or `"fast"`; see [fast mode](/guide/configuration#fast)                                              |
+| `parallelUnits` | `true` when Vitest, Mocha or Node Test ran [parallel units](/guide/configuration#parallelunits); absent otherwise |
 
 The full run report adds `runnerVersion`, the `files` array and the `mutators`
 array. A file has `file`, `parsed` and `mutants`. A mutator has `id`,
@@ -279,7 +279,7 @@ outside fast mode. Its possible values are:
 
 | Value            | Meaning                                                                                                                              |
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `static`         | A test file reached the mutant while loading                                                                                         |
+| `static`         | A test file reached the mutant outside tests                                                                                         |
 | `first-reach`    | In fast mode, a test reached the mutant in only one of its two dry attempts                                                          |
 | `unrepeatable`   | A covering test or its file could not run reliably with each test repeated; see below                                                |
 | `doubtful`       | A batch attempt could not give a reliable verdict; see the cases below                                                               |
@@ -305,7 +305,7 @@ leaves out killed, timed-out and ignored mutants.
 | ----------------------------------- | ------------------------------------------------------------------------- |
 | `totalMutants`                      | Number of selected mutants                                                |
 | `totalFiles`                        | Number of mutated files                                                   |
-| `totalTests`                        | Number of tests from the run without mutants                              |
+| `totalTests`                        | Number of tests run without mutants in the files that load a mutated file |
 | `totalKilled`, `totalTimeout`       | Mutants killed or timed out, counted separately                           |
 | `totalSurvived`, `totalNoCoverage`  | Surviving and uncovered mutants, counted separately                       |
 | `totalIgnored`, `totalErrorMutants` | Ignored mutants and mutants with an `Error` verdict, counted separately   |
@@ -333,8 +333,7 @@ The full summary also includes:
   `confirmation` and `recovery`. Kinds that did not run are absent.
 - `totalIsolated`: mutants whose verdict was decided by isolated execution,
   including static mutants.
-- `totalStatic`: mutants reached while a test file was loading, among the
-  isolated mutants.
+- `totalStatic`: mutants reached outside tests, among the isolated mutants.
 - `totalUnrepeatableTests`: number of tests classified as `unrepeatable` above,
   including all tests in files that only passed with one attempt per test. It is
   `null` outside fast mode.
@@ -346,7 +345,7 @@ The full summary also includes:
 | `file`     | Source path relative to the project root, with `/` separators                                    |
 | `duration` | Total time in milliseconds spent on its mutants in isolated execution, including process startup |
 | `units`    | Number of isolated units that ran its mutants; each unit runs one test file with one mutant      |
-| `mutants`  | Number of its mutants reached while loading a test file                                          |
+| `mutants`  | Number of its mutants reached outside tests                                                      |
 
 </details>
 

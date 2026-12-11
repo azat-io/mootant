@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import childProcess from 'node:child_process'
 import { promisify } from 'node:util'
 
@@ -48,18 +48,32 @@ function createState(names: string[]): EnvironmentProxyState {
 }
 
 describe('trackSpawners', () => {
-  it('reports * when a child gets the variables of the process, and nothing when it gets its own', async () => {
+  afterEach(() => {
+    /* Cspell:disable-next-line */
+    vi.unstubAllEnvs()
+  })
+
+  it('reports * when a child gets the variables of the process, as Node gives them for any falsy env, and nothing when it gets its own', async () => {
     let names: string[] = []
     trackSpawners(process.env, name => {
       names.push(name)
     })
     let node = process.execPath
+    let print = ['-e', 'process.stdout.write(process.env.MOOTANT_SEEN ?? "")']
+    vi.stubEnv('MOOTANT_SEEN', 'process')
     childProcess.spawnSync(node, ['-e', '0'])
     childProcess.spawnSync(node, ['-e', '0'], { stdio: 'ignore' })
     childProcess.spawnSync(node, ['-e', '0'], { env: process.env })
     childProcess.spawnSync(node, ['-e', '0'], { env: null as never })
+    let outputs = [
+      childProcess.spawnSync(node, print, { env: '' as never }).stdout,
+      childProcess.spawnSync(node, print, { env: false as never }).stdout,
+    ]
 
-    expect(names).toStrictEqual(['*', '*', '*', '*'])
+    expect([outputs.map(String), names]).toStrictEqual([
+      ['process', 'process'],
+      ['*', '*', '*', '*', '*', '*'],
+    ])
 
     names.length = 0
     childProcess.spawnSync(node, ['-e', '0'], { env: { PATH: '' } })
@@ -108,6 +122,19 @@ describe('trackSpawners', () => {
     })
 
     expect(new Set(tracked)).toStrictEqual(new Set(['*']))
+  })
+
+  it('reports * itself when the options name process.env as Node made it, which Node lists past the tracking proxy in its place', async () => {
+    let names: string[] = []
+    trackSpawners(process.env, name => {
+      names.push(name)
+    })
+    let real = process.env
+    let tracked = await trackWhile(() => {
+      childProcess.spawnSync(process.execPath, ['-e', '0'], { env: real })
+    })
+
+    expect([names, tracked]).toStrictEqual([['*'], []])
   })
 
   it('lets Node list process.env after code read a variable of it by name', async () => {
@@ -204,6 +231,194 @@ describe('trackSpawners', () => {
     })
 
     expect(results).toStrictEqual([true, true, true, true])
+  })
+
+  it('gives a child the value from before of a variable the process set for its own use, or none, through a frozen or inheriting env too, which it leaves as it is, and keeps the value set', async () => {
+    let node = process.execPath
+    let print = [
+      '-e',
+      'process.stdout.write(process.env.MOOTANT_OWN ?? "none")',
+    ]
+    /**
+     * Starts children in every way that passes on the variables, and one with a
+     * value of its own.
+     *
+     * @returns What each child printed, and the names that the inheriting
+     *   variables own after the calls.
+     */
+    async function run(): Promise<[string[], string[]]> {
+      let copy = { ...process.env }
+      let frozen = Object.freeze({ env: Object.freeze({ ...process.env }) })
+      let inheriting = Object.create(process.env) as NodeJS.ProcessEnv
+      let outputs = [
+        childProcess.spawnSync(node, print).stdout,
+        childProcess.execFileSync(node, print, { env: process.env }),
+        childProcess.spawnSync(node, print, { env: copy }).stdout,
+        childProcess.spawnSync(node, print, { env: '' as never }).stdout,
+        // eslint-disable-next-line typescript/strict-void-return -- promisify takes the promise form the function carries.
+        (await promisify(childProcess.execFile)(node, print)).stdout,
+        childProcess.spawnSync(node, print, {
+          env: { ...copy, MOOTANT_OWN: 'mine' },
+        }).stdout,
+        childProcess.spawnSync(node, print, { env: frozen.env }).stdout,
+        // eslint-disable-next-line typescript/strict-void-return -- promisify takes the promise form the function carries.
+        (await promisify(childProcess.execFile)(node, print, frozen)).stdout,
+        childProcess.execFileSync(node, print, { env: inheriting }),
+      ]
+      await trackWhile(() => {
+        outputs.push(childProcess.spawnSync(node, print).stdout)
+      })
+
+      expect(copy['MOOTANT_OWN']).toBe(process.env['MOOTANT_OWN'])
+
+      return [outputs.map(String), Object.keys(inheriting)]
+    }
+    vi.stubEnv('MOOTANT_OWN', undefined)
+    trackSpawners(process.env, null, { MOOTANT_OWN: '/plan/babel.json' })
+
+    await expect(run()).resolves.toStrictEqual([
+      [
+        'none',
+        'none',
+        'none',
+        'none',
+        'none',
+        'mine',
+        'none',
+        'none',
+        'none',
+        'none',
+      ],
+      [],
+    ])
+    expect(process.env['MOOTANT_OWN']).toBe('/plan/babel.json')
+
+    vi.stubEnv('MOOTANT_OWN', '/user/babel.json')
+    trackSpawners(process.env, null, { MOOTANT_OWN: '/plan/babel.json' })
+
+    await expect(run()).resolves.toStrictEqual([
+      [
+        '/user/babel.json',
+        '/user/babel.json',
+        '/user/babel.json',
+        '/user/babel.json',
+        '/user/babel.json',
+        'mine',
+        '/user/babel.json',
+        '/user/babel.json',
+        '/user/babel.json',
+        '/user/babel.json',
+      ],
+      [],
+    ])
+    expect(process.env['MOOTANT_OWN']).toBe('/plan/babel.json')
+  })
+
+  it('hands a child the variables that an inheriting env inherits, as Node lists them, when it gives Node a copy', () => {
+    vi.stubEnv('MOOTANT_OWN', undefined)
+    trackSpawners(process.env, null, { MOOTANT_OWN: '/plan/babel.json' })
+    /**
+     * What the child prints of a variable set before this file ran, since on
+     * Node 22 and 24 `for...in` lists the names of an object that inherits from
+     * `process.env` as they were at the first such listing in the process.
+     */
+    let output = childProcess.execFileSync(
+      process.execPath,
+      [
+        '-e',
+        'process.stdout.write((process.env.MOOTANT_OWN ?? "none") + " " + process.env.PATH)',
+      ],
+      { env: Object.create(process.env) as NodeJS.ProcessEnv },
+    )
+
+    expect(String(output)).toBe(`none ${process.env['PATH']}`)
+  })
+
+  it('reads only an env that the options own, as Node does, so a child of options that inherit one gets the variables of the process with the value from before', () => {
+    vi.stubEnv('MOOTANT_OWN', undefined)
+    vi.stubEnv('MOOTANT_SEEN', 'process')
+    let names: string[] = []
+    trackSpawners(
+      process.env,
+      name => {
+        names.push(name)
+      },
+      { MOOTANT_OWN: '/plan/babel.json' },
+    )
+    let outputs = [
+      { MOOTANT_OWN: '/plan/babel.json', MOOTANT_SEEN: 'inherited' },
+      { MOOTANT_SEEN: 'inherited' },
+    ].map(env =>
+      String(
+        childProcess.execFileSync(
+          process.execPath,
+          [
+            '-e',
+            'process.stdout.write((process.env.MOOTANT_OWN ?? "none") + " " + process.env.MOOTANT_SEEN)',
+          ],
+          Object.create({ env }) as childProcess.ExecFileSyncOptions,
+        ),
+      ),
+    )
+
+    expect([outputs, names]).toStrictEqual([
+      ['none process', 'none process'],
+      ['*', '*'],
+    ])
+  })
+
+  it('reads the options of a call once, as Node does, whether Node gets a copy of the env or not', async () => {
+    vi.stubEnv('MOOTANT_OWN', undefined)
+    trackSpawners(process.env, null, { MOOTANT_OWN: '/plan/babel.json' })
+    let node = process.execPath
+    let reads = 0
+    /**
+     * Makes options whose working directory is a getter that counts its reads.
+     *
+     * @param env - Variables of the child, when it gets its own.
+     * @returns The options.
+     */
+    function count(env?: NodeJS.ProcessEnv): {
+      env?: NodeJS.ProcessEnv
+      cwd: string
+    } {
+      return {
+        get cwd() {
+          reads += 1
+          return process.cwd()
+        },
+        ...(env && { env }),
+      }
+    }
+    let counts: number[] = []
+    childProcess.spawnSync(node, ['-e', '0'], count())
+    counts.push(reads)
+    childProcess.spawnSync(node, ['-e', '0'], count({ ...process.env }))
+    counts.push(reads)
+    childProcess.execFileSync(node, ['-e', '0'], count({ ...process.env }))
+    counts.push(reads)
+    // eslint-disable-next-line typescript/strict-void-return -- promisify takes the promise form the function carries.
+    await promisify(childProcess.execFile)(node, ['-e', '0'], count())
+    counts.push(reads)
+    childProcess.execSync(`"${node}" -e 0`, count())
+    counts.push(reads)
+
+    expect(counts).toStrictEqual([1, 2, 3, 4, 5])
+  })
+
+  it('hands a child a variable named __proto__ of an env it copies', () => {
+    vi.stubEnv('MOOTANT_OWN', undefined)
+    trackSpawners(process.env, null, { MOOTANT_OWN: '/plan/babel.json' })
+    let output = childProcess.execFileSync(
+      process.execPath,
+      [
+        '-e',
+        'process.stdout.write(Object.keys(process.env).includes("__proto__") + " " + (process.env.MOOTANT_OWN ?? "none"))',
+      ],
+      { env: { ...process.env, ['__proto__']: 'kept' } },
+    )
+
+    expect(String(output)).toBe('true none')
   })
 
   it('says whether a promisified execFile or exec was made before the first call, which no wrapper sees', () => {

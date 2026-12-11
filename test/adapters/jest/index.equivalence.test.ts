@@ -464,7 +464,7 @@ describe('jestAdapter', () => {
         let root = await createProject('transforms', major)
 
         await expect(runJestBothWays(root, TYPED)).rejects.toThrow(
-          /^Tests fail without mutants; fix them first \(1 test file\):\n {2}typed\/area\.test\.ts: fails to load: /u,
+          /^Tests fail without mutants; fix them first \(1 test file\):\n {2}typed\/area\.test\.ts: fails outside its tests: /u,
         )
 
         let plain = await runReference(root, [], {

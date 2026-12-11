@@ -26,23 +26,29 @@ const UNREPORTED = 'The test runner did not report this mutant.'
  * crashed too, as something else can end its process; a load error, failed
  * suite hook or file teardown in a unit that reached the mutant, a load error
  * of a static mutant, or a test that failed or threw a stray error after the
- * mutant was reached kills; a unit that reached the mutant and passed is
- * survived evidence. The dry run had no failed suite hook, since one fails the
- * dry run. Stray errors of tests and test files that had them in the dry run
- * prove nothing. A unit without facts is planned once more, then gives an
- * `Error` verdict unless another file has evidence. So does an inconclusive
- * unit, which something else stopped before the tests that reach the mutant got
- * to it (`readIsolatedUnit`): it runs once more with the limits it had, and a
- * second inconclusive unit of the mutant in the test file gives its `Error` and
- * a `tests-stopped-early` warning. The verdict of a mutant follows
+ * mutant was reached is a kill, which runs the unit once more with the limits
+ * it had, as a test can fail by chance, and counts once a later unit fails the
+ * same test, or with no test the same way, or a third unit fails after a
+ * failure of another test (`getUnitEvidence`); a unit that reached the mutant
+ * and passed is survived evidence. A kill that did not count, as the unit after
+ * it passed or the test file ended with an `Error`, gets an `unconfirmed-kill`
+ * warning. The dry run had no failed suite hook, since one fails the dry run.
+ * Stray errors of tests and test files that had them in the dry run prove
+ * nothing. A unit without facts is planned once more, then gives an `Error`
+ * verdict unless another file has evidence. So does an inconclusive unit, which
+ * something else stopped before the tests that reach the mutant got to it
+ * (`readIsolatedUnit`): it runs once more with the limits it had, and a second
+ * inconclusive unit of the mutant in the test file gives its `Error` and a
+ * `tests-stopped-early` warning. The verdict of a mutant follows
  * `decideEvidence`: the kill or timeout of its first test file in the order of
  * `routeIsolated` that has one, once every file before it is done; a timeout
- * waiting for its confirmation, a crash waiting for one more run or a unit
- * waiting for its retry holds back the evidence of later files, so the verdict
- * does not depend on which files ran together. Kills, reached passes and final
- * timeouts go to the cache of the run, which keeps only what it may reuse; a
- * timeout or a crash that waits for another run does not, and the cache never
- * keeps an `Error`. The cost of a unit counts the start of its process too.
+ * waiting for its confirmation, a crash or a kill waiting for one more run or a
+ * unit waiting for its retry holds back the evidence of later files, so the
+ * verdict does not depend on which files ran together. Kills that count,
+ * reached passes and final timeouts go to the cache of the run, which keeps
+ * only what it may reuse; a timeout, a crash or a kill that waits for another
+ * run does not, and the cache never keeps an `Error`. The cost of a unit counts
+ * the start of its process too.
  *
  * @param state - State of the run, updated in place.
  * @param planned - The plan the run executed and the requests it was built
@@ -60,14 +66,14 @@ export function applyIsolatedResult(
   let { requests, plan } = planned
   let facts = new Map(result.units.map(unit => [unit.unit, unit]))
   let next: IsolatedRequest[] = []
-  let missing: IsolatedRequest[] = []
+  let missing: { request: IsolatedRequest; unit: IsolatedUnit }[] = []
   let touched = new Set<MutantState>()
   for (let [index, unit] of plan.units.entries()) {
     let request = requests[index]!
     let mutant = state.mutants.get(unit.mutant)!
     let found = facts.get(index)
     if (found === undefined) {
-      missing.push(request)
+      missing.push({ request, unit })
       continue
     }
     mutant.units += 1
@@ -92,30 +98,35 @@ export function applyIsolatedResult(
     }
     mutant.survived ||= verdict === 'survived'
     mutant.evidence.set(request.file, evidence)
+    if (evidence === 'none') {
+      reportUnconfirmed(state, { request, unit }, 'passed')
+    }
     if (typeof verdict === 'object' && verdict?.status === 'Error') {
       if (typeof evidence === 'object') {
         reportStop(state, unit, evidence.message!)
+        reportUnconfirmed(state, { request, unit }, 'gave no result')
       } else {
         next.push({ ...request, inconclusive: true })
       }
-    } else if (evidence === 'confirming') {
-      let cause = typeof verdict === 'object' && verdict?.cause
-      next.push(
-        cause === 'crash' ?
-          { ...request, crashed: true }
-        : {
-            ...request,
-            raised: cause === 'hit-limit',
-            confirming: true,
-            retried: false,
-          },
-      )
+    } else if (evidence === 'confirming' && typeof verdict === 'object') {
+      if (verdict?.cause === 'crash') {
+        next.push({ ...request, crashed: true })
+      } else if (verdict?.status === 'Killed') {
+        next.push({ ...request, kills: [...(request.kills ?? []), verdict] })
+      } else {
+        next.push({
+          ...request,
+          raised: verdict?.cause === 'hit-limit',
+          confirming: true,
+          retried: false,
+        })
+      }
     }
   }
   for (let mutant of touched) {
     settleMutant(mutant)
   }
-  for (let request of missing) {
+  for (let { request, unit } of missing) {
     let mutant = state.mutants.get(request.mutant)!
     if (mutant.verdict !== null) {
       continue
@@ -128,15 +139,64 @@ export function applyIsolatedResult(
         file: null,
         test: null,
       })
+      reportUnconfirmed(state, { request, unit }, 'gave no result')
       settleMutant(mutant)
     } else {
-      if (!request.confirming && !request.crashed) {
+      if (
+        !request.confirming &&
+        !request.crashed &&
+        request.kills === undefined
+      ) {
         mutant.evidence.set(request.file, 'retrying')
       }
       next.push({ ...request, retried: true })
     }
   }
   return next
+}
+
+/**
+ * Adds an `unconfirmed-kill` warning for a test file whose kills of a mutant
+ * did not count, as the unit that ran after them passed or gave no result. It
+ * names each failure, with its test by its name in the dry run, or by its id
+ * when the dry run had no test with that id. A request that carries no kills
+ * adds nothing.
+ *
+ * @param state - State of the run.
+ * @param ran - The unit that ran after the kills and its request.
+ * @param ran.request - Mutant, test file and kills of the unit.
+ * @param ran.unit - Unit of the plan.
+ * @param outcome - What the unit did instead of failing again.
+ */
+function reportUnconfirmed(
+  state: RunState,
+  ran: { request: IsolatedRequest; unit: IsolatedUnit },
+  outcome: 'gave no result' | 'passed',
+): void {
+  let { request, unit } = ran
+  if (request.kills === undefined) {
+    return
+  }
+  let display = getDisplayPath(unit.file, state.root)
+  let failures = request.kills.map(({ message, test }) =>
+    [
+      test === null ? null : (
+        `"${state.analysis.tests.get(test)?.name ?? test}"`
+      ),
+      message,
+    ]
+      .filter(part => part !== null)
+      .join(' '),
+  )
+  let twice = failures.length > 1
+  state.diagnostics.push({
+    message: `The test file ${display} failed with mutant ${unit.mutant}${twice ? ' twice' : ''} and ${outcome} when it ran again, so the ${twice ? 'failures' : 'failure'} did not count: ${failures.join('; ')}`,
+    code: 'unconfirmed-kill',
+    severity: 'warning',
+    file: display,
+    column: null,
+    line: null,
+  })
 }
 
 /**

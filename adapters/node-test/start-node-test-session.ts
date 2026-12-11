@@ -7,35 +7,30 @@ import type { AdapterSession } from '../../types/adapter/adapter-session'
 import type { AdapterContext } from '../../types/adapter/adapter-context'
 import type { NodeTestHandle } from './types/node-test-handle'
 
-import { writeMainThreadPreload } from './write-main-thread-preload'
+import { readEnvironmentFileOptions } from '../shared/read-environment-file-options'
 import { readPreforkSwitch } from '../shared/read-prefork-switch'
+import { placeTestPreload } from '../shared/place-test-preload'
 import { stopProcessGroup } from '../shared/stop-process-group'
 import { readNodeOptions } from '../shared/read-node-options'
+import { readNodeRuntime } from '../shared/read-node-runtime'
 import { getNodeCacheInputs } from './get-node-cache-inputs'
 import { getDefaultPatterns } from './get-default-patterns'
 import { listFlagValues } from '../shared/list-flag-values'
+import { listSetupFiles } from '../shared/list-setup-files'
 import { listNodeTestFiles } from './list-node-test-files'
 import { getSpareLimit } from '../shared/get-spare-limit'
 import { checkNodeSupport } from './check-node-support'
 import { allowsSpares } from '../shared/allows-spares'
-import { readNodeRuntime } from './read-node-runtime'
 import { findTestCommand } from './find-test-command'
 import { readTestTimeout } from './read-test-timeout'
 import { LOADER_FLAGS } from '../shared/loader-flags'
 import { checkTypeScript } from './check-typescript'
+import { includesTsx } from '../shared/includes-tsx'
 import { filterExecArgv } from './filter-exec-argv'
-import { listSetupFiles } from './list-setup-files'
 import { getPreloadPath } from './get-preload-path'
-import { placePreload } from './place-preload'
-import { includesTsx } from './includes-tsx'
 import { runIsolated } from './run-isolated'
 import { resolveTsx } from './resolve-tsx'
 import { runDry } from './run-dry'
-
-/**
- * Flags of legacy loaders, whose hooks run before mootant's module hooks.
- */
-const LEGACY_LOADER_FLAGS = new Set(['--experimental-loader', '--loader'])
 
 /**
  * `NODE_TEST_CONTEXT` of the test processes. A value other than node:test's own
@@ -50,25 +45,29 @@ const TEST_CONTEXT = 'mootant'
  * the Node binary, checks its version, filters the command's flags
  * (`filterExecArgv`), adds the TypeScript flags better-node-test would add
  * (type stripping on Node 22, where it turns it on from 22.6, else tsx), lists
- * the test files and checks that the processes can load and mootant can switch
- * their TypeScript (`checkTypeScript`; dry runs check the switched files), with
- * the loaders of `NODE_OPTIONS` and of the flags; a legacy `--loader` gets a
- * warning. Every test process runs `node`, mootant's preload placed before the
- * modules the project loads first (`placePreload`), or with a legacy loader a
+ * the test files and the setup files that `NODE_OPTIONS` and the flags load by
+ * path (`listSetupFiles`), and checks that the processes can load and mootant
+ * can switch their TypeScript (`checkTypeScript`; dry runs check the switched
+ * files), with the loaders of `NODE_OPTIONS` and of the flags; a legacy
+ * `--loader` gets a warning. Every test process runs `node`, mootant's preload
+ * placed before the modules the project loads first, or with a legacy loader a
  * module that requires it in the main thread only, as the first `--require` of
  * the command line, after the modules `NODE_OPTIONS` requires
- * (`writeMainThreadPreload`), the filtered flags and the extra flags of the
- * options, mootant's reporter and the spec reporter, then one test file, in the
- * project root, with the variables of mootant's process, the command and the
- * options, and mootant's own `NODE_TEST_CONTEXT`. A test process gets its unit
- * through file descriptor 3, except on Windows, where it gets it in a variable.
- * Isolated runs start spare test processes (`createSpareProcesses`), up to the
- * cores the running units leave free (`getSpareLimit`), unless
- * `MOOTANT_PREFORK=0` (`readPreforkSwitch`), Windows, a legacy loader, whose
- * code runs before mootant's preload, or flags that load code from a file first
- * or watch the process (`allowsSpares`) rule them out. Closing the session
- * stops the test processes that still run, spares too, and so does an interrupt
- * of the run (`AdapterContext.signal`), after which no test process starts.
+ * (`placeTestPreload`), the filtered flags and the extra flags of the options,
+ * mootant's reporter and the spec reporter, then one test file, in the project
+ * root, with the variables of mootant's process, the command and the options,
+ * `NODE_OPTIONS` of the env files of the flags when none of them sets it, as
+ * Node takes it from there (`readEnvironmentFileOptions`), and mootant's own
+ * `NODE_TEST_CONTEXT`. A test process gets its unit through file descriptor 3,
+ * except on Windows, where it gets it in a variable. Isolated runs start spare
+ * test processes (`createSpareProcesses`), up to the cores the running units
+ * leave free (`getSpareLimit`), unless `MOOTANT_PREFORK=0`
+ * (`readPreforkSwitch`), Windows, a legacy loader, whose code runs before
+ * mootant's preload, or flags that load code from a file first or watch the
+ * process (`allowsSpares`) rule them out. Closing the session stops the test
+ * processes that still run, spares too, and so does an interrupt of the run
+ * (`AdapterContext.signal`), after which no test process starts. The warnings
+ * of the session start with those of the test command.
  *
  * @param context - Switched files, work directory, concurrency and root.
  * @param options - Options of the adapter.
@@ -92,6 +91,7 @@ export async function startNodeTestSession(
     )
   }
   let { diagnostics, execArgv } = filterExecArgv(command.flags)
+  diagnostics.unshift(...command.diagnostics)
   execArgv.push(...(options.execArgv ?? []))
   let strips =
     execArgv.includes('--experimental-strip-types') ||
@@ -125,6 +125,7 @@ export async function startNodeTestSession(
     }
   }
   let environment: NodeJS.ProcessEnv = {
+    ...readEnvironmentFileOptions(root, execArgv),
     ...process.env,
     ...command.env,
     ...options.env,
@@ -137,17 +138,6 @@ export async function startNodeTestSession(
     ...execArgv,
   ]
   let loaders = listFlagValues(flags, LOADER_FLAGS)
-  let legacy = listFlagValues(flags, LEGACY_LOADER_FLAGS)
-  for (let loader of legacy) {
-    diagnostics.push({
-      message: `The loader ${loader} runs before mootant's module hooks, so mootant cannot switch the modules whose text that loader changes.`,
-      code: 'config-overridden',
-      severity: 'warning',
-      column: null,
-      line: null,
-      file: null,
-    })
-  }
   /**
    * Checks TypeScript files with what the test processes load.
    *
@@ -168,7 +158,7 @@ export async function startNodeTestSession(
     throw new Error(problem)
   }
   let tsx = includesTsx(loaders)
-  let setup = listSetupFiles(root, execArgv)
+  let setup = listSetupFiles(root, flags)
   let inputs = getNodeCacheInputs({
     set: { ...command.env, ...options.env },
     version: runtime.version,
@@ -179,19 +169,21 @@ export async function startNodeTestSession(
     tsx,
   })
   let preload = getPreloadPath()
-  let placed =
-    legacy.length > 0 ?
-      {
-        args: [
-          '--require',
-          writeMainThreadPreload(context.workDirectory, preload),
-          ...execArgv,
-        ],
-        nodeOptions: '',
-      }
-    : placePreload(preload, execArgv, environment['NODE_OPTIONS'] ?? '')
-  if (placed.nodeOptions !== '') {
-    environment['NODE_OPTIONS'] = placed.nodeOptions
+  let { legacy, ...placed } = placeTestPreload({
+    directory: context.workDirectory,
+    env: environment,
+    flags: execArgv,
+    preload,
+  })
+  for (let loader of legacy) {
+    diagnostics.push({
+      message: `The loader ${loader} runs before mootant's module hooks, so mootant cannot switch the modules whose text that loader changes.`,
+      code: 'config-overridden',
+      severity: 'warning',
+      column: null,
+      line: null,
+      file: null,
+    })
   }
   let workers = Math.max(1, context.concurrency ?? availableParallelism() - 1)
   let pipe = process.platform !== 'win32'
@@ -226,7 +218,7 @@ export async function startNodeTestSession(
     commonjs: !runtime.compiles,
     checkTypeScript: check,
     groups: new Set(),
-    env: environment,
+    env: placed.env,
     workers,
     preload,
     context,

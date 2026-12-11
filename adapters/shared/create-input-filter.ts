@@ -10,22 +10,27 @@ let { sep } = path
 /**
  * Makes the filter that tells which paths test code reads count as inputs of
  * its verdicts. A path counts wherever it is, outside the project root, in the
- * temporary directory and in `node_modules` too, but not when it is a
- * `node_modules` directory itself, whose names an install changes as the files
- * that tell what was installed show, when it lies in a `node_modules/.cache`
- * directory, where tools keep the caches they write as they run, mootant's own
- * among them, when it lies in mootant's work directory, when it is a directory
- * that holds the root, as tools look through those on their way up to their
- * configuration while their names change with whatever lies beside the project,
- * or when it lies in the cache tsx keeps in the temporary directory, `tsx-<user
- * id>` and the `tsx` of older versions, which follows the sources and the
- * `tsconfig` files that count while any process that compiles something new
- * changes it. What the code wrote or made itself is left to `trackFileInputs`.
- * The directories are taken now, before test code runs, as given and by their
- * real paths, and those that hold the root also in the other form of the
- * temporary directory when the root lies in it, so a test that changes `TMPDIR`
- * or replaces a function of `node:path` changes nothing; a call of the filter
- * compares strings only.
+ * temporary directory and in `node_modules` too, a `node_modules` directory
+ * itself included, but not when it is that of the root or of a directory that
+ * holds it, whose names an install changes as the files that tell what was
+ * installed there show and where mootant makes its cache in a root that has
+ * none, when it lies in a `node_modules/.cache` directory, where tools keep the
+ * caches they write as they run, mootant's own among them, when it lies in
+ * mootant's work directory, when it is a directory that holds the root, as
+ * tools look through those on their way up to their configuration while their
+ * names change with whatever lies beside the project, or when it lies in the
+ * cache tsx keeps in the temporary directory, `tsx-<user id>` and the `tsx` of
+ * older versions, which follows the sources and the `tsconfig` files that count
+ * while any process that compiles something new changes it, or in the one
+ * v8-compile-cache keeps there for ts-node, which loads TypeScript through it,
+ * `v8-compile-cache-<user id>` and the `v8-compile-cache` of a process without
+ * one, whose compiled code holds only for the text it was made from while any
+ * process that compiles something new rewrites it. What the code wrote or made
+ * itself is left to `trackFileInputs`. The directories are taken now, before
+ * test code runs, as given and by their real paths, and those that hold the
+ * root also in the other form of the temporary directory when the root lies in
+ * it, so a test that changes `TMPDIR` or replaces a function of `node:path`
+ * changes nothing; a call of the filter compares strings only.
  *
  * @param places - Where the run is.
  * @param places.directory - Work directory of the run.
@@ -41,24 +46,27 @@ export function createInputFilter(places: {
   let inWork = createMatcher(listForms(places.directory))
   let { geteuid } = process
   let user = geteuid === undefined ? userInfo().username : geteuid()
-  let inTsx = createMatcher(
+  let inCaches = createMatcher(
     temporary.flatMap(directory => [
       path.join(directory, `tsx-${user}`),
       path.join(directory, 'tsx'),
+      path.join(directory, `v8-compile-cache-${user}`),
+      path.join(directory, 'v8-compile-cache'),
     ]),
   )
-  let above = new Set(
-    listRootForms(root, temporary).flatMap(form => [...listAbove(form)]),
+  let forms = listRootForms(root, temporary)
+  let above = new Set(forms.flatMap(form => [...listAbove(form)]))
+  let installed = new Set(
+    [...forms, ...above].map(directory => path.join(directory, 'node_modules')),
   )
-  let modules = `${sep}node_modules`
-  let caches = `${modules}${sep}.cache`
+  let caches = `${sep}node_modules${sep}.cache`
   return file =>
-    !file.endsWith(modules) &&
+    !installed.has(file) &&
     !file.endsWith(caches) &&
     !file.includes(`${caches}${sep}`) &&
     !above.has(file) &&
     !inWork(file) &&
-    !inTsx(file)
+    !inCaches(file)
 }
 
 /**

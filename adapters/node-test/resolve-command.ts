@@ -1,7 +1,11 @@
 import type { NodeTestCommand } from './types/node-test-command'
 
 import { splitNodeArguments } from '../shared/split-node-arguments'
+import { readSimpleCommand } from '../shared/read-simple-command'
 import { readCommandPrefix } from '../shared/read-command-prefix'
+import { findWrapped } from '../shared/find-wrapped'
+import { WRAPPERS } from '../shared/wrappers'
+import { KEPT } from '../shared/kept'
 
 /**
  * Options of better-node-test that take a value: `-t` becomes a name pattern,
@@ -32,32 +36,67 @@ const BORP_VALUES = new Set([
 
 /**
  * Reads the test command of one simple command of a script (`parseCommand`):
- * past what comes before the binary (`readCommandPrefix`), the binary is `node`
- * with `--test`, `tsx` with `--test` (Node with `--import tsx`; its
- * `--tsconfig` becomes `TSX_TSCONFIG_PATH`), better-node-test (`bnt`:
- * `NODE_ENV=test`, `-t` as a name pattern, coverage options left out) or borp
- * (`--pattern`, `--timeout`, `--only` and `--expose-gc` kept, its other options
- * left out). A command that runs a script of the package, or anything else,
- * gives null.
+ * past what comes before the binary (`readSimpleCommand`), with the variables
+ * that the script exports before it, the binary is `node` with `--test`, `tsx`
+ * with `--test` (Node with `--import tsx`; its `--tsconfig` becomes
+ * `TSX_TSCONFIG_PATH`), better-node-test (`bnt`: `NODE_ENV=test`, `-t` as a
+ * name pattern, coverage options left out) or borp (`--pattern`, `--timeout`,
+ * `--only` and `--expose-gc` kept, its other options left out). A binary of a
+ * coverage tool such as nyc or c8 gives way, with its own options and their
+ * values, to the command it runs (`findWrapped`), without a warning. The words
+ * after the binary lose their `KEPT` marks. A command that runs a script of the
+ * package, or anything else, gives null.
  *
- * @param words - Words of the simple command.
+ * @param words - Words of the simple command, with what they keep marked.
+ * @param exported - `NAME=value` words of each `export` of the script before
+ *   it.
  * @returns The test command, or null when the words do not run node:test.
  */
 export function resolveCommand(
   words: readonly string[],
+  exported: readonly (readonly string[])[],
 ): NodeTestCommand | null {
   let prefix = readCommandPrefix(words)
   if (prefix === null) {
     return null
   }
-  let { environment, rest, name } = prefix
-  if (name === 'node' || name === 'tsx') {
-    return readNode(name, rest, environment)
+  let read = words
+  if (WRAPPERS.has(prefix.name)) {
+    let start = findWrapped(prefix.name, prefix.rest, [
+      'better-node-test',
+      'borp',
+      'node',
+      'bnt',
+      'tsx',
+    ])
+    if (start === -1) {
+      return null
+    }
+    read = [
+      ...words.slice(0, words.length - prefix.rest.length - 1),
+      ...prefix.rest.slice(start),
+    ]
   }
-  if (name === 'bnt' || name === 'better-node-test') {
-    return readBnt(rest, environment)
+  let { diagnostics, name, rest, env } = readSimpleCommand(read, exported)!
+  let after = rest.map(word => word.replaceAll(KEPT, ''))
+  let command: Omit<NodeTestCommand, 'diagnostics'> | null = null
+  switch (name) {
+    case 'better-node-test':
+    case 'bnt': {
+      command = readBnt(after, env)
+      break
+    }
+    case 'node':
+    case 'tsx': {
+      command = readNode(name, after, env)
+      break
+    }
+    case 'borp': {
+      command = readBorp(after, env)
+      break
+    }
   }
-  return name === 'borp' ? readBorp(rest, environment) : null
+  return command === null ? null : { ...command, diagnostics }
 }
 
 /**
@@ -65,12 +104,12 @@ export function resolveCommand(
  *
  * @param words - Words after the binary.
  * @param environment - Variables the command sets.
- * @returns The command.
+ * @returns The command, without its warnings.
  */
 function readBorp(
   words: string[],
   environment: Record<string, string>,
-): NodeTestCommand {
+): Omit<NodeTestCommand, 'diagnostics'> {
   let flags: string[][] = []
   let files: string[] = []
   for (let index = 0; index < words.length; index++) {
@@ -115,13 +154,13 @@ function readBorp(
  * @param tool - `node` or `tsx`.
  * @param words - Words after the binary.
  * @param environment - Variables the command sets, filled here.
- * @returns The command, or null without `--test`.
+ * @returns The command, without its warnings, or null without `--test`.
  */
 function readNode(
   tool: 'node' | 'tsx',
   words: string[],
   environment: Record<string, string>,
-): NodeTestCommand | null {
+): Omit<NodeTestCommand, 'diagnostics'> | null {
   let rest = words
   if (tool === 'tsx') {
     rest = []
@@ -153,12 +192,12 @@ function readNode(
  *
  * @param words - Words after the binary.
  * @param environment - Variables the command sets.
- * @returns The command, or null for its help.
+ * @returns The command, without its warnings, or null for its help.
  */
 function readBnt(
   words: string[],
   environment: Record<string, string>,
-): NodeTestCommand | null {
+): Omit<NodeTestCommand, 'diagnostics'> | null {
   let flags: string[][] = []
   let files: string[] = []
   for (let index = 0; index < words.length; index++) {

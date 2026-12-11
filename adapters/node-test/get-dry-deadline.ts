@@ -1,4 +1,5 @@
-import type { ProcessWatch } from './types/process-watch'
+import type { ProcessWatch } from '../shared/types/process-watch'
+import type { NodeTestRecord } from './types/node-test-record'
 
 import { listRunningTries } from './list-running-tries'
 
@@ -15,7 +16,7 @@ import { listRunningTries } from './list-running-tries'
  * @returns Epoch milliseconds, or `Infinity`.
  */
 export function getDryDeadline(
-  watch: ProcessWatch,
+  watch: ProcessWatch<NodeTestRecord>,
   timeouts: { test: number; file: number },
   testTimeout: number,
 ): number {

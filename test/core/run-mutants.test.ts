@@ -23,7 +23,11 @@ import { writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 
-import type { IsolatedFacts } from '../../types/adapter/isolated-result'
+import type {
+  IsolatedResult,
+  IsolatedFacts,
+} from '../../types/adapter/isolated-result'
+import type { IsolatedPlan } from '../../types/adapter/isolated-plan'
 import type { RunCacheFile } from '../../types/cache/run-cache-file'
 import type { DrySnapshot } from '../../types/cache/dry-snapshot'
 import type { FakeWorld } from '../helpers/create-fake-adapter'
@@ -222,7 +226,7 @@ describe('runMutants', () => {
     expect(fake.calls.dry.map(request => request.repeat)).toStrictEqual([false])
     expect(fake.calls.batch).toStrictEqual([])
     expect(result).toMatchObject({
-      runs: { isolated: 1, dry: 1 },
+      runs: { isolated: 2, dry: 1 },
       mode: 'isolated',
     })
     expect(
@@ -378,7 +382,7 @@ describe('runMutants', () => {
     await expect(stat(fake.context!.workDirectory)).rejects.toThrow('ENOENT')
     expect(fake.closed).toBe(1)
     expect(result).toMatchObject({
-      runs: { isolated: 1, batch: 1, dry: 1 },
+      runs: { isolated: 2, batch: 1, dry: 1 },
       preset: 'recommended',
       threshold: null,
       runner: 'fake',
@@ -406,7 +410,7 @@ describe('runMutants', () => {
       [add, 'Killed', 'batch', null],
     ])
     expect(result.staticCost).toStrictEqual([
-      { file: 'src/flag.ts', duration: 3, mutants: 1, units: 3 },
+      { file: 'src/flag.ts', duration: 4, mutants: 1, units: 4 },
     ])
     expect(result.tests.map(test => test.id)).toStrictEqual(['math'])
     expect(result.diagnostics).toStrictEqual([
@@ -1530,6 +1534,34 @@ describe('runMutants', () => {
       await utimes(file, past, past)
     }
 
+    /**
+     * Makes every test pass in the isolated runs after the first, as a test
+     * that failed by chance in the first run would.
+     *
+     * @param result - What an isolated run reported.
+     * @param _plan - Plan of the run.
+     * @param call - Number of the isolated run, from 1.
+     * @returns The result, with the tests passing after the first run.
+     */
+    function passAfterFirst(
+      result: IsolatedResult,
+      _plan: IsolatedPlan,
+      call: number,
+    ): IsolatedResult {
+      return call === 1 ? result : (
+          {
+            units: result.units.map(unit => ({
+              ...unit,
+              tests: unit.tests.map(test => ({
+                ...test,
+                failed: false,
+                message: null,
+              })),
+            })),
+          }
+        )
+    }
+
     afterEach(async () => {
       await rm(path.join(root, 'node_modules'), {
         recursive: true,
@@ -2001,6 +2033,59 @@ describe('runMutants', () => {
         null,
         true,
       ])
+    })
+
+    it('stores no kill that its rerun did not repeat, but the pass of the rerun, which a later run reuses without a warning', async () => {
+      let [add] = ids['src/math.ts']!
+      let world = createWorld({ onIsolated: passAfterFirst })
+      let first = await run(world)
+      let stored = JSON.parse(
+        await readFile(cacheFile(), 'utf8'),
+      ) as RunCacheFile
+      let second = await run(world)
+
+      expect(summarizeOne(first, add!)).toStrictEqual(['Survived', null, false])
+      expect(first.result.runs).toStrictEqual({ isolated: 2, dry: 1 })
+      expect(
+        first.result.diagnostics.filter(
+          diagnostic => diagnostic.code === 'unconfirmed-kill',
+        ),
+      ).toStrictEqual([
+        {
+          message: `The test file test/math.test.ts failed with mutant ${add!} and passed when it ran again, so the failure did not count: "math" expected 3 to be -1`,
+          file: 'test/math.test.ts',
+          code: 'unconfirmed-kill',
+          severity: 'warning',
+          column: null,
+          line: null,
+        },
+      ])
+      expect(
+        Object.values(stored.entries)
+          .map(entry => `${entry.status} ${entry.cause} ${entry.path}`)
+          .toSorted(),
+      ).toStrictEqual([
+        'Survived null isolated',
+        'Survived null isolated',
+        'Survived null isolated',
+      ])
+      expect(second.fake.calls.isolated).toStrictEqual([])
+      expect(summarizeOne(second, add!)).toStrictEqual(['Survived', null, true])
+      expect(
+        second.result.diagnostics.map(diagnostic => diagnostic.code),
+      ).not.toContain('unconfirmed-kill')
+    })
+
+    it('gives Error to a mutant the test runner evaluated outside its workers when its rerun did not repeat its kill', async () => {
+      let [add] = ids['src/math.ts']!
+      let ran = await run(
+        createWorld({ onIsolated: passAfterFirst, outside: [add!] }),
+      )
+      let codes = ran.result.diagnostics.map(diagnostic => diagnostic.code)
+
+      expect(summarizeOne(ran, add!)).toStrictEqual(['Error', null, false])
+      expect(codes).toContain('outside-workers')
+      expect(codes).toContain('unconfirmed-kill')
     })
 
     it.each<

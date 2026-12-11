@@ -6,18 +6,21 @@ import type {
   IsolatedResult,
   IsolatedFacts,
 } from '../../types/adapter/isolated-result'
-import type { TestProcessOutcome } from './types/test-process-outcome'
+import type { TestProcessOutcome } from '../shared/types/test-process-outcome'
 import type { IsolatedPlan } from '../../types/adapter/isolated-plan'
 import type { NodeTestHandle } from './types/node-test-handle'
+import type { NodeTestRecord } from './types/node-test-record'
+import type { NodeTestUnit } from './types/node-test-unit'
 
-import { collectNodeDependencies } from './collect-node-dependencies'
-import { createSpareProcesses } from './create-spare-processes'
+import { collectNodeTestDependencies } from './collect-node-test-dependencies'
+import { createSpareProcesses } from '../shared/create-spare-processes'
 import { writeSwitchPlan } from '../shared/write-switch-plan'
+import { getUnitDeadline } from '../shared/get-unit-deadline'
+import { foldLateRecords } from '../shared/fold-late-records'
 import { buildIsolatedFacts } from './build-isolated-facts'
-import { getUnitDeadline } from './get-unit-deadline'
+import { runTestFile } from '../shared/run-test-file'
 import { checkTodoBail } from './check-todo-bail'
 import { runInPool } from '../shared/run-in-pool'
-import { runTestFile } from './run-test-file'
 
 /**
  * Executes isolated units, each in a test process of its own with its mutant
@@ -38,13 +41,16 @@ import { runTestFile } from './run-test-file'
  * processes held is free for as long as a process takes to start, as without
  * spares. A unit whose spare ended before it began the unit runs again in a
  * process of its own, as a run again after a todo test does. The spares no unit
- * took stop once the run is over. Every unit reports its facts
- * (`buildIsolatedFacts`) and, once its process reached its end, what it read,
- * to the result and, as it ends, to the context's `onUnitEnd`.
+ * took stop once the run is over. Every unit with facts (`buildIsolatedFacts`)
+ * reports them, with what it read, after its end record too
+ * (`foldLateRecords`), once its process reached its end with dependencies it
+ * can list (`collectNodeTestDependencies`), to the result and, as it ends, to
+ * the context's `onUnitEnd`; a unit without facts is left out of the result,
+ * which makes the core plan it once more, and reports only its end.
  *
  * @param handle - Live session.
  * @param plan - Units to run.
- * @returns Facts of every unit.
+ * @returns Facts of the units that have them.
  */
 export async function runIsolated(
   handle: NodeTestHandle,
@@ -55,7 +61,7 @@ export async function runIsolated(
     state.plan ??
     writeSwitchPlan(path.join(context.workDirectory, 'switched'), context.files)
   state.plan = switchPlan
-  let cache = { tsconfigs: new Map(), packages: new Map() }
+  let cache = { tsconfigs: new Map(), packages: new Map(), paths: new Map() }
   let keys = plan.units.map((unit, index) =>
     context.parallelUnits === true ? String(index) : unit.file,
   )
@@ -64,11 +70,11 @@ export async function runIsolated(
     handle,
     plan.units.map((unit, index) => ({ key: keys[index]!, file: unit.file })),
   )
-  let units: IsolatedFacts[]
+  let units: (IsolatedFacts | null)[]
   try {
     units = await runInPool(
       plan.units.map((unit, index) => ({
-        run: async (): Promise<IsolatedFacts> => {
+        run: async (): Promise<IsolatedFacts | null> => {
           let { mutant, limits, file } = unit
           /**
            * Runs the unit's test process and notes whether its processes
@@ -76,13 +82,14 @@ export async function runIsolated(
            *
            * @param bail - Whether it stops starting tests after a failure.
            * @param spare - Spare process of the test file to run in, if any.
-           * @returns What the process left behind.
+           * @returns What the process left behind, what it wrote after its end
+           *   record folded into that record (`foldLateRecords`).
            */
           async function run(
             bail: boolean,
             spare?: ChildProcess,
-          ): Promise<TestProcessOutcome> {
-            let ran = await runTestFile(handle, {
+          ): Promise<TestProcessOutcome<NodeTestRecord>> {
+            let ran = await runTestFile<NodeTestUnit, NodeTestRecord>(handle, {
               deadline: watch => getUnitDeadline(watch, limits.timeout),
               expected: state.expected.get(file) ?? [],
               ...(spare !== undefined && { spare }),
@@ -93,6 +100,7 @@ export async function runIsolated(
               bail,
               file,
             })
+            ran.records = foldLateRecords(ran.records)
             if (ran.lingering) {
               lingering.files.add(file)
               lingering.jobs += 1
@@ -121,20 +129,22 @@ export async function runIsolated(
             mutant,
             file,
           })
+          if (facts === null) {
+            context.onUnitEnd?.({ unit: index })
+            return null
+          }
           let end = outcome.records.find(record => record.kind === 'end')
+          let dependencies = collectNodeTestDependencies({
+            records: outcome.records,
+            preload: handle.preload,
+            tsx: handle.tsx,
+            cache,
+            file,
+          })
           facts.inputs =
-            end === undefined ? null : (
-              {
-                dependencies: collectNodeDependencies({
-                  records: outcome.records,
-                  preload: handle.preload,
-                  tsx: handle.tsx,
-                  cache,
-                  file,
-                })!,
-                environment: end.environment,
-              }
-            )
+            end === undefined || dependencies === null ?
+              null
+            : { environment: end.environment, dependencies }
           context.onUnitEnd?.({ unit: index, facts })
           return facts
         },
@@ -145,5 +155,5 @@ export async function runIsolated(
   } finally {
     spares.stop()
   }
-  return { units }
+  return { units: units.flatMap(facts => facts ?? []) }
 }

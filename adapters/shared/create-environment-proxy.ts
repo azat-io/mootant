@@ -21,14 +21,18 @@ type ReadKind = 'descriptor' | 'presence' | 'value'
  * look at the descriptor allowed, or after all descriptors; reads another proxy
  * makes for its reads are part of it. The reads of a listing that stops short
  * are reported at the end of the synchronous run, and a question whether a name
- * exists is never part of a listing. The fields of the state are read at every
- * trap, since their owner replaces them later.
+ * exists is never part of a listing. While the state is `late`, as after the
+ * end record of a test process, which may end before a listing does, each read
+ * of a variable counted by name only is reported at once, a read of a listing
+ * too. The fields of the state are read at every trap, since their owner
+ * replaces them later.
  *
  * @param target - Object to wrap.
  * @param state - Tracking state; `listing` is written here too.
  * @returns Object that reads and writes through to the target and reports what
- *   code reads; it answers that it has `ENVIRONMENT_SLOT`, so a caller can tell
- *   it from a plain object.
+ *   code reads; a write made through an object that inherits from it goes to
+ *   that object, as on the target. It answers that it has `ENVIRONMENT_SLOT`,
+ *   so a caller can tell it from a plain object.
  */
 export function createEnvironmentProxy(
   target: object,
@@ -57,9 +61,9 @@ export function createEnvironmentProxy(
   /**
    * Makes a read of a name and reports it while no listing is under way, or,
    * during one, when it counts by name only and is not a read of the listing,
-   * whose reads of such names wait until it goes through every name; while a
-   * read of the listing is made, another proxy reading the same name for it
-   * counts as part of it too.
+   * whose reads of such names wait until it goes through every name, unless the
+   * state is `late`, which reports them at once; while a read of the listing is
+   * made, another proxy reading the same name for it counts as part of it too.
    *
    * @param name - Property key read.
    * @param kind - What the read asks of the name.
@@ -85,7 +89,11 @@ export function createEnvironmentProxy(
     }
     taken.clear()
     if (reported && state.byName.has(name)) {
-      listing.deferred.push(name)
+      if (state.late) {
+        state.record?.(name)
+      } else {
+        listing.deferred.push(name)
+      }
     }
     if (isComplete(listing)) {
       listing.deferred = []
@@ -98,7 +106,7 @@ export function createEnvironmentProxy(
       listing.nested = nested
     }
   }
-  return new Proxy(target, {
+  let proxy: object = new Proxy(target, {
     ownKeys: object => {
       if (state.listing === null) {
         schedule(() => {
@@ -136,10 +144,13 @@ export function createEnvironmentProxy(
       track(name, 'descriptor', () =>
         Reflect.getOwnPropertyDescriptor(object, name),
       ),
+    // eslint-disable-next-line typescript/max-params -- A proxy's set trap takes four parameters.
+    set: (object, name, value, receiver) =>
+      Reflect.set(object, name, value, receiver === proxy ? object : receiver),
     get: (object, name) =>
       track(name, 'value', () => Reflect.get(object, name) as unknown),
-    set: (object, name, value) => Reflect.set(object, name, value),
   })
+  return proxy
 }
 
 /**

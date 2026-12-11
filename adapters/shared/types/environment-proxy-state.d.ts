@@ -19,9 +19,11 @@ export interface EnvironmentProxyState {
   listing: EnvironmentListing | null
 
   /**
-   * Variables the hash of all variables leaves out though code may read them by
-   * name, such as the ids of a CI run (`CI_RUN_VARIABLES`): a read of one
-   * during a listing is reported unless it is part of the listing.
+   * Variables counted by name even during a listing: those the hash of all
+   * variables leaves out, such as the ids of a CI run (`CI_RUN_VARIABLES`), and
+   * the variable that marks Babel's worker thread, which the dependency lists
+   * look up among the reads (`collectNodeDependencies`). A read of one during a
+   * listing is reported, unless it is part of the listing and `late` is false.
    */
   byName: ReadonlySet<string>
 
@@ -29,4 +31,12 @@ export interface EnvironmentProxyState {
    * Variables never reported.
    */
   ignored: Set<string>
+
+  /**
+   * Whether a read of a variable counted by name that a listing takes is
+   * reported at once, rather than at the end of the synchronous run unless the
+   * listing goes through every name, since the process may end first; false
+   * when omitted.
+   */
+  late?: boolean
 }

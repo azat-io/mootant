@@ -46,8 +46,9 @@ export type RunEvent =
       /**
        * Distinct mutants of an isolated round whose units run again, as the
        * test runner lost what they gave, something else stopped the tests that
-       * reach them or their process died, and are not counted in `confirming`;
-       * 0 in other runs.
+       * reach them, their process died or a kill waits for its rerun, and are
+       * not counted in `confirming`, as such a unit inside a timeout
+       * confirmation is; 0 in other runs.
        */
       retrying: number
 
@@ -87,10 +88,11 @@ export type RunEvent =
       /**
        * Kind of the event: counts of the mutants decided so far, verdicts
        * reused from the cache included. A mutant counts once its verdict is
-       * final: a timeout once it is confirmed, a survivor once its last test
-       * file ran. A mutant that ends with `Error` because the test runner
-       * evaluated it outside its workers counts as one from the start. Other
-       * mutants no test reaches are left out.
+       * final: an isolated kill once a rerun confirms it, a timeout once it is
+       * confirmed, a survivor once its last test file ran. A mutant that ends
+       * with `Error` because the test runner evaluated it outside its workers
+       * counts as one from the start. Other mutants no test reaches are left
+       * out.
        */
       kind: 'verdicts'
 
@@ -192,7 +194,7 @@ export type RunEvent =
       kind: 'dry-end'
 
       /**
-       * Tests the dry run ran.
+       * Tests the dry run ran in the files that load a mutated file.
        */
       tests: number
     }

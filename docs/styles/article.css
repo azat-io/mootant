@@ -574,29 +574,3 @@ article {
     border-block-start-color: var(--color-border-brand);
   }
 }
-
-.card-link {
-  background: var(--color-background-secondary);
-  border: 1px solid var(--color-border-primary);
-  border-radius: var(--border-radius-m);
-
-  @media (prefers-reduced-motion: no-preference) {
-    transition:
-      color 300ms,
-      background 300ms,
-      border-color 300ms,
-      box-shadow 300ms;
-  }
-
-  @media (hover: hover) {
-    &:hover {
-      background: var(--color-background-secondary-hover);
-      border-color: var(--color-border-brand);
-    }
-  }
-
-  &:focus-visible {
-    background: var(--color-overlay-brand);
-    border-color: var(--color-border-brand);
-  }
-}

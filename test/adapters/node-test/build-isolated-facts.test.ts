@@ -53,6 +53,49 @@ describe('buildIsolatedFacts', () => {
     })
   })
 
+  it('counts the evaluations of an error after the end record, as of a hit limit exceeded in an exit listener of the project, but not the sum of tries that ran at once', () => {
+    let records: NodeTestRecord[] = [
+      START,
+      createNodeTestTry({ reached: true, name: 'a', hits: 8, seq: 0 }),
+      createNodeTestTry({ reached: true, name: 'b', hits: 8, seq: 1 }),
+      createNodeTestEnd({ concurrent: true, reached: true, total: 10 }),
+    ]
+    let error: NodeTestRecord = {
+      message: 'Over the hit limit',
+      kind: 'error',
+      load: false,
+      tries: [],
+      hits: 500,
+    }
+
+    expect(
+      [records, [...records, error]].map(
+        list => buildIsolatedFacts(createTestProcessOutcome(list), INPUT)!.hits,
+      ),
+    ).toStrictEqual([10, 500])
+  })
+
+  it('gives no facts when a switched file ran with its text on disk, even with a failed test after the reach', () => {
+    let records: NodeTestRecord[] = [
+      START,
+      createNodeTestTry({ reached: true, failed: true, name: 'a', seq: 0 }),
+      createNodeTestEnd({ reached: true }),
+    ]
+    let mismatched: NodeTestRecord = { file: '/p/src/a.js', kind: 'mismatched' }
+
+    expect(
+      buildIsolatedFacts(createTestProcessOutcome(records, { code: 1 }), INPUT),
+    ).toMatchObject({ tests: [{ failed: true }], reached: true })
+    expect(
+      buildIsolatedFacts(
+        createTestProcessOutcome([START, mismatched, ...records.slice(1)], {
+          code: 1,
+        }),
+        INPUT,
+      ),
+    ).toBeNull()
+  })
+
   it('counts failures of a process that exited with 0 as passed', () => {
     let facts = buildIsolatedFacts(
       createTestProcessOutcome([
@@ -62,8 +105,8 @@ describe('buildIsolatedFacts', () => {
       INPUT,
     )
 
-    expect(facts.tests[0]!.failed).toBe(false)
-    expect(facts.startup).toBe(0)
+    expect(facts!.tests[0]!.failed).toBe(false)
+    expect(facts!.startup).toBe(0)
   })
 
   it('reports a failure outside tests as the hook error', () => {
@@ -77,7 +120,7 @@ describe('buildIsolatedFacts', () => {
       INPUT,
     )
 
-    expect(facts.hookError).toBe(
+    expect(facts!.hookError).toBe(
       'The test file failed outside its tests (exit code 1).',
     )
     expect(
@@ -87,7 +130,7 @@ describe('buildIsolatedFacts', () => {
           code: null,
         }),
         INPUT,
-      ).hookError,
+      )!.hookError,
     ).toBe('The test file failed outside its tests (exit code SIGTERM).')
   })
 
@@ -102,7 +145,7 @@ describe('buildIsolatedFacts', () => {
           createNodeTestEnd(),
         ]),
         INPUT,
-      ).hookError,
+      )!.hookError,
     ).toBe('A root hook of the test file failed: boom')
     expect(
       buildIsolatedFacts(
@@ -115,7 +158,7 @@ describe('buildIsolatedFacts', () => {
           { code: 1 },
         ),
         INPUT,
-      ).hookError,
+      )!.hookError,
     ).toBeNull()
   })
 
@@ -133,8 +176,8 @@ describe('buildIsolatedFacts', () => {
       INPUT,
     )
 
-    expect(facts.hookError).toBeNull()
-    expect(facts.tests[0]!.failed).toBe(false)
+    expect(facts!.hookError).toBeNull()
+    expect(facts!.tests[0]!.failed).toBe(false)
   })
 
   it('fails outside tests when a test or suite that is not todo failed', () => {
@@ -151,7 +194,7 @@ describe('buildIsolatedFacts', () => {
       INPUT,
     )
 
-    expect(facts.hookError).toBe(
+    expect(facts!.hookError).toBe(
       'The test file failed outside its tests (exit code 1).',
     )
   })
@@ -171,7 +214,7 @@ describe('buildIsolatedFacts', () => {
       INPUT,
     )
 
-    expect(facts.strays).toStrictEqual(['own'])
+    expect(facts!.strays).toStrictEqual(['own'])
   })
 
   it('reports load errors, crashes and hangs', () => {

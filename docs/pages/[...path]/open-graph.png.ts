@@ -34,7 +34,7 @@ export async function getStaticPaths(): Promise<Path[]> {
     {
       props: {
         description: 'Mutation testing for JavaScript and TypeScript',
-        title: 'Find the tests\nthat test nothing.',
+        title: 'Your tests pass.\nBut do they work?',
         home: true,
       },
       params: {

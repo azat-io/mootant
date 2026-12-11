@@ -49,7 +49,7 @@ export interface MutantResult {
   /**
    * Absolute paths of its test files, each once, the likeliest to kill it first
    * (`rankMutantFiles`): those of its covering tests and of the test files that
-   * reached it while loading. A `NoCoverage` mutant without any lists the test
+   * reached it outside tests. A `NoCoverage` mutant without any lists the test
    * files to add a test to, related to its module (`rankModuleFiles`). Empty
    * for `Ignored` and when no test file is related.
    */

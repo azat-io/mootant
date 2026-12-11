@@ -28,7 +28,8 @@ export interface DryRunRequest {
    * run when `files` is null: those that may import them run. They include
    * files the run does not switch, such as the files of mutants it does not
    * run. An adapter may run more, such as every test file when it does not know
-   * yet what each one imports; each test file it runs is reported as usual.
+   * yet what each one imports; each test file it runs that loads one of them,
+   * hangs or fails outside its tests is reported as usual.
    */
   related: string[]
 
