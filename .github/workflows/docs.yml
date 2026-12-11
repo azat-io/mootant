@@ -37,6 +37,9 @@ jobs:
         )
       )
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      statuses: write
 
     steps:
       - name: Harden Runner
@@ -46,6 +49,16 @@ jobs:
           allowed-endpoints: >
             api.github.com:443 github.com:443 registry.npmjs.org:443
             release-assets.githubusercontent.com:443 telemetry.astro.build:443
+
+      - name: Report Pending Status
+        if: github.event_name == 'workflow_run'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/statuses/$SHA" -f context=Docs \
+            -f state=pending -f description='Building and deploying docs' \
+            -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
 
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -70,6 +83,8 @@ jobs:
     concurrency:
       group: docs-production
       queue: max
+    outputs:
+      deployed: ${{ steps.latest.outputs.current }}
 
     steps:
       - name: Harden Runner
@@ -169,3 +184,42 @@ jobs:
           NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
           NETLIFY_SITE_ID: ${{ secrets.NETLIFY_SITE_ID }}
         timeout-minutes: 10
+
+  status:
+    name: Status
+    needs:
+      - build
+      - deploy
+    if: >-
+      always() && github.event_name == 'workflow_run' && needs.build.result !=
+      'skipped'
+    runs-on: ubuntu-latest
+    permissions:
+      statuses: write
+
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: block
+          allowed-endpoints: >
+            api.github.com:443
+
+      - name: Report Status
+        env:
+          DEPLOYED: ${{ needs.deploy.outputs.deployed }}
+          GH_TOKEN: ${{ github.token }}
+          RESULT: ${{ needs.deploy.result }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          state=success
+          description='Deployed'
+          if [[ "$RESULT" != 'success' ]]; then
+            state=failure
+            description='Build or deployment failed'
+          elif [[ "$DEPLOYED" != 'true' ]]; then
+            description='Not deployed: a newer main commit is available'
+          fi
+          gh api "repos/$GITHUB_REPOSITORY/statuses/$SHA" -f context=Docs \
+            -f state="$state" -f description="$description" \
+            -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"

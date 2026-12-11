@@ -19,6 +19,9 @@ jobs:
   docs:
     name: Docs
     uses: ./.github/workflows/docs.yml
+    permissions:
+      contents: read
+      statuses: write
 
   publish:
     name: Publish
