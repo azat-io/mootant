@@ -28,7 +28,7 @@ export function getHomeMarkdown(sections: MarkdownSection[]): string {
     toCodeBlock(HERO.install, 'sh'),
     [
       '- [Get Started](/guide/getting-started.md)',
-      '- [View on GitHub](https://github.com/azat-io/mootant)',
+      '- [View on GitHub](https://github.com/mootantjs/mootant)',
     ].join('\n'),
     `## ${COVERAGE.title}`,
     `${COVERAGE.lead.muted} ${COVERAGE.lead.text}`,

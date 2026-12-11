@@ -5,7 +5,7 @@ and other agents. It reads the report, writes the missing tests and asks Mootant
 to confirm each kill.
 
 ```sh
-npx skills add azat-io/mootant
+npx skills add mootantjs/mootant
 ```
 
 See [mootant.org/agent-skill](https://mootant.org/agent-skill).

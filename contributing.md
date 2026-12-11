@@ -7,7 +7,7 @@ request.
 
 ### Reporting Issues
 
-Search [existing issues](https://github.com/azat-io/mootant/issues) before
+Search [existing issues](https://github.com/mootantjs/mootant/issues) before
 opening a new one. For a bug report, name the failing command or behavior in the
 title and include:
 
@@ -266,8 +266,8 @@ CLI rather than the handwritten expectations. To regenerate them:
 ## Security
 
 Report vulnerabilities through a
-[private vulnerability report](https://github.com/azat-io/mootant/security). Do
-not publish the details in a public issue. Allow time for a patch before
+[private vulnerability report](https://github.com/mootantjs/mootant/security).
+Do not publish the details in a public issue. Allow time for a patch before
 disclosure.
 
 ## Tips

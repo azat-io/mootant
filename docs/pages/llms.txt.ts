@@ -31,7 +31,7 @@ export const GET: APIRoute = async ({ site }) => {
     [
       `- [Home page](${new URL('/index.md', site)}): How Mootant works, what it works with and every page of the docs`,
       `- [Demo report](${new URL('/reports/html/demo', site)}): HTML report of a run on a sample shop`,
-      '- [GitHub repository](https://github.com/azat-io/mootant): Source code, issues and releases',
+      '- [GitHub repository](https://github.com/mootantjs/mootant): Source code, issues and releases',
       '- [npm package](https://www.npmjs.com/package/mootant): Versions of the package',
     ].join('\n'),
   ]

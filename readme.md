@@ -1,17 +1,17 @@
 # Mootant
 
-<a href="https://raw.githubusercontent.com/azat-io/mootant/main/assets/logo-light.svg#gh-light-mode-only">
+<a href="https://raw.githubusercontent.com/mootantjs/mootant/main/assets/logo-light.svg#gh-light-mode-only">
   <img
-    src="https://raw.githubusercontent.com/azat-io/mootant/main/assets/logo-light.svg"
+    src="https://raw.githubusercontent.com/mootantjs/mootant/main/assets/logo-light.svg"
     alt="Mootant Logo"
     align="right"
     width="160"
   />
 </a>
 
-<a href="https://raw.githubusercontent.com/azat-io/mootant/main/assets/logo-dark.svg#gh-dark-mode-only">
+<a href="https://raw.githubusercontent.com/mootantjs/mootant/main/assets/logo-dark.svg#gh-dark-mode-only">
   <img
-    src="https://raw.githubusercontent.com/azat-io/mootant/main/assets/logo-dark.svg"
+    src="https://raw.githubusercontent.com/mootantjs/mootant/main/assets/logo-dark.svg"
     alt="Mootant Logo"
     align="right"
     width="160"
@@ -19,8 +19,8 @@
 </a>
 
 [![Version](https://img.shields.io/npm/v/mootant.svg?color=b8f12a&labelColor=f4f2ec)](https://npmjs.com/package/mootant)
-[![Code Coverage](https://img.shields.io/codecov/c/github/azat-io/mootant.svg?color=b8f12a&labelColor=f4f2ec)](https://codecov.io/gh/azat-io/mootant)
-[![GitHub License](https://img.shields.io/badge/license-MIT-232428.svg?color=b8f12a&labelColor=f4f2ec)](https://github.com/azat-io/mootant/blob/main/license.md)
+[![Code Coverage](https://img.shields.io/codecov/c/github/mootantjs/mootant.svg?color=b8f12a&labelColor=f4f2ec)](https://codecov.io/gh/mootantjs/mootant)
+[![GitHub License](https://img.shields.io/badge/license-MIT-232428.svg?color=b8f12a&labelColor=f4f2ec)](https://github.com/mootantjs/mootant/blob/main/license.md)
 
 Find the gaps in your tests.
 
@@ -32,9 +32,9 @@ Mootant's agent skill.
 ## See what your tests miss
 
 Tests can miss a bug even with full coverage. In the
-[sample shop](https://github.com/azat-io/mootant/tree/main/docs/demo), the tests
-run every line and branch of `src/discount.ts`, yet all of them still pass after
-Mootant makes this change:
+[sample shop](https://github.com/mootantjs/mootant/tree/main/docs/demo), the
+tests run every line and branch of `src/discount.ts`, yet all of them still pass
+after Mootant makes this change:
 
 ```diff
 - if (total >= 100 || isMember) {
@@ -106,7 +106,7 @@ changes. You review the new tests.
 With Mootant installed in your project, install the skill (Node.js 22.20+):
 
 ```sh
-npx skills add azat-io/mootant
+npx skills add mootantjs/mootant
 ```
 
 Then ask your agent:
@@ -143,7 +143,7 @@ source code.
 
 <a href="https://mootant.org/reports/html/demo#gh-light-mode-only">
   <img
-    src="https://raw.githubusercontent.com/azat-io/mootant/main/docs/public/report-overview-light.webp"
+    src="https://raw.githubusercontent.com/mootantjs/mootant/main/docs/public/report-overview-light.webp"
     alt="Mootant HTML report showing mutation scores and surviving mutants in a sample shop."
     width="900"
   />
@@ -151,7 +151,7 @@ source code.
 
 <a href="https://mootant.org/reports/html/demo#gh-dark-mode-only">
   <img
-    src="https://raw.githubusercontent.com/azat-io/mootant/main/docs/public/report-overview-dark.webp"
+    src="https://raw.githubusercontent.com/mootantjs/mootant/main/docs/public/report-overview-dark.webp"
     alt="Mootant HTML report showing mutation scores and surviving mutants in a sample shop."
     width="900"
   />
@@ -160,7 +160,7 @@ source code.
 ## Contributing
 
 See
-[Contributing Guide](https://github.com/azat-io/mootant/blob/main/contributing.md).
+[Contributing Guide](https://github.com/mootantjs/mootant/blob/main/contributing.md).
 
 ## License
 
