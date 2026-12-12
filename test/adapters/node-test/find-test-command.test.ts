@@ -107,17 +107,17 @@ describe('findTestCommand', () => {
     ['export MODE=lax; MODE=strict; node --test', { MODE: 'strict' }],
   ])(
     'gives node:test the variables of %s as the shell hands them on',
-    async (test, env) => {
+    async (test, environment) => {
       vi.stubEnv('MODE', undefined)
       vi.stubEnv('B', 'x')
       await createProject({ test })
 
       await expect(findTestCommand(root, undefined)).resolves.toStrictEqual({
         flags: [['--test']],
+        env: environment,
         diagnostics: [],
         tool: 'node',
         files: [],
-        env,
       })
     },
   )

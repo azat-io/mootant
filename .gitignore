@@ -7,17 +7,9 @@
 *crush.json
 skills-lock.json
 
-# Astro
-.astro/
-
 # Build
 
 dist/
-
-# Netlify
-
-.netlify/
-deno.lock
 
 # Editor
 
@@ -39,7 +31,6 @@ mise.*.local.toml
 # Test
 
 coverage/
-docs/demo/.mootant/
 
 # Misc
 

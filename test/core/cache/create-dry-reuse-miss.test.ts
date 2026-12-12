@@ -7,7 +7,7 @@ describe('createDryReuseMiss', () => {
     let miss = createDryReuseMiss('src/a.test.ts changed')
 
     expect(miss).toBeInstanceOf(Error)
-    expect(miss.name).toBe('DryReuseMiss')
+    expect(miss.name).toBe('DryReuseMissError')
     expect(miss.message).toBe(
       'Did not reuse the dry run of an earlier run, as src/a.test.ts changed.',
     )

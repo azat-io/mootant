@@ -400,13 +400,13 @@ describe('installVmSide', () => {
     })
 
     it('passes writes through and reports nothing for them', () => {
-      let env: Record<string, string> = {}
+      let environment: Record<string, string> = {}
       let target = createTarget()
-      target.process.env = env
+      target.process.env = environment
       let { side } = install({ target })
       Reflect.set(target.process.env, 'C', '3')
 
-      expect(env).toStrictEqual({ C: '3' })
+      expect(environment).toStrictEqual({ C: '3' })
       expect(side.listVariables()).toStrictEqual([])
     })
   })

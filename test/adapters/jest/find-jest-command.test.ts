@@ -318,12 +318,12 @@ describe('findJestCommand', () => {
     ],
   ])(
     'expands %s as the shell does, the words of env and cross-env before what is set ahead of the command takes effect',
-    async (command, env) => {
+    async (command, environment) => {
       vi.stubEnv('FLAG', 'old')
 
       await expect(findJestCommand(root, command)).resolves.toMatchObject({
+        env: environment,
         diagnostics: [],
-        env,
       })
     },
   )
@@ -333,12 +333,12 @@ describe('findJestCommand', () => {
     ['export A=1; export B=$A; jest', { A: '1', B: '1' }],
   ])(
     'expands the words of one export before it sets any, as the shell does for %s',
-    async (command, env) => {
+    async (command, environment) => {
       vi.stubEnv('A', 'old')
 
       await expect(findJestCommand(root, command)).resolves.toMatchObject({
+        env: environment,
         diagnostics: [],
-        env,
       })
     },
   )
@@ -364,16 +364,16 @@ describe('findJestCommand', () => {
     ['LOCAL=2; jest', {}],
   ])(
     'hands Jest a variable set alone before it only under a name that an export before it named, as the shell does: %s',
-    async (test, env) => {
+    async (test, environment) => {
       vi.stubEnv('LOCAL', undefined)
       vi.stubEnv('MODE', undefined)
       await writeScripts({ test })
 
       await expect(findJestCommand(root, undefined)).resolves.toStrictEqual({
+        env: environment,
         diagnostics: [],
         nodeFlags: [],
         args: [],
-        env,
       })
     },
   )

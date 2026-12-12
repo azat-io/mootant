@@ -199,14 +199,14 @@ async function boot(
   let stripTypes =
     'stripTypes' in options ? options.stripTypes : stripTypeScriptTypes
   let session = await writeSession(stripsTypes, defaultResolver)
-  let env: Record<string, undefined | string> = {
+  let environment: Record<string, undefined | string> = {
     ...(heapFlag !== undefined && { MOOTANT_HEAP_FLAG: heapFlag }),
     ...(nodeOptions !== undefined && { NODE_OPTIONS: nodeOptions }),
     MOOTANT_SESSION: session,
     MOOTANT_SLOT: '3',
     OWN: 'kept',
   }
-  Reflect.set(globalThis, SHARED, { seen, env, log })
+  Reflect.set(globalThis, SHARED, { env: environment, seen, log })
   let listeners = new Map<string, ((value: unknown) => void)[]>()
   let callbacks: ((error: Error | null) => void)[] = []
   let errors: string[] = []
@@ -222,7 +222,7 @@ async function boot(
       }
       return true
     },
-    env: new Proxy(env, {
+    env: new Proxy(environment, {
       get(object, name) {
         log.push(`read ${String(name)}`)
         return Reflect.get(object, name) as unknown
@@ -267,6 +267,7 @@ async function boot(
   let stores = { _enable() {} }
   bootWorker({ process: target, stripTypes, global, stores })
   return {
+    env: environment,
     callbacks,
     listeners,
     target,
@@ -275,7 +276,6 @@ async function boot(
     stores,
     exits,
     sent,
-    env,
   }
 }
 
@@ -525,7 +525,7 @@ describe('bootWorker', () => {
     ) as Pick<UnitWorker, 'BufferedConsole'>
 
     expect(worker.reads).toStrictEqual({
-      inputs: vi.mocked(createInputFilter).mock.results[0]!.value,
+      inputs: vi.mocked(createInputFilter).mock.results[0]!.value as unknown,
       directories: ['/p'],
       own: new Set(),
       root: '/p',

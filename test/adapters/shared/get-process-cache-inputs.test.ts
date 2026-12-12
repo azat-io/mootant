@@ -5,7 +5,7 @@ import { hashEnvironment } from '../../../adapters/shared/hash-environment'
 
 describe('getProcessCacheInputs', () => {
   it('lists the variables that change verdicts, NODE_OPTIONS, the version and the hashes', () => {
-    let env = {
+    let environment = {
       NODE_OPTIONS: '--conditions=dev',
       NODE_PRESERVE_SYMLINKS: '1',
       NODE_ICU_DATA: '/p/icu',
@@ -14,9 +14,9 @@ describe('getProcessCacheInputs', () => {
       TZ: 'UTC',
       A: '1',
     }
-    let hashes = hashEnvironment(env)
+    let hashes = hashEnvironment(environment)
 
-    expect(getProcessCacheInputs(env, 'v26.0.0')).toStrictEqual({
+    expect(getProcessCacheInputs(environment, 'v26.0.0')).toStrictEqual({
       settings: {
         variables: [
           ['LC_ALL', hashes['LC_ALL']],

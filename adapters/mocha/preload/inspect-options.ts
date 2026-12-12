@@ -72,7 +72,7 @@ export function inspectOptions(
       ) => string[])
     | { unparseMochaArgs(bucket: Record<string, unknown>): string[] }
   let options = loadOptions(argv)
-  let env = { ...process.env } as Record<string, string>
+  let environment = { ...process.env } as Record<string, string>
   let named: undefined | string | false
   for (let [index, word] of argv.entries()) {
     if (word === '--no-config') {
@@ -123,7 +123,7 @@ export function inspectOptions(
     value: unknown,
     names: Record<string, unknown>,
   ): string[] {
-    if (typeof value !== 'string' || names[value]) {
+    if (typeof value !== 'string' || Object.hasOwn(names, value)) {
       return []
     }
     for (let request of [value, path.resolve(value)]) {
@@ -159,9 +159,9 @@ export function inspectOptions(
         let { aliases } = load('./cli/run-option-metadata') as {
           aliases: Record<string, string[]>
         }
-        child = { args: unparse(rest, { alias: aliases }), env }
+        child = { args: unparse(rest, { alias: aliases }), env: environment }
       } else {
-        child = { args: unparse.unparseMochaArgs(rest), env }
+        child = { args: unparse.unparseMochaArgs(rest), env: environment }
       }
     }
   }

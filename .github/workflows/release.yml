@@ -51,18 +51,10 @@ jobs:
             exit 1
           fi
 
-  docs:
-    name: Docs
-    uses: ./.github/workflows/docs.yml
-    permissions:
-      contents: read
-      statuses: write
-
   publish:
     name: Publish
     needs:
       - checks
-      - docs
     runs-on: ubuntu-latest
     permissions:
       contents: read

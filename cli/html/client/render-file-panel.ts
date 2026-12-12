@@ -33,7 +33,7 @@ export function renderFilePanel(index: ReportIndex, file: IndexedFile): string {
         <kbd>j</kbd> for the first one.`
     : 'No mutants need attention in this file.'
   let mutatorRows = [...mutators]
-    .sort(
+    .toSorted(
       ([, first], [, second]) =>
         second.survived - first.survived || second.total - first.total,
     )

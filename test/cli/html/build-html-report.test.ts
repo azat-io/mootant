@@ -24,7 +24,7 @@ describe('buildHtmlReport', () => {
     })
     expect(report.files).toStrictEqual([
       {
-        source: expect.stringContaining('export let unit'),
+        source: expect.stringContaining('export let unit') as string,
         file: 'src/cart.ts',
         parsed: true,
       },

@@ -32,9 +32,9 @@ Mootant's agent skill.
 ## See what your tests miss
 
 Tests can miss a bug even with full coverage. In the
-[sample shop](https://github.com/mootantjs/mootant/tree/main/docs/demo), the
-tests run every line and branch of `src/discount.ts`, yet all of them still pass
-after Mootant makes this change:
+[sample shop](https://github.com/mootantjs/website/tree/main/demo), the tests
+run every line and branch of `src/discount.ts`, yet all of them still pass after
+Mootant makes this change:
 
 ```diff
 - if (total >= 100 || isMember) {
@@ -143,7 +143,7 @@ source code.
 
 <a href="https://mootant.org/reports/html/demo#gh-light-mode-only">
   <img
-    src="https://raw.githubusercontent.com/mootantjs/mootant/main/docs/public/report-overview-light.webp"
+    src="https://mootant.org/report-overview-light.webp"
     alt="Mootant HTML report showing mutation scores and surviving mutants in a sample shop."
     width="900"
   />
@@ -151,7 +151,7 @@ source code.
 
 <a href="https://mootant.org/reports/html/demo#gh-dark-mode-only">
   <img
-    src="https://raw.githubusercontent.com/mootantjs/mootant/main/docs/public/report-overview-dark.webp"
+    src="https://mootant.org/report-overview-dark.webp"
     alt="Mootant HTML report showing mutation scores and surviving mutants in a sample shop."
     width="900"
   />

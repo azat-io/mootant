@@ -82,7 +82,7 @@ describe('inspectOptions', () => {
         options: expect.objectContaining({
           extension: ['js', 'cjs', 'mjs'],
           _: [],
-        }),
+        }) as unknown,
         files: [path.join(root, 'test/a.test.js')],
         kind: 'inspect',
         timeouts: true,
@@ -292,18 +292,20 @@ describe('inspectOptions', () => {
           "process.env.SUITE = 'spawned'\nprocess.env.KEPT = 'same'\ndelete process.env.GONE\nmodule.exports = { 'node-option': ['no-warnings'] }\n",
       })
 
-      let env = inspectOptions(unit, []).child?.env ?? {}
+      let environment = inspectOptions(unit, []).child?.env ?? {}
 
-      expect(new Set(Object.keys(env))).toStrictEqual(
+      expect(new Set(Object.keys(environment))).toStrictEqual(
         new Set(Object.keys(process.env)),
       )
       expect(
-        Object.keys(env).filter(name => env[name] !== process.env[name]),
+        Object.keys(environment).filter(
+          name => environment[name] !== process.env[name],
+        ),
       ).toStrictEqual([])
       expect([
-        env['SUITE'],
-        env['KEPT'],
-        Object.hasOwn(env, 'GONE'),
+        environment['SUITE'],
+        environment['KEPT'],
+        Object.hasOwn(environment, 'GONE'),
       ]).toStrictEqual(['spawned', 'same', false])
     })
 

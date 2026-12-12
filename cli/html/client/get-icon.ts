@@ -1,21 +1,21 @@
-import externalLink from '../../../docs/icons/external-link.svg?raw'
-import chevronRight from '../../../docs/icons/chevron-right.svg?raw'
-import arrowRight from '../../../docs/icons/arrow-right.svg?raw'
-import volumeOff from '../../../docs/icons/volume-off.svg?raw'
-import arrowLeft from '../../../docs/icons/arrow-left.svg?raw'
-import copyCheck from '../../../docs/icons/copy-check.svg?raw'
-import hourglass from '../../../docs/icons/hourglass.svg?raw'
-import download from '../../../docs/icons/download.svg?raw'
-import stack from '../../../docs/icons/stack-2.svg?raw'
-import filter from '../../../docs/icons/filter.svg?raw'
-import search from '../../../docs/icons/search.svg?raw'
-import crown from '../../../docs/icons/crown.svg?raw'
-import equal from '../../../docs/icons/equal.svg?raw'
-import cross from '../../../docs/icons/cross.svg?raw'
-import copy from '../../../docs/icons/copy.svg?raw'
-import moon from '../../../docs/icons/moon.svg?raw'
-import ban from '../../../docs/icons/ban.svg?raw'
-import sun from '../../../docs/icons/sun.svg?raw'
+import externalLink from '../icons/external-link.svg?raw'
+import chevronRight from '../icons/chevron-right.svg?raw'
+import arrowRight from '../icons/arrow-right.svg?raw'
+import volumeOff from '../icons/volume-off.svg?raw'
+import arrowLeft from '../icons/arrow-left.svg?raw'
+import copyCheck from '../icons/copy-check.svg?raw'
+import hourglass from '../icons/hourglass.svg?raw'
+import download from '../icons/download.svg?raw'
+import stack from '../icons/stack-2.svg?raw'
+import filter from '../icons/filter.svg?raw'
+import search from '../icons/search.svg?raw'
+import crown from '../icons/crown.svg?raw'
+import equal from '../icons/equal.svg?raw'
+import cross from '../icons/cross.svg?raw'
+import copy from '../icons/copy.svg?raw'
+import moon from '../icons/moon.svg?raw'
+import ban from '../icons/ban.svg?raw'
+import sun from '../icons/sun.svg?raw'
 
 /**
  * Icons of the docs the report uses, by name.
@@ -50,7 +50,7 @@ type IconName = keyof typeof ICONS
  * Returns the markup of an icon of the docs, hidden from assistive technology
  * and with a class to size it.
  *
- * @param name - Name of the icon file in the docs.
+ * @param name - Name of the icon file in `cli/html/icons`.
  * @returns SVG markup with the classes `icon` and `icon-<name>`.
  */
 export function getIcon(name: IconName): string {

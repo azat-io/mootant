@@ -441,13 +441,13 @@ describe('mochaAdapter', { timeout: 120_000 }, () => {
     ['strict', { TS_NODE_PROJECT: 'tsconfig.strict.json' }],
   ])(
     'serves a TypeScript source under ts-node %s and kills its mutant',
-    async (_, env) => {
+    async (_, environment) => {
       let root = await createProject('ts-node')
 
       let run = await runLoader(
         root,
         'src/price.ts | arithmetic-operator | quantity / unit',
-        { env },
+        { env: environment },
       )
 
       expect(run).toMatchObject({

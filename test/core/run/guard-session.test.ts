@@ -91,7 +91,7 @@ describe('guardSession', () => {
     let session = createSession({ cacheInputs })
     let guarded = guardSession(session, controller.signal)
     controller.abort()
-    let { reason } = controller.signal
+    let reason: unknown = controller.signal.reason
 
     await expect(guarded.listTestFiles()).rejects.toBe(reason)
     await expect(guarded.runIsolated({ units: [] })).rejects.toBe(reason)

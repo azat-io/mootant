@@ -9,12 +9,12 @@ import { hashEnvironment } from './hash-environment'
  * `NODE_OPTIONS` and the version of Node; and the hashes of the variables of
  * the test processes.
  *
- * @param env - Environment variables of the test processes.
+ * @param environment - Environment variables of the test processes.
  * @param version - Version of Node, such as `v22.12.0`.
  * @returns Settings and environment hashes for the cache key.
  */
 export function getProcessCacheInputs(
-  env: NodeJS.ProcessEnv,
+  environment: NodeJS.ProcessEnv,
   version: string,
 ): {
   settings: {
@@ -24,13 +24,13 @@ export function getProcessCacheInputs(
   }
   environment: Record<string, Record<string, string>>
 } {
-  let hashes = hashEnvironment(env)
+  let hashes = hashEnvironment(environment)
   return {
     settings: {
       variables: Object.entries(hashes).filter(([name]) =>
         VERDICT_VARIABLE_PATTERN.test(name),
       ),
-      nodeOptions: env['NODE_OPTIONS'] ?? null,
+      nodeOptions: environment['NODE_OPTIONS'] ?? null,
       version,
     },
     environment: { '': hashes },

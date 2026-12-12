@@ -530,8 +530,8 @@ export async function runMutants(
  *   (`createSnapshotSession`), compares its key first and throws
  *   (`createDryReuseMiss`) when it differs or a mutant needs the test runner.
  * @returns Result of the run, with its dry run to save when it may be replayed.
- * @throws Error - Named `DryReuseMiss` (`createDryReuseMiss`) when a replay
- *   cannot decide the run.
+ * @throws Error - Named `DryReuseMissError` (`createDryReuseMiss`) when a
+ *   replay cannot decide the run.
  */
 async function execute(context: {
   runSettings: Omit<RunSettings, 'parallelUnits' | 'fast'>

@@ -87,23 +87,23 @@ export async function readMochaReference(
   ) as { scripts?: Record<string, string>; type?: string }
   let command = options.command ?? manifest.scripts?.['test'] ?? 'mocha'
   let words = command.split(/\s+/u).filter(Boolean)
-  let env: Record<string, string> = {}
+  let environment: Record<string, string> = {}
   while (ASSIGNMENT.test(words[0] ?? '')) {
     let [name, ...value] = words.shift()!.split('=')
-    env[name!] = value.join('=')
+    environment[name!] = value.join('=')
   }
   if (path.basename(words.shift() ?? '') !== 'mocha') {
     throw new Error(
       `The reference runs only a command that calls mocha: ${command}`,
     )
   }
-  Object.assign(env, options.env)
+  Object.assign(environment, options.env)
   let kept = removeSpec(words)
   let flags = [...kept]
-  let variable = env['MOCHA_OPTIONS'] ?? process.env['MOCHA_OPTIONS']
+  let variable = environment['MOCHA_OPTIONS'] ?? process.env['MOCHA_OPTIONS']
   if (variable !== undefined) {
     let variableFlags = removeSpec(variable.split(/\s+/u).filter(Boolean))
-    env['MOCHA_OPTIONS'] = variableFlags.join(' ')
+    environment['MOCHA_OPTIONS'] = variableFlags.join(' ')
     flags.push(...variableFlags)
   }
   let configs = new Set([
@@ -120,7 +120,7 @@ export async function readMochaReference(
       .map(file => removeConfigSpec(file, manifest.type)),
     ...[...packages].map(removePackageSpec),
   ])
-  return { args: kept, env }
+  return { env: environment, args: kept }
 }
 
 /**

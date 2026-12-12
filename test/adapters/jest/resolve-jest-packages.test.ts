@@ -109,7 +109,9 @@ describe('resolveJestPackages', () => {
     await Promise.all(loadedPackages.map(name => writePackage(name, '29.7.0')))
 
     await expect(resolveJestPackages(root)).resolves.toMatchObject({
-      bin: expect.stringMatching(/node_modules\/jest\/bin\/jest\.js$/u),
+      bin: expect.stringMatching(
+        /node_modules\/jest\/bin\/jest\.js$/u,
+      ) as string,
       version: '29.7.0',
     })
   })

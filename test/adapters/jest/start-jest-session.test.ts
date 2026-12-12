@@ -397,7 +397,7 @@ describe('startJestSession', { timeout: 60_000 }, () => {
       )
 
       await expect(start(root)).resolves.toMatchObject({
-        version: expect.stringMatching(version),
+        version: expect.stringMatching(version) as string,
       })
     })
 

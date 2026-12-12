@@ -218,14 +218,14 @@ describe('getJestCacheInputs', () => {
   })
 
   it('keeps NODE_ICU_DATA, NODE_PATH and NODE_PRESERVE_SYMLINKS among the variables, as Node reads them before any module', () => {
-    let env = {
+    let environment = {
       NODE_PRESERVE_SYMLINKS: '1',
       NODE_ICU_DATA: '/p/icu',
       NODE_PATH: '/p/lib',
     }
-    let hashes = hashEnvironment(env)
+    let hashes = hashEnvironment(environment)
     let settings = getJestCacheInputs(
-      createInput({ ready: { ...createInput().ready, env } }),
+      createInput({ ready: { ...createInput().ready, env: environment } }),
     ).settings as { variables: [string, string][] }
 
     expect(settings.variables).toStrictEqual([

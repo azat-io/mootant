@@ -36,7 +36,7 @@ export function getFileScores(result: RunResult): FileScore[] {
       })
     }
   }
-  return scores.sort(
+  return scores.toSorted(
     (first, second) =>
       first.score - second.score ||
       second.survived - first.survived ||

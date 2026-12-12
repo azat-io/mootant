@@ -500,8 +500,8 @@ describe('startMochaSession', () => {
       SUITE: 'spawned',
     })
     expect(
-      [handle.env, inputs.env].map(env =>
-        Object.keys(env).filter(
+      [handle.env, inputs.env].map(environment =>
+        Object.keys(environment).filter(
           name => name === 'GONE' || name === 'MOOTANT_X',
         ),
       ),

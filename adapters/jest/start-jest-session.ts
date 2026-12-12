@@ -79,7 +79,7 @@ export async function startJestSession(
   let started = Date.now()
   let command = await findJestCommand(root, options.command)
   let packages = await resolveJestPackages(root)
-  let env = Object.fromEntries(
+  let environment = Object.fromEntries(
     Object.entries({
       ...process.env,
       ...command.env,
@@ -109,8 +109,8 @@ export async function startJestSession(
       nodeFlags: command.nodeFlags,
       args: filtered.args,
       bin: packages.bin,
+      env: environment,
       root,
-      env,
     }
     return { config: await readJestConfig(run), filtered, run }
   }
@@ -120,7 +120,7 @@ export async function startJestSession(
     resolved = await resolve(1)
   }
   let { filtered, config, run } = resolved
-  checkJestSupport({ config, env })
+  checkJestSupport({ env: environment, config })
   let realRoot = await realpath(root)
   let listed = listJestProjects({ root: realRoot, config })
   let files = await writeWorkerFiles(context.workDirectory)

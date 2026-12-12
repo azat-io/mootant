@@ -1,9 +1,0 @@
-[92m●[39m [1mmootant list src[22m                                            [90mpreset recommended[39m
-
-[90mmutants         [39m4 in 1 file
-
-[1msrc/pickup.ts[22m
-  [90m3:10[39m  [90mdates/date-setter  [39m  setHours → setMinutes                          dpca
-  [90m3:19[39m  [90marithmetic-operator[39m  pickup.getHours() + 2 → pickup.getHours() - 2  rfpn
-  [90m3:39[39m  [90mnumber-literal     [39m  2 → 3                                          nvj4
-  [90m4:10[39m  [90mreturn-value       [39m  pickup → undefined                             wcs1

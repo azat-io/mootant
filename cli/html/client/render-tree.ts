@@ -32,7 +32,7 @@ export function renderTree(
     return '<li class="tree-empty">No file matches.</li>'
   }
   return [...directories]
-    .sort(([first], [second]) => first.localeCompare(second))
+    .toSorted(([first], [second]) => first.localeCompare(second))
     .map(([directory, list]) => {
       let items = list
         .toSorted((first, second) => first.name.localeCompare(second.name))

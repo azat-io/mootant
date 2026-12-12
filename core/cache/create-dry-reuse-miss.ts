@@ -2,11 +2,11 @@
  * Error that ends a replay of a saved dry run (`DrySnapshot`) once it turns out
  * that the saved dry run cannot decide the run.
  */
-class DryReuseMiss extends Error {
+class DryReuseMissError extends Error {
   /**
    * Name that tells the error apart (`isDryReuseMiss`).
    */
-  public override name = 'DryReuseMiss'
+  public override name = 'DryReuseMissError'
 }
 
 /**
@@ -18,10 +18,10 @@ class DryReuseMiss extends Error {
  *
  * @param reason - Why the saved dry run cannot decide the run, as the end of a
  *   sentence, such as `src/a.test.ts changed`.
- * @returns Error named `DryReuseMiss`.
+ * @returns Error named `DryReuseMissError`.
  */
 export function createDryReuseMiss(reason: string): Error {
-  return new DryReuseMiss(
+  return new DryReuseMissError(
     `Did not reuse the dry run of an earlier run, as ${reason}.`,
   )
 }

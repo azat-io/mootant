@@ -312,8 +312,11 @@ describe('regexFlag', () => {
   ])(
     'covers a flag added to a call over several lines by a comment above $place',
     ({ status, index }) => {
-      let lines = ['let re = new RegExp(', "  'ab+c',", ')']
-      lines.splice(index, 0, '// mootant-ignore-next-line regex-flag: test')
+      let lines = ['let re = new RegExp(', "  'ab+c',", ')'].toSpliced(
+        index,
+        0,
+        '// mootant-ignore-next-line regex-flag: test',
+      )
 
       expect(
         runMutator('regex-flag', lines.join('\n'), {

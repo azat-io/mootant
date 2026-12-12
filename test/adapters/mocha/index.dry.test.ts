@@ -350,9 +350,9 @@ describe('mochaAdapter', { timeout: 60_000 }, () => {
     ['strict', { TS_NODE_PROJECT: 'tsconfig.strict.json' }],
   ])(
     'serves a TypeScript source that ts-node compiles %s from what it reads',
-    async (_, env) => {
+    async (_, environment) => {
       let root = await createProject('ts-node')
-      let { session, files } = await start(root, { env })
+      let { session, files } = await start(root, { env: environment })
       let source = path.join(root, 'src/price.ts')
       let original = await readFile(source, 'utf8')
       files.push({ switched: `${original}\n`, file: source, original })

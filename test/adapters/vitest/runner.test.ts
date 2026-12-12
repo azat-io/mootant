@@ -1129,7 +1129,9 @@ describe('Runner', () => {
     createRunner()
 
     expect(vi.mocked(enableCompileCache)).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({ createRequire: expect.any(Function) }),
+      expect.objectContaining({
+        createRequire: expect.any(Function) as unknown,
+      }),
       directory,
     )
   })

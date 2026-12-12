@@ -59,7 +59,7 @@ export default defineConfig(
         include: ['adapters/**', 'cli/**', 'core/**'],
         provider: 'v8',
       },
-      exclude: [...configDefaults.exclude, 'test/fixtures/**', 'docs/demo/**'],
+      exclude: [...configDefaults.exclude, 'test/fixtures/**'],
       css: { include: [/\.css\?raw$/u] },
       testTimeout: 20_000,
     },

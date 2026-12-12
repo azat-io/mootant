@@ -61,7 +61,7 @@ let directory = ''
 /**
  * Environment of the fake process.
  */
-let env: Record<string, undefined | string> = {}
+let environment: Record<string, undefined | string> = {}
 
 /**
  * Out files made so far in the current test.
@@ -111,12 +111,12 @@ function createWorker(
       stderr: { write: () => {} },
       getBuiltinModule: () => {},
       umask: () => 0o022,
+      env: environment,
       exit: () => {},
       cwd: () => '/',
       on: () => {},
       execArgv: [],
       stdout: {},
-      env,
     },
     calls: {
       asyncTransformer: new AsyncLocalStorage(),
@@ -202,9 +202,9 @@ function createRunnerClass(script: RunnerScript): UnitWorker['TestRunner'] {
       ...parameters: Parameters<JestTestRunner['runTests']>
     ): Promise<void> {
       log.runs.push(parameters)
-      env['JEST_WORKER_ID'] = '1'
+      environment['JEST_WORKER_ID'] = '1'
       await Promise.resolve()
-      log.ids.push(env['JEST_WORKER_ID'])
+      log.ids.push(environment['JEST_WORKER_ID'])
       await script({
         emit: (event: string, payload: unknown) => {
           this.listeners.get(event)!([{}, payload as never])
@@ -317,7 +317,7 @@ describe('runUnit', () => {
     )
     log = { contexts: [], globals: [], runs: [], ids: [] }
     units = 0
-    env = {}
+    environment = {}
   })
 
   afterEach(async () => {
@@ -354,7 +354,7 @@ describe('runUnit', () => {
     await runUnit(createUnit(), createWorker(givesNoTests))
 
     expect(log.ids).toStrictEqual(['3'])
-    expect(env['JEST_WORKER_ID']).toBe('3')
+    expect(environment['JEST_WORKER_ID']).toBe('3')
   })
 
   it('keeps the wrapped configuration per plan', async () => {

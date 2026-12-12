@@ -66,10 +66,10 @@ export function renderSkippedSummary(index: ReportIndex): string {
       category,
       reasons,
     }))
-    .sort((first, second) => second.count - first.count)
+    .toSorted((first, second) => second.count - first.count)
     .map(({ category, reasons, count }) => {
       let common = [...reasons]
-        .sort((first, second) => second[1] - first[1])
+        .toSorted((first, second) => second[1] - first[1])
         .slice(0, MAX_REASONS)
         .map(([key, reasonCount]) => {
           maxReasonCount = Math.max(maxReasonCount, reasonCount)

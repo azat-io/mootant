@@ -139,15 +139,17 @@ describe('inspectMocha', { timeout: 60_000 }, () => {
       })
 
       expect(record).toStrictEqual({
+        child: {
+          args: expect.arrayContaining([
+            expect.stringMatching(/print\.cjs$/u),
+          ]) as unknown,
+          env: {},
+        },
         options: expect.objectContaining({
           require: ['./print.cjs'],
           file: ['setup.js'],
           'expose-gc': true,
-        }),
-        child: {
-          args: expect.arrayContaining([expect.stringMatching(/print\.cjs$/u)]),
-          env: {},
-        },
+        }) as unknown,
         files: [path.join(root, 'test/a.test.js')],
         setup: [path.join(root, 'setup.js')],
         node: ['--expose-gc'],
@@ -183,7 +185,7 @@ describe('inspectMocha', { timeout: 60_000 }, () => {
       ],
     ])(
       'reads the rc file after the module that %s loads, as bin/mocha.js runs after it',
-      async (_, fields, env) => {
+      async (_, fields, environment) => {
         let { context, root } = await createProject(major, {
           '.mocharc.cjs':
             "module.exports = { spec: process.env.SUITE ?? 'test' }\n",
@@ -193,9 +195,9 @@ describe('inspectMocha', { timeout: 60_000 }, () => {
 
         await expect(
           inspectMocha({
+            env: { ...process.env, ...environment },
             command: createCommand([], fields),
             mocha: await resolveMocha(root),
-            env: { ...process.env, ...env },
             preload: preload.path,
             groups: new Set(),
             context,

@@ -60,7 +60,8 @@ existing mutators miss.
 4. **Make Changes**
    - Follow existing code style
    - Add/update tests as needed
-   - Update documentation if required
+   - Update the documentation in
+     [mootantjs/website](https://github.com/mootantjs/website) if required
 
 5. **Run Tests & Checks**
 
@@ -183,6 +184,9 @@ For local CLI testing, build first, then run `node bin/mootant.js`.
 4. Add `test/core/mutators/<name>.test.ts`.
 5. If the mutator changes the mutants of the acceptance fixture, update the
    fixture (see below).
+6. Add a row for the mutator to `skills/mootant/references/mutators.md`.
+7. After the release, add its page `content/mutators/<id>.md` to
+   [mootantjs/website](https://github.com/mootantjs/website).
 
 ## Testing Guidelines
 

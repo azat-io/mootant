@@ -1,6 +1,6 @@
 import type { ShownChange } from '../../../types/html/shown-change'
 
-import { getChangedRange } from '../../../docs/utils/get-changed-range'
+import { getChangedRange } from './get-changed-range'
 import { escapeHtml } from './escape-html'
 import { html } from './html'
 

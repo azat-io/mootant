@@ -24,6 +24,7 @@ describe('encodeStray', () => {
     let stray = encodeStray(error, 'Unhandled Rejection', 3)
     let decoded = decode(stray.error) as Record<string, unknown>
 
+    // eslint-disable-next-line unicorn/prefer-structured-clone -- The round trip checks that the stray survives JSON.
     expect(JSON.parse(JSON.stringify(stray))).toStrictEqual(stray)
     expect(stray).toMatchObject({ type: 'Unhandled Rejection', id: 3 })
     expect(decoded).toMatchObject({ message: 'boom', big: 10n })

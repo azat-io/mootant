@@ -7,11 +7,10 @@ let config = await eslintConfig({
   perfectionist: true,
   typescript: true,
   vitest: true,
-  astro: true,
   node: true,
 })
 
 export default [
-  globalIgnores(['test/fixtures/', 'docs/demo/'], 'mootant/fixtures'),
+  globalIgnores(['test/fixtures/'], 'mootant/fixtures'),
   ...config,
 ] satisfies Linter.Config[]

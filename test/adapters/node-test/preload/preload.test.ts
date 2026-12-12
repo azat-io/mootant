@@ -135,7 +135,7 @@ describe('preload', () => {
 
     expect(process.env['MOOTANT_UNIT']).toBeUndefined()
     expect(vi.mocked(enableCompileCache)).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({ register: expect.any(Function) }),
+      expect.objectContaining({ register: expect.any(Function) as unknown }),
       path.join(directory, 'work'),
     )
     expect(

@@ -291,7 +291,7 @@ describe('preload', () => {
 
     expect(process.env['MOOTANT_UNIT']).toBeUndefined()
     expect(vi.mocked(enableCompileCache)).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({ register: expect.any(Function) }),
+      expect.objectContaining({ register: expect.any(Function) as unknown }),
       unit.directory,
     )
     expect(vi.mocked(installModuleHooks).mock.calls[0]![1].data).toStrictEqual({

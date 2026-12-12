@@ -231,7 +231,7 @@ describe('findMochaCommand', () => {
     ['A=1 npm run mid', { A: '1', B: '2' }],
   ])(
     'gives Mocha the variables of %s, which runs the script that calls it',
-    async (test, env) => {
+    async (test, environment) => {
       await writeScripts({
         mid: 'cross-env B=2 pnpm unit',
         unit: 'mocha --recursive',
@@ -242,10 +242,10 @@ describe('findMochaCommand', () => {
         findMochaCommand(root, undefined, 'sh'),
       ).resolves.toStrictEqual({
         args: ['--recursive'],
+        env: environment,
         diagnostics: [],
         binary: 'mocha',
         nodeFlags: [],
-        env,
       })
     },
   )
@@ -277,7 +277,7 @@ describe('findMochaCommand', () => {
     ],
   ])(
     'hands a script the variables of the command that runs it as the shell hands them to its child, whose own variables read them: %j',
-    async (scripts, env) => {
+    async (scripts, environment) => {
       for (let name of ['A', 'B', 'X']) {
         vi.stubEnv(name, undefined)
       }
@@ -286,11 +286,11 @@ describe('findMochaCommand', () => {
       await expect(
         findMochaCommand(root, undefined, 'sh'),
       ).resolves.toStrictEqual({
+        env: environment,
         diagnostics: [],
         binary: 'mocha',
         nodeFlags: [],
         args: [],
-        env,
       })
     },
   )

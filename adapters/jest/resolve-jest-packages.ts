@@ -49,7 +49,7 @@ export async function resolveJestPackages(root: string): Promise<JestPackages> {
       if ((error as NodeJS.ErrnoException).code !== 'MODULE_NOT_FOUND') {
         throw error
       }
-      throw new Error(`Jest is not installed in ${root}.`)
+      throw new Error(`Jest is not installed in ${root}.`, { cause: error })
     }
   }
   let jest = locate('jest', root)

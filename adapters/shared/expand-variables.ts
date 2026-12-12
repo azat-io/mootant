@@ -43,7 +43,7 @@ export function expandVariables(assignments: readonly Assignment[]): {
   diagnostics: Diagnostic[]
 } {
   let diagnostics: Diagnostic[] = []
-  let env: Record<string, string> = {}
+  let environment: Record<string, string> = {}
   let exported: Record<string, string> = {}
   let temporary: Record<string, string> = {}
   let given: Record<string, string> = {}
@@ -116,9 +116,9 @@ export function expandVariables(assignments: readonly Assignment[]): {
         temporary[name] = value
       }
     }
-    env[name] = value
+    environment[name] = value
   }
-  return { diagnostics, env }
+  return { env: environment, diagnostics }
 }
 
 /**

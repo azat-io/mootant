@@ -96,7 +96,7 @@ export async function startMochaSession(
   let command = await findMochaCommand(root, options.command, shell.name)
   let mocha = await resolveMocha(root)
   let runtime = await readNodeRuntime(process.execPath, context.workDirectory)
-  let env = Object.fromEntries(
+  let environment = Object.fromEntries(
     Object.entries({
       ...process.env,
       ...command.env,
@@ -118,26 +118,26 @@ export async function startMochaSession(
   context.signal?.addEventListener('abort', stopGroups, { once: true })
   let preload = getPreloadPath()
   let inspect = await inspectMocha({
+    env: environment,
     context,
     command,
     preload,
     groups,
     mocha,
-    env,
   })
-  env = Object.fromEntries(
-    Object.entries({ ...env, ...inspect.child?.env }).filter(
+  environment = Object.fromEntries(
+    Object.entries({ ...environment, ...inspect.child?.env }).filter(
       (entry): entry is [string, string] =>
         typeof entry[1] === 'string' && !entry[0].startsWith('MOOTANT_'),
     ),
   )
   let warnings = checkMochaSupport(inspect.options)
   let own = inspect.child === null ? command.nodeFlags : []
-  env = {
+  environment = {
     ...readEnvironmentFileOptions(root, [...own, ...inspect.node]),
-    ...env,
+    ...environment,
   }
-  let nodeOptions = readNodeOptions(env['NODE_OPTIONS'] ?? '')
+  let nodeOptions = readNodeOptions(environment['NODE_OPTIONS'] ?? '')
   let flags = [...nodeOptions, ...own, ...inspect.node]
   let loaders = [
     ...listFlagValues(flags, LOADER_FLAGS),
@@ -164,10 +164,10 @@ export async function startMochaSession(
     timeouts: inspect.timeouts,
     mocha: mocha.directory,
     node: inspect.node,
+    env: environment,
     nodeFlags: own,
     reporter,
     preload,
-    env,
   })
   let workers = Math.max(1, context.concurrency ?? availableParallelism() - 1)
   let pipe = process.platform !== 'win32'
@@ -207,10 +207,10 @@ export async function startMochaSession(
           shellFiles: shell.files,
           mocha: mocha.version,
           args: command.args,
+          env: environment,
           tsx: handle.tsx,
           inspect,
           root,
-          env,
         }),
       ),
     listTestFiles: () =>

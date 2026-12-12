@@ -692,13 +692,13 @@ describe('vitestAdapter', () => {
       return {
         seen: records
           .map(record => {
-            let env = record.env.filter(([name, value]) => {
+            let environment = record.env.filter(([name, value]) => {
               if (name === 'VITEST_POOL_ID') {
                 slots.add(value)
               }
               return name !== 'VITEST_POOL_ID' && name !== 'VITEST_WORKER_ID'
             })
-            return JSON.stringify({ ...record, env })
+            return JSON.stringify({ ...record, env: environment })
           })
           .toSorted(),
         environments: (

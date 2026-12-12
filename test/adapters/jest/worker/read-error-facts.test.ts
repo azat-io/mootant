@@ -66,9 +66,11 @@ describe('readErrorFacts', () => {
     /**
      * Error class of a project, on the `Error` of a dead realm.
      */
-    class Late extends DeadError {}
+    class LateError extends DeadError {
+      public override name = 'LateError'
+    }
 
-    expect(readErrorFacts(new Late('boom'), realms)).toStrictEqual({
+    expect(readErrorFacts(new LateError('boom'), realms)).toStrictEqual({
       message: 'boom',
       realm: 'stale',
     })

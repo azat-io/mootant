@@ -1119,9 +1119,9 @@ export default class Runner extends TestRunner {
    * be tracked.
    */
   private trackMeta(): void {
-    let keys = Object.keys(this.scripted).filter(
-      key => key.startsWith('import.meta.') && !this.scripted[key],
-    )
+    let keys = Object.entries(this.scripted)
+      .filter(([key, scripted]) => key.startsWith('import.meta.') && !scripted)
+      .map(([key]) => key)
     if (keys.length === 0) {
       return
     }

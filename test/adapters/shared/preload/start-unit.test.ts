@@ -131,7 +131,7 @@ describe('startUnit', () => {
       vi.mocked(installMutantRuntime).mock.results[0]!.value,
     )
     expect(vi.mocked(enableCompileCache)).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({ register: expect.any(Function) }),
+      expect.objectContaining({ register: expect.any(Function) as unknown }),
       unit.directory,
     )
     expect(order).toStrictEqual(order.toSorted((left, right) => left - right))

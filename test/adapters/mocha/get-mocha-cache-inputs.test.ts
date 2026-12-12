@@ -82,7 +82,7 @@ describe('getMochaCacheInputs', () => {
   it("lists the rc files, the files the flags name, the paths a --require may take, the Node configuration file and Babel's files up from the root, and the settings with the root replaced", () => {
     let root = path.resolve('/p/app')
     let config = path.join(root, 'rc', '.mocharc.cjs')
-    let env = {
+    let environment = {
       MOCHA_OPTIONS: `--config ${path.join(root, '.mocharc.yml')}`,
       NODE_OPTIONS: `--import ${path.join(root, 'hooks.mjs')}`,
       MOCHA_COLORS: '1',
@@ -113,7 +113,7 @@ describe('getMochaCacheInputs', () => {
       node: ['--enable-source-maps'],
       config,
     })
-    let hashes = hashEnvironment(env)
+    let hashes = hashEnvironment(environment)
     let above = [root, path.dirname(root), path.dirname(path.dirname(root))]
 
     expect(
@@ -127,13 +127,13 @@ describe('getMochaCacheInputs', () => {
         nodeFlags: ['--no-warnings', '--enable-source-maps'],
         set: { TEST_ROOT: path.join(root, 'fixtures') },
         version: 'v26.14.0',
+        env: environment,
         mocha: '11.8.0',
         shellFiles: [],
         babel: true,
         tsx: false,
         inspect,
         root,
-        env,
       }),
     ).toStrictEqual({
       settings: {
@@ -316,8 +316,8 @@ describe('getMochaCacheInputs', () => {
   })
 
   it("puts the variables the rc file set or removed for bin/mocha.js's child into the settings, sorted by name, each with the hash of its value in the units or null when removed", () => {
-    let env = { SUITE: 'spawned', A: '1' }
-    let hashes = hashEnvironment(env)
+    let environment = { SUITE: 'spawned', A: '1' }
+    let hashes = hashEnvironment(environment)
 
     expect(
       getMochaCacheInputs({
@@ -325,7 +325,7 @@ describe('getMochaCacheInputs', () => {
         inspect: createInspect({
           child: { env: { SUITE: 'spawned', GONE: null }, args: [] },
         }),
-        env,
+        env: environment,
       }).settings,
     ).toMatchObject({
       childEnv: [
@@ -336,13 +336,14 @@ describe('getMochaCacheInputs', () => {
   })
 
   it('keeps NODE_ICU_DATA, NODE_PATH and NODE_PRESERVE_SYMLINKS among the variables, as Node reads them before any module', () => {
-    let env = {
+    let environment = {
       NODE_PRESERVE_SYMLINKS: '1',
       NODE_ICU_DATA: '/p/icu',
       NODE_PATH: '/p/lib',
     }
-    let hashes = hashEnvironment(env)
-    let settings = getMochaCacheInputs({ ...createInput(), env }).settings as {
+    let hashes = hashEnvironment(environment)
+    let settings = getMochaCacheInputs({ ...createInput(), env: environment })
+      .settings as {
       variables: [string, string][]
     }
 

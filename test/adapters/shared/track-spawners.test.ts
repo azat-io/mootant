@@ -348,7 +348,7 @@ describe('trackSpawners', () => {
     let outputs = [
       { MOOTANT_OWN: '/plan/babel.json', MOOTANT_SEEN: 'inherited' },
       { MOOTANT_SEEN: 'inherited' },
-    ].map(env =>
+    ].map(environment =>
       String(
         childProcess.execFileSync(
           process.execPath,
@@ -356,7 +356,9 @@ describe('trackSpawners', () => {
             '-e',
             'process.stdout.write((process.env.MOOTANT_OWN ?? "none") + " " + process.env.MOOTANT_SEEN)',
           ],
-          Object.create({ env }) as childProcess.ExecFileSyncOptions,
+          Object.create({
+            env: environment,
+          }) as childProcess.ExecFileSyncOptions,
         ),
       ),
     )
@@ -375,10 +377,10 @@ describe('trackSpawners', () => {
     /**
      * Makes options whose working directory is a getter that counts its reads.
      *
-     * @param env - Variables of the child, when it gets its own.
+     * @param environment - Variables of the child, when it gets its own.
      * @returns The options.
      */
-    function count(env?: NodeJS.ProcessEnv): {
+    function count(environment?: NodeJS.ProcessEnv): {
       env?: NodeJS.ProcessEnv
       cwd: string
     } {
@@ -387,7 +389,7 @@ describe('trackSpawners', () => {
           reads += 1
           return process.cwd()
         },
-        ...(env && { env }),
+        ...(environment && { env: environment }),
       }
     }
     let counts: number[] = []
