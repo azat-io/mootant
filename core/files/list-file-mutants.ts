@@ -107,8 +107,9 @@ export async function listFileMutants(
     : [],
   )
   let compilers: TemplateCompilers = {
-    svelte: frameworks.has('svelte') ? await loadSvelteCompiler() : null,
-    vue: frameworks.has('vue') ? await loadVueCompiler() : null,
+    svelte:
+      frameworks.has('svelte') ? await loadSvelteCompiler(options.root) : null,
+    vue: frameworks.has('vue') ? await loadVueCompiler(options.root) : null,
   }
   for (let [framework, name, pack] of [
     ['svelte', 'Svelte', 'the svelte package, version 5 or later,'],

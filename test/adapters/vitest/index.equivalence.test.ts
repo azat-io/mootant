@@ -634,7 +634,9 @@ describe('vitestAdapter', () => {
       let { createForksPool: create } = await vi.importActual<typeof ForksPool>(
         '../../../adapters/vitest/create-forks-pool',
       )
-      vi.mocked(createForksPool).mockImplementationOnce((Worker, ...rest) => {
+      vi.mocked(createForksPool).mockImplementationOnce((vitest, ...rest) => {
+        let { ForksPoolWorker: Worker } = vitest
+
         /**
          * Forks worker that notes whether it started a process.
          */
@@ -664,7 +666,7 @@ describe('vitestAdapter', () => {
             return super.start()
           }
         }
-        return create(NotedWorker, ...rest)
+        return create({ ...vitest, ForksPoolWorker: NotedWorker }, ...rest)
       })
       vi.mocked(readPreforkSwitch).mockReturnValueOnce(spares)
       await rm(journal, { recursive: true, force: true })

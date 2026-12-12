@@ -6,6 +6,7 @@ import path from 'node:path'
 import { listPackageFiles } from '../files/list-package-files'
 import { readPackageType } from '../files/read-package-type'
 import { importConfig } from './import-config'
+import { importJiti } from './import-jiti'
 
 /**
  * Loads a TypeScript configuration file and returns its default export: the
@@ -40,7 +41,7 @@ export async function loadTypescriptConfig(file: string): Promise<unknown> {
   }
   let jiti: { createJiti?: typeof createJiti } = {}
   try {
-    jiti = await import('jiti')
+    jiti = await importJiti(path.dirname(real))
   } catch {}
   if (jiti.createJiti) {
     let module = await jiti

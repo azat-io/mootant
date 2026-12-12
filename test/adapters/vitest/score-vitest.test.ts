@@ -54,6 +54,7 @@ describe('scoreVitest', () => {
     async ({ version, score }) => {
       vi.mocked(detectVitest).mockResolvedValue({
         available: false,
+        modules: null,
         node: null,
         version,
       })

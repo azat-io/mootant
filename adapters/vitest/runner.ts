@@ -8,10 +8,8 @@ import type {
 } from 'vitest'
 
 import { writeFileSync, closeSync, openSync, rmSync } from 'node:fs'
-import { builtinEnvironments } from 'vitest/runtime'
 import { createHash } from 'node:crypto'
 import * as moduleApi from 'node:module'
-import { TestRunner } from 'vitest'
 import path from 'node:path'
 
 import type {
@@ -42,6 +40,7 @@ import { getHookBudget } from './worker/get-hook-budget'
 import { VALUE_PREFIXES } from './worker/value-prefixes'
 import { readTryFacts } from './worker/read-try-facts'
 import { captureClock } from '../shared/capture-clock'
+import { importVitest } from './worker/import-vitest'
 import { trackInputs } from '../shared/track-inputs'
 import { getFileHash } from './worker/get-file-hash'
 import { waitForTurn } from './worker/wait-for-turn'
@@ -193,6 +192,12 @@ let clock = captureClock()
  * `Date`.
  */
 let readDate = Date.now.bind(Date)
+
+/**
+ * Parts of the project's Vitest the runner extends and reads, from the files
+ * the main process found from the project root (`importVitest`).
+ */
+let { builtinEnvironments, TestRunner } = await importVitest()
 
 /**
  * Vitest runner of mootant's workers. In a dry run it runs every test once, or
@@ -643,14 +648,22 @@ export default class Runner extends TestRunner {
       if (options.mode === 'dry') {
         let { hookTimeout } = this.config
         for (let test of listTests(file)) {
-          this.hookBudgets.set(test.id, getHookBudget(test, hookTimeout))
+          this.hookBudgets.set(
+            test.id,
+            getHookBudget(test, hookTimeout, TestRunner.getSuiteHooks),
+          )
         }
         this.outsideBudget =
-          options.timeouts!.file + getHookBudget(file, hookTimeout)
+          options.timeouts!.file +
+          getHookBudget(file, hookTimeout, TestRunner.getSuiteHooks)
         this.beat(this.outsideBudget, null)
       }
       this.concurrent = orderTests(file, this.sequential) || this.concurrent
-      installTryHook(file, (test, runTest) => this.aroundTry(test, runTest))
+      installTryHook(
+        file,
+        (test, runTest) => this.aroundTry(test, runTest),
+        TestRunner.getSuiteHooks,
+      )
       if (file.result?.state === 'fail') {
         this.loadError ??= getErrorMessage(file.result.errors?.[0])
       }

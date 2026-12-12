@@ -14,6 +14,10 @@ vi.mock(import('../../adapters/node-test/score-node-test'))
 describe('getBuiltInAdapters', () => {
   it('detects a supported Vitest from the root', async () => {
     vi.mocked(detectVitest).mockResolvedValue({
+      modules: {
+        runtime: '/repo/node_modules/vitest/dist/runtime.js',
+        vitest: '/repo/node_modules/vitest/dist/index.js',
+      },
       node: '/repo/node_modules/vitest/dist/node.js',
       version: '5.0.4',
       available: true,
@@ -28,6 +32,7 @@ describe('getBuiltInAdapters', () => {
   it('does not detect a project without Vitest', async () => {
     vi.mocked(detectVitest).mockResolvedValue({
       available: false,
+      modules: null,
       version: null,
       node: null,
     })
@@ -41,6 +46,7 @@ describe('getBuiltInAdapters', () => {
     vi.mocked(detectVitest).mockResolvedValue({
       available: false,
       version: '4.1.0',
+      modules: null,
       node: null,
     })
 

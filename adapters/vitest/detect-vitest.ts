@@ -1,11 +1,21 @@
-import { createRequire } from 'node:module'
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
+
+import type { VitestModules } from './types/vitest-modules'
+
+import { locatePackage } from '../../core/files/locate-package'
+import { resolveExport } from '../../core/files/resolve-export'
 
 /**
  * Vitest found in a project.
  */
 interface VitestDetection {
+  /**
+   * Files of `vitest` and `vitest/runtime` that mootant's runner imports in
+   * Vitest's workers, or null when Vitest is missing or unsupported.
+   */
+  modules: VitestModules | null
+
   /**
    * Version of Vitest, or null when it is not installed.
    */
@@ -25,25 +35,34 @@ interface VitestDetection {
 
 /**
  * Finds the Vitest a project would run: the copy resolved from the project
- * root, never the one next to mootant.
+ * root, never the one next to mootant, with the files a plain import of each of
+ * its entries loads.
  *
  * @param root - Project root.
- * @returns Version and entry of Vitest, and whether mootant supports it (major
- *   version 5).
+ * @returns Version and entries of Vitest, and whether mootant supports it
+ *   (major version 5).
+ * @throws {Error} When Vitest 5 lacks one of the entries mootant imports.
  */
 export async function detectVitest(root: string): Promise<VitestDetection> {
-  let require = createRequire(path.join(root, 'package.json'))
-  let manifest: string
-  try {
-    manifest = require.resolve('vitest/package.json')
-  } catch {
-    return { available: false, version: null, node: null }
+  let directory = locatePackage('vitest', root)
+  if (directory === null) {
+    return { available: false, modules: null, version: null, node: null }
   }
-  let { version } = JSON.parse(await readFile(manifest, 'utf8')) as {
+  let { version } = JSON.parse(
+    await readFile(path.join(directory, 'package.json'), 'utf8'),
+  ) as {
     version: string
   }
   if (version.split('.', 1)[0] !== '5') {
-    return { available: false, node: null, version }
+    return { available: false, modules: null, node: null, version }
   }
-  return { node: require.resolve('vitest/node'), available: true, version }
+  return {
+    modules: {
+      runtime: resolveExport(directory, './runtime'),
+      vitest: resolveExport(directory, '.'),
+    },
+    node: resolveExport(directory, './node'),
+    available: true,
+    version,
+  }
 }

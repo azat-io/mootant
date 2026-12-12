@@ -19,6 +19,14 @@ vi.mock(import('../../../adapters/shared/get-spare-limit'), () => ({
 }))
 
 /**
+ * Files of the fake Vitest that the runner imports.
+ */
+const MODULES = {
+  runtime: '/vitest/dist/runtime.js',
+  vitest: '/vitest/dist/index.js',
+}
+
+/**
  * Forks worker of a fake Vitest.
  */
 interface FakeWorker {
@@ -238,9 +246,13 @@ describe('createForksPool', () => {
     vi.mocked(getSpareLimit).mockClear()
   })
 
-  it('passes everything through to the forks worker', async () => {
+  it('passes everything through to the forks worker, with the files of Vitest in its environment', async () => {
     let { workers, Worker } = createWorkerClass()
-    let pool = createForksPool(Worker, new Map(), true)
+    let pool = createForksPool(
+      { ForksPoolWorker: Worker, modules: MODULES },
+      new Map(),
+      true,
+    )
     let worker = await startTask(pool)
     let onMessage = vi.fn<(...values: unknown[]) => void>()
     worker.on('message', onMessage)
@@ -250,7 +262,11 @@ describe('createForksPool', () => {
 
     expect(pool.name).toBe('mootant-forks')
     expect(workers).toHaveLength(1)
-    expect(workers[0]!.options).toStrictEqual(createOptions())
+    expect(workers[0]!.options).toStrictEqual(
+      createOptions({
+        env: { MOOTANT_VITEST: JSON.stringify(MODULES), A: '1' },
+      }),
+    )
     expect(worker).toMatchObject({ cacheFs: true, name: 'forks' })
     expect(worker.deserialize('data')).toBe('data')
     expect(workers[0]!.sent).toStrictEqual([{ type: 'stop' }])
@@ -260,7 +276,13 @@ describe('createForksPool', () => {
 
   it('answers a pending stop when the process exits', async () => {
     let { workers, Worker } = createWorkerClass()
-    let worker = await startTask(createForksPool(Worker, new Map(), true))
+    let worker = await startTask(
+      createForksPool(
+        { ForksPoolWorker: Worker, modules: MODULES },
+        new Map(),
+        true,
+      ),
+    )
     let onMessage = vi.fn<(...values: unknown[]) => void>()
     let other = vi.fn<(...values: unknown[]) => void>()
     worker.on('message', onMessage)
@@ -280,7 +302,13 @@ describe('createForksPool', () => {
 
   it('leaves an exit without a stop to Vitest', async () => {
     let { workers, Worker } = createWorkerClass()
-    let worker = await startTask(createForksPool(Worker, new Map(), true))
+    let worker = await startTask(
+      createForksPool(
+        { ForksPoolWorker: Worker, modules: MODULES },
+        new Map(),
+        true,
+      ),
+    )
     let onMessage = vi.fn<(...values: unknown[]) => void>()
     let onExit = vi.fn<(...values: unknown[]) => void>()
     worker.on('message', onMessage)
@@ -297,7 +325,13 @@ describe('createForksPool', () => {
     let { Worker } = createWorkerClass()
     let spawns = new Map<number, number>()
     try {
-      await startTask(createForksPool(Worker, spawns, true))
+      await startTask(
+        createForksPool(
+          { ForksPoolWorker: Worker, modules: MODULES },
+          spawns,
+          true,
+        ),
+      )
     } finally {
       vi.useRealTimers()
     }
@@ -315,7 +349,11 @@ describe('createForksPool', () => {
       await previous
       let { workers, Worker } = createWorkerClass({ fork })
       let spawns = new Map<number, number>()
-      let pool = createForksPool(Worker, spawns, true)
+      let pool = createForksPool(
+        { ForksPoolWorker: Worker, modules: MODULES },
+        spawns,
+        true,
+      )
       pool.prepare(createSpecifications(3))
       await startTask(pool)
 
@@ -327,7 +365,11 @@ describe('createForksPool', () => {
   it('keeps spares for the tasks of a run and hands them over started once', async () => {
     let { workers, Worker } = createWorkerClass()
     let spawns = new Map<number, number>()
-    let pool = createForksPool(Worker, spawns, true)
+    let pool = createForksPool(
+      { ForksPoolWorker: Worker, modules: MODULES },
+      spawns,
+      true,
+    )
     pool.prepare([
       ...createSpecifications(4),
       { pool: 'typescript', project } as never,
@@ -358,7 +400,11 @@ describe('createForksPool', () => {
 
   it('serves only tasks of the same key, keeps the spares of all keys within the limit, and drops spares that ended', async () => {
     let { workers, Worker } = createWorkerClass()
-    let pool = createForksPool(Worker, new Map(), true)
+    let pool = createForksPool(
+      { ForksPoolWorker: Worker, modules: MODULES },
+      new Map(),
+      true,
+    )
     pool.prepare(createSpecifications(6))
     await startTask(pool)
     let other = await startTask(pool, createOptions({ env: { A: '2' } }))
@@ -377,6 +423,16 @@ describe('createForksPool', () => {
 
     expect(workers[4]!.starts).toBe(1)
     expect(workers).toHaveLength(7)
+    expect(
+      workers.map(
+        worker => (worker.options as { env: Record<string, string> }).env,
+      ),
+    ).toStrictEqual(
+      [1, 1, 1, 2, 1, 1, 1].map(value => ({
+        MOOTANT_VITEST: JSON.stringify(MODULES),
+        A: String(value),
+      })),
+    )
     expect(
       workers
         .filter(worker => worker.sent.length > 0)
@@ -404,7 +460,11 @@ describe('createForksPool', () => {
     ).reduce(async (previous, [prefork, specifications, options]) => {
       await previous
       let { workers, Worker } = createWorkerClass()
-      let pool = createForksPool(Worker, new Map(), prefork)
+      let pool = createForksPool(
+        { ForksPoolWorker: Worker, modules: MODULES },
+        new Map(),
+        prefork,
+      )
       pool.prepare(specifications)
       await startTask(pool, options)
       await startTask(pool, options)
@@ -415,7 +475,11 @@ describe('createForksPool', () => {
 
   it('stops a spare whose process fails, and starts no more spares for the run when one cannot start', async () => {
     let { workers, Worker } = createWorkerClass()
-    let pool = createForksPool(Worker, new Map(), true)
+    let pool = createForksPool(
+      { ForksPoolWorker: Worker, modules: MODULES },
+      new Map(),
+      true,
+    )
     pool.prepare(createSpecifications(9))
     await startTask(pool)
     workers[1]!.errors.emit('error', new Error('broken'))
@@ -426,7 +490,11 @@ describe('createForksPool', () => {
     let failing = createWorkerClass({
       fork: worker => (hidden ? {} : worker.child),
     })
-    pool = createForksPool(failing.Worker, new Map(), true)
+    pool = createForksPool(
+      { ForksPoolWorker: failing.Worker, modules: MODULES },
+      new Map(),
+      true,
+    )
     pool.prepare(createSpecifications(9))
     await pool.createPoolWorker(createOptions()).start()
     hidden = true
@@ -456,7 +524,11 @@ describe('createForksPool', () => {
       }
       return create(options)
     }
-    let pool = createForksPool(Throwing as never, new Map(), true)
+    let pool = createForksPool(
+      { ForksPoolWorker: Throwing as never, modules: MODULES },
+      new Map(),
+      true,
+    )
     pool.prepare(createSpecifications(9))
     await startTask(pool)
     await startTask(pool)
@@ -471,7 +543,11 @@ describe('createForksPool', () => {
           Promise.reject(new Error('cannot start'))
         : Promise.resolve(),
     })
-    let pool = createForksPool(Worker, new Map(), true)
+    let pool = createForksPool(
+      { ForksPoolWorker: Worker, modules: MODULES },
+      new Map(),
+      true,
+    )
     pool.prepare(createSpecifications(3))
     await startTask(pool)
     let next = await startTask(pool)
@@ -484,7 +560,11 @@ describe('createForksPool', () => {
   it('waits for the spares it drains to stop', async () => {
     let release: (() => void) | undefined
     let { workers, Worker } = createWorkerClass()
-    let pool = createForksPool(Worker, new Map(), true)
+    let pool = createForksPool(
+      { ForksPoolWorker: Worker, modules: MODULES },
+      new Map(),
+      true,
+    )
     pool.prepare(createSpecifications(3))
     await startTask(pool)
     workers[1]!.stop.mockImplementationOnce(
@@ -576,7 +656,11 @@ describe('createForksPool', () => {
 
   it('drains the spares left, stopping those that run', async () => {
     let { workers, Worker } = createWorkerClass()
-    let pool = createForksPool(Worker, new Map(), true)
+    let pool = createForksPool(
+      { ForksPoolWorker: Worker, modules: MODULES },
+      new Map(),
+      true,
+    )
     pool.prepare(createSpecifications(9))
     await startTask(pool)
     workers[2]!.child!.signalCode = 'SIGKILL'
@@ -591,7 +675,11 @@ describe('createForksPool', () => {
 
   it('answers a pending stop of a spare a task took', async () => {
     let { workers, Worker } = createWorkerClass()
-    let pool = createForksPool(Worker, new Map(), true)
+    let pool = createForksPool(
+      { ForksPoolWorker: Worker, modules: MODULES },
+      new Map(),
+      true,
+    )
     pool.prepare(createSpecifications(3))
     await startTask(pool)
     let taken = await startTask(pool)
@@ -610,7 +698,11 @@ describe('createForksPool', () => {
 
   it('stops a running process of its workers by id, and tells when it cannot know them', async () => {
     let { workers, Worker } = createWorkerClass()
-    let pool = createForksPool(Worker, new Map(), false)
+    let pool = createForksPool(
+      { ForksPoolWorker: Worker, modules: MODULES },
+      new Map(),
+      false,
+    )
 
     expect(pool.stopWorker(101)).toBeNull()
 
@@ -624,7 +716,11 @@ describe('createForksPool', () => {
     expect(workers[0]!.child!.kill).toHaveBeenCalledExactlyOnceWith('SIGKILL')
 
     let hidden = createWorkerClass({ fork: () => ({}) })
-    pool = createForksPool(hidden.Worker, new Map(), false)
+    pool = createForksPool(
+      { ForksPoolWorker: hidden.Worker, modules: MODULES },
+      new Map(),
+      false,
+    )
     await startTask(pool)
 
     expect(pool.stopWorker(101)).toBeNull()
@@ -633,7 +729,11 @@ describe('createForksPool', () => {
 
   it('stops the processes of every worker and spare it started once the run is interrupted', async () => {
     let { workers, Worker } = createWorkerClass()
-    let pool = createForksPool(Worker, new Map(), true)
+    let pool = createForksPool(
+      { ForksPoolWorker: Worker, modules: MODULES },
+      new Map(),
+      true,
+    )
     pool.prepare(createSpecifications(4))
     await startTask(pool)
     await startTask(pool)
@@ -653,7 +753,11 @@ describe('createForksPool', () => {
 
   it('starts no worker once the run is interrupted, and has nothing to stop then', async () => {
     let { workers, Worker } = createWorkerClass()
-    let pool = createForksPool(Worker, new Map(), true)
+    let pool = createForksPool(
+      { ForksPoolWorker: Worker, modules: MODULES },
+      new Map(),
+      true,
+    )
     pool.interrupt()
     let worker = pool.createPoolWorker(createOptions())
     let onExit = vi.fn<(...values: unknown[]) => void>()
@@ -672,7 +776,11 @@ describe('createForksPool', () => {
 
   it('starts no spare once the run is interrupted before the spares of a task start', async () => {
     let { workers, Worker } = createWorkerClass()
-    let pool = createForksPool(Worker, new Map(), true)
+    let pool = createForksPool(
+      { ForksPoolWorker: Worker, modules: MODULES },
+      new Map(),
+      true,
+    )
     pool.prepare(createSpecifications(3))
     await pool.createPoolWorker(createOptions()).start()
     pool.interrupt()

@@ -10,6 +10,7 @@ import type {
   PoolWorkerOptions,
   MootantForksPool,
 } from './types/mootant-forks-pool'
+import type { VitestModules } from './types/vitest-modules'
 
 import { getSpareLimit } from '../shared/get-spare-limit'
 import { getSpareKey } from './get-spare-key'
@@ -85,6 +86,10 @@ interface Spare {
  * The pool notes when each task got its worker process, so the cost of a unit
  * can include the start of its process.
  *
+ * Every worker and spare gets the files of the project's Vitest that mootant's
+ * runner imports, in its environment variable `MOOTANT_VITEST`, which the
+ * runner removes before any test runs (`importVitest`).
+ *
  * Once the run is interrupted (`interrupt`), the pool stops the process of
  * every worker and spare it started that still runs, with `SIGKILL` through the
  * process itself, which cannot stand for another process before it ended, and
@@ -95,17 +100,20 @@ interface Spare {
  * worker the same way (`stopWorker`); a process id that is none of the pool's
  * running processes is left.
  *
- * @param Worker - Forks worker class of the project's Vitest.
+ * @param vitest - Forks worker class of the project's Vitest, and its files
+ *   that the runner imports.
  * @param spawns - Receives the epoch milliseconds at which a task got its
  *   worker process, by process id.
  * @param prefork - Whether the pool may keep spare workers.
  * @returns Pool to set as the projects' `poolRunner`.
  */
 export function createForksPool(
-  Worker: typeof ForksPoolWorker,
+  vitest: { ForksPoolWorker: typeof ForksPoolWorker; modules: VitestModules },
   spawns: Map<number, number>,
   prefork: boolean,
 ): MootantForksPool {
+  let { ForksPoolWorker: Worker } = vitest
+  let variable = JSON.stringify(vitest.modules)
   let left = new Map<TestProject, number>()
   let spares: Spare[] = []
   let exposed: boolean | null = null
@@ -236,7 +244,11 @@ export function createForksPool(
     return spare.worker
   }
   return {
-    createPoolWorker: options => {
+    createPoolWorker: task => {
+      let options = {
+        ...task,
+        env: { ...task.env, MOOTANT_VITEST: variable },
+      }
       let worker = new Worker(options)
       let key = prefork ? getSpareKey(options) : null
       let listeners = new Set<(message: WorkerResponse) => void>()

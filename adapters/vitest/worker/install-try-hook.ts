@@ -1,6 +1,9 @@
-import type { RunnerTestCase, RunnerTestFile, TestContext } from 'vitest'
-
-import { TestRunner } from 'vitest'
+import type {
+  RunnerTestCase,
+  RunnerTestFile,
+  TestContext,
+  TestRunner,
+} from 'vitest'
 
 /**
  * Key Vitest reads the timeout of an `aroundEach` hook from; 0 sets no timer.
@@ -20,13 +23,15 @@ const AROUND_TIMEOUT = Symbol.for('VITEST_AROUND_TIMEOUT')
  * @param file - Collected test file.
  * @param around - Wraps each try: gets its test and the function that runs the
  *   inner hooks and the test.
+ * @param getSuiteHooks - `getSuiteHooks` of the worker's `TestRunner`.
  */
 export function installTryHook(
   file: RunnerTestFile,
   around: (test: RunnerTestCase, runTest: () => Promise<void>) => Promise<void>,
+  getSuiteHooks: typeof TestRunner.getSuiteHooks,
 ): void {
-  let hooks = TestRunner.getSuiteHooks(file) as
-    ReturnType<typeof TestRunner.getSuiteHooks> | undefined
+  let hooks = getSuiteHooks(file) as
+    ReturnType<typeof getSuiteHooks> | undefined
   if (hooks === undefined) {
     return
   }

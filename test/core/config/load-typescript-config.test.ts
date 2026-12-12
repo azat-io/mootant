@@ -34,21 +34,23 @@ async function importWithJiti(
   jiti: 'version 1' | 'version 2' | 'missing',
 ): Promise<typeof loadTypescriptConfig> {
   vi.resetModules()
-  vi.doMock('jiti', () => {
-    if (jiti === 'missing') {
-      throw new Error('Cannot find package')
-    }
-    if (jiti === 'version 1') {
-      return { createJiti: undefined, default: vi.fn() }
-    }
-    return {
-      createJiti: () => ({
-        import: vi.fn((id: string) =>
-          Promise.resolve({ __esModule: true, default: id }),
-        ),
-      }),
-    }
-  })
+  vi.doMock(import('../../../core/config/import-jiti'), () => ({
+    importJiti: vi.fn(() => {
+      if (jiti === 'missing') {
+        return Promise.reject(new Error('Cannot find package'))
+      }
+      if (jiti === 'version 1') {
+        return Promise.resolve({})
+      }
+      return Promise.resolve({
+        createJiti: (() => ({
+          import: vi.fn((id: string) =>
+            Promise.resolve({ __esModule: true, default: id }),
+          ),
+        })) as never,
+      })
+    }),
+  }))
   let { loadTypescriptConfig: load } =
     await import('../../../core/config/load-typescript-config')
   return load
@@ -87,7 +89,7 @@ describe('loadTypescriptConfig', () => {
 
   afterEach(() => {
     vi.restoreAllMocks()
-    vi.doUnmock('jiti')
+    vi.doUnmock('../../../core/config/import-jiti')
     vi.doUnmock('../../../core/config/import-config')
     vi.resetModules()
   })
@@ -154,8 +156,12 @@ describe('loadTypescriptConfig', () => {
         typescript,
       )
       let load = await importWithJiti('version 2')
+      let { importJiti } = await import('../../../core/config/import-jiti')
 
       await expect(load(link)).resolves.toBe(await realpath(target))
+      expect(importJiti).toHaveBeenCalledExactlyOnceWith(
+        path.dirname(await realpath(target)),
+      )
     },
   )
 

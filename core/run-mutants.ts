@@ -572,8 +572,8 @@ async function execute(context: {
     runnable.files.map(file => getComponentFramework(file.file)),
   )
   let built = createSwitchedFiles(runnable.files, {
-    svelte: frameworks.has('svelte') ? await loadSvelteCompiler() : null,
-    vue: frameworks.has('vue') ? await loadVueCompiler() : null,
+    svelte: frameworks.has('svelte') ? await loadSvelteCompiler(root) : null,
+    vue: frameworks.has('vue') ? await loadVueCompiler(root) : null,
   })
   let displays = new Map(selected.files.map(file => [file.absolute, file.file]))
   let absolutes = new Map(

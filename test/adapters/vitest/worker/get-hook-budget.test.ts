@@ -1,7 +1,11 @@
-import type { RunnerTestSuite, RunnerTestCase, RunnerTestFile } from 'vitest'
+import type {
+  RunnerTestSuite,
+  RunnerTestCase,
+  RunnerTestFile,
+  TestRunner,
+} from 'vitest'
 
-import { afterEach, describe, expect, it, vi } from 'vitest'
-import { TestRunner } from 'vitest'
+import { describe, expect, it } from 'vitest'
 
 import { getHookBudget } from '../../../../adapters/vitest/worker/get-hook-budget'
 
@@ -11,23 +15,23 @@ import { getHookBudget } from '../../../../adapters/vitest/worker/get-hook-budge
 type Hooks = Partial<Record<string, object[]>>
 
 /**
- * Makes `TestRunner.getSuiteHooks` return the given hooks per suite.
+ * Creates a stand-in for `TestRunner.getSuiteHooks` that returns the given
+ * hooks per suite.
  *
  * @param hooks - Hook lists by suite.
+ * @returns Function that reads the hooks of a suite.
  */
-function mockHooks(hooks: Map<object, Hooks>): void {
-  vi.spyOn(TestRunner, 'getSuiteHooks').mockImplementation(
-    suite =>
-      (hooks.get(suite) && {
-        beforeEach: [],
-        aroundEach: [],
-        afterEach: [],
-        beforeAll: [],
-        aroundAll: [],
-        afterAll: [],
-        ...hooks.get(suite),
-      }) as never,
-  )
+function mockHooks(hooks: Map<object, Hooks>): typeof TestRunner.getSuiteHooks {
+  return suite =>
+    (hooks.get(suite) && {
+      beforeEach: [],
+      aroundEach: [],
+      afterEach: [],
+      beforeAll: [],
+      aroundAll: [],
+      afterAll: [],
+      ...hooks.get(suite),
+    }) as never
 }
 
 /**
@@ -47,10 +51,6 @@ function createHook(key: string, timeout: number): object {
 function plain(): void {}
 
 describe('getHookBudget', () => {
-  afterEach(() => {
-    vi.restoreAllMocks()
-  })
-
   it('adds the hooks around a test in its suites and file', () => {
     let file: RunnerTestFile = { type: 'suite', tasks: [] } as never
     let outer: RunnerTestSuite = { type: 'suite', file } as never
@@ -60,7 +60,7 @@ describe('getHookBudget', () => {
       file,
     } as never
     let test = { suite: inner, type: 'test', file } as RunnerTestCase
-    mockHooks(
+    let getSuiteHooks = mockHooks(
       new Map<object, Hooks>([
         [
           outer,
@@ -75,15 +75,19 @@ describe('getHookBudget', () => {
       ]),
     )
 
-    expect(getHookBudget(test, 10)).toBe(2 * 50 + 2 * 30 + 10 + 10)
+    expect(getHookBudget(test, 10, getSuiteHooks)).toBe(
+      2 * 50 + 2 * 30 + 10 + 10,
+    )
   })
 
   it('counts a top-level test with the hooks of its file', () => {
     let file: RunnerTestFile = { type: 'suite', tasks: [] } as never
     let test = { type: 'test', file } as RunnerTestCase
-    mockHooks(new Map<object, Hooks>([[file, { beforeEach: [() => {}] }]]))
+    let getSuiteHooks = mockHooks(
+      new Map<object, Hooks>([[file, { beforeEach: [() => {}] }]]),
+    )
 
-    expect(getHookBudget(test, 10)).toBe(20)
+    expect(getHookBudget(test, 10, getSuiteHooks)).toBe(20)
   })
 
   it('adds the suite hooks of a file and its nested suites', () => {
@@ -96,7 +100,7 @@ describe('getHookBudget', () => {
       tasks: [nested, bare, { type: 'test' }],
       type: 'suite',
     } as never
-    mockHooks(
+    let getSuiteHooks = mockHooks(
       new Map<object, Hooks>([
         [
           file,
@@ -115,13 +119,13 @@ describe('getHookBudget', () => {
       ]),
     )
 
-    expect(getHookBudget(file, 10)).toBe(2 * 40 + 2 * 5 + 10)
+    expect(getHookBudget(file, 10, getSuiteHooks)).toBe(2 * 40 + 2 * 5 + 10)
   })
 
   it('makes the budget unlimited for a hook without a timeout', () => {
     let file: RunnerTestFile = { type: 'suite', tasks: [] } as never
     let test = { type: 'test', file } as RunnerTestCase
-    mockHooks(
+    let getSuiteHooks = mockHooks(
       new Map<object, Hooks>([
         [
           file,
@@ -133,7 +137,7 @@ describe('getHookBudget', () => {
       ]),
     )
 
-    expect(getHookBudget(test, 10)).toBe(Infinity)
-    expect(getHookBudget(file, 0)).toBe(Infinity)
+    expect(getHookBudget(test, 10, getSuiteHooks)).toBe(Infinity)
+    expect(getHookBudget(file, 0, getSuiteHooks)).toBe(Infinity)
   })
 })

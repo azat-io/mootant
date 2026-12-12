@@ -15,6 +15,7 @@ import path from 'node:path'
 
 import type { Mutant } from '../../types/mutant/mutant'
 
+import { getCleanEnvironment } from './get-clean-environment'
 import { applyMutant } from './apply-mutant'
 
 /**
@@ -235,20 +236,6 @@ function runVitest(cwd: string, flags: string[]): Promise<void> {
       },
     )
   })
-}
-
-/**
- * Environment of this process without the variables Vitest sets for its own
- * workers, so the reference Vitest starts like one run from a terminal.
- *
- * @returns Environment variables for the reference run.
- */
-function getCleanEnvironment(): NodeJS.ProcessEnv {
-  return Object.fromEntries(
-    Object.entries(process.env).filter(
-      ([name]) => !name.startsWith('VITEST') && name !== 'TEST',
-    ),
-  )
 }
 
 /**

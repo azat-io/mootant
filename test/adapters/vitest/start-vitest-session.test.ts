@@ -20,7 +20,7 @@ import type { AdapterContext } from '../../../types/adapter/adapter-context'
 import { checkProjectsReached } from '../../../adapters/vitest/check-projects-reached'
 import { installMutantRuntime } from '../../../core/runtime/install-mutant-runtime'
 import { startVitestSession } from '../../../adapters/vitest/start-vitest-session'
-import { checkVitestCopy } from '../../../adapters/vitest/check-vitest-copy'
+import { createForksPool } from '../../../adapters/vitest/create-forks-pool'
 import { getCacheInputs } from '../../../adapters/vitest/get-cache-inputs'
 import { detectVitest } from '../../../adapters/vitest/detect-vitest'
 import { runIsolated } from '../../../adapters/vitest/run-isolated'
@@ -31,9 +31,13 @@ vi.mock(import('../../../adapters/vitest/detect-vitest'), () => ({
   detectVitest: vi.fn(),
 }))
 
-vi.mock(import('../../../adapters/vitest/check-vitest-copy'), () => ({
-  checkVitestCopy: vi.fn(),
-}))
+vi.mock(
+  import('../../../adapters/vitest/create-forks-pool'),
+  async importOriginal => {
+    let actual = await importOriginal()
+    return { createForksPool: vi.fn(actual.createForksPool) }
+  },
+)
 
 vi.mock(import('../../../adapters/vitest/check-projects-reached'), () => ({
   checkProjectsReached: vi.fn(() => null),
@@ -59,6 +63,14 @@ vi.mock(import('../../../adapters/vitest/get-cache-inputs'), () => ({
  * Global hook the fake `vitest/node` module calls.
  */
 const HOOK = '__mootantCreateVitest'
+
+/**
+ * Files of the project's Vitest that the runner imports.
+ */
+const MODULES = {
+  runtime: '/vitest/dist/runtime.js',
+  vitest: '/vitest/dist/index.js',
+}
 
 let context: AdapterContext = {
   workDirectory: '/work',
@@ -121,11 +133,11 @@ describe('startVitestSession', () => {
     }
     createVitest.mockReset().mockResolvedValue(vitest)
     vi.mocked(detectVitest).mockResolvedValue({
+      modules: MODULES,
       version: '5.0.4',
       available: true,
       node,
     })
-    vi.mocked(checkVitestCopy).mockReturnValue(null)
   })
 
   afterAll(async () => {
@@ -203,6 +215,11 @@ describe('startVitestSession', () => {
      */
     expect(handle.state.pool.name).toBe('mootant-forks')
     expect(worker.name).toBe('forks')
+    expect(createForksPool).toHaveBeenCalledWith(
+      { ForksPoolWorker: expect.any(Function) as unknown, modules: MODULES },
+      expect.any(Map),
+      expect.any(Boolean),
+    )
 
     let drain = vi.spyOn(handle.state.pool, 'drain')
     vi.mocked(vitest.close).mockImplementationOnce(() => {
@@ -324,9 +341,10 @@ describe('startVitestSession', () => {
     })
   })
 
-  it('rejects a missing, unsupported or second copy of Vitest', async () => {
+  it('rejects a missing or unsupported Vitest', async () => {
     vi.mocked(detectVitest).mockResolvedValueOnce({
       available: false,
+      modules: null,
       version: null,
       node: null,
     })
@@ -338,17 +356,12 @@ describe('startVitestSession', () => {
     vi.mocked(detectVitest).mockResolvedValueOnce({
       available: false,
       version: '4.1.0',
+      modules: null,
       node: null,
     })
 
     await expect(startVitestSession(context, {})).rejects.toThrow(
       'mootant runs Vitest 5, but /project has Vitest 4.1.0.',
-    )
-
-    vi.mocked(checkVitestCopy).mockReturnValueOnce('different copies')
-
-    await expect(startVitestSession(context, {})).rejects.toThrow(
-      'different copies',
     )
     expect(createVitest).not.toHaveBeenCalled()
   })

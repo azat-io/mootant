@@ -1,6 +1,9 @@
-import type { RunnerTestSuite, RunnerTestCase, RunnerTestFile } from 'vitest'
-
-import { TestRunner } from 'vitest'
+import type {
+  RunnerTestSuite,
+  RunnerTestCase,
+  RunnerTestFile,
+  TestRunner,
+} from 'vitest'
 
 /**
  * Key of the timeout Vitest keeps on `beforeAll` and `beforeEach` hooks for
@@ -44,11 +47,13 @@ const ALL_HOOKS = [
  *
  * @param task - Collected test, or collected test file.
  * @param hookTimeout - Project's `hookTimeout` in milliseconds.
+ * @param getSuiteHooks - `getSuiteHooks` of the worker's `TestRunner`.
  * @returns Milliseconds, or `Infinity`.
  */
 export function getHookBudget(
   task: RunnerTestCase | RunnerTestFile,
   hookTimeout: number,
+  getSuiteHooks: typeof TestRunner.getSuiteHooks,
 ): number {
   let suites: (RunnerTestSuite | RunnerTestFile)[]
   if (task.type === 'test') {
@@ -68,8 +73,8 @@ export function getHookBudget(
     /**
      * Hook lists of a suite as Vitest keeps them.
      */
-    type SuiteHooks = ReturnType<typeof TestRunner.getSuiteHooks>
-    let hooks = TestRunner.getSuiteHooks(suite) as SuiteHooks | undefined
+    type SuiteHooks = ReturnType<typeof getSuiteHooks>
+    let hooks = getSuiteHooks(suite) as SuiteHooks | undefined
     if (hooks === undefined) {
       continue
     }

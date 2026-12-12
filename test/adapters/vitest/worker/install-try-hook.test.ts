@@ -1,15 +1,10 @@
 import type { RunnerTestCase, RunnerTestFile } from 'vitest'
 
-import { afterEach, describe, expect, it, vi } from 'vitest'
-import { TestRunner } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import { installTryHook } from '../../../../adapters/vitest/worker/install-try-hook'
 
 describe('installTryHook', () => {
-  afterEach(() => {
-    vi.restoreAllMocks()
-  })
-
   it('adds an outermost aroundEach hook without a timeout', async () => {
     /**
      * `aroundEach` hook as Vitest calls it.
@@ -20,14 +15,21 @@ describe('installTryHook', () => {
     ) => Promise<void>
     let user: AroundHook = runTest => runTest()
     let hooks: { aroundEach: AroundHook[] } = { aroundEach: [user] }
-    vi.spyOn(TestRunner, 'getSuiteHooks').mockReturnValue(hooks as never)
+    let file = {} as RunnerTestFile
+    let getSuiteHooks = vi.fn(() => hooks as never)
     let order: string[] = []
     let test = { id: 't' } as RunnerTestCase
-    installTryHook({} as RunnerTestFile, async (started, runTest) => {
-      order.push(`start ${started.id}`)
-      await runTest()
-      order.push('end')
-    })
+    installTryHook(
+      file,
+      async (started, runTest) => {
+        order.push(`start ${started.id}`)
+        await runTest()
+        order.push('end')
+      },
+      getSuiteHooks,
+    )
+
+    expect(getSuiteHooks).toHaveBeenCalledWith(file)
 
     expect(hooks.aroundEach).toHaveLength(2)
     expect(hooks.aroundEach[1]).toBe(user)
@@ -46,11 +48,10 @@ describe('installTryHook', () => {
   })
 
   it('leaves a file without hooks alone', () => {
-    vi.spyOn(TestRunner, 'getSuiteHooks').mockReturnValue(undefined as never)
     let around = vi.fn()
 
     expect(() => {
-      installTryHook({} as RunnerTestFile, around)
+      installTryHook({} as RunnerTestFile, around, () => undefined as never)
     }).not.toThrow()
     expect(around).not.toHaveBeenCalled()
   })

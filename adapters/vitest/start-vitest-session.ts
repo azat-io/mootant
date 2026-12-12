@@ -24,7 +24,6 @@ import { dropSignalListeners } from './drop-signal-listeners'
 import { createMootantPlugin } from './create-mootant-plugin'
 import { createOutputStream } from './create-output-stream'
 import { createForksPool } from './create-forks-pool'
-import { checkVitestCopy } from './check-vitest-copy'
 import { getCacheInputs } from './get-cache-inputs'
 import { getRunnerPath } from './get-runner-path'
 import { detectVitest } from './detect-vitest'
@@ -50,11 +49,10 @@ import { runDry } from './run-dry'
  * @param context - Switched files, work directory, concurrency and root.
  * @param options - Options of the adapter.
  * @returns Session whose methods run the tests.
- * @throws {Error} When Vitest is missing or not version 5, when mootant would
- *   load another copy of Vitest, when a project uses an unsupported setting or
- *   was not handed to mootant's plugin, or when no test file matches the
- *   include patterns, which Vitest itself would pass, since mootant runs it
- *   with `passWithNoTests` for the units it filters.
+ * @throws {Error} When Vitest is missing or not version 5, when a project uses
+ *   an unsupported setting or was not handed to mootant's plugin, or when no
+ *   test file matches the include patterns, which Vitest itself would pass,
+ *   since mootant runs it with `passWithNoTests` for the units it filters.
  */
 export async function startVitestSession(
   context: AdapterContext,
@@ -71,17 +69,20 @@ export async function startVitestSession(
     )
   }
   let runnerPath = getRunnerPath()
-  let copy = checkVitestCopy(root, runnerPath)
-  if (copy !== null) {
-    throw new Error(copy)
-  }
   let vitestNode = (await import(pathToFileURL(detection.node!).href)) as {
     ForksPoolWorker: typeof ForksPoolWorker
     createVitest: typeof CreateVitest
   }
   let spawns = new Map<number, number>()
   let state: VitestSessionState = {
-    pool: createForksPool(vitestNode.ForksPoolWorker, spawns, prefork),
+    pool: createForksPool(
+      {
+        ForksPoolWorker: vitestNode.ForksPoolWorker,
+        modules: detection.modules!,
+      },
+      spawns,
+      prefork,
+    ),
     mismatched: new Set(),
     instrumented: true,
     outside: new Set(),

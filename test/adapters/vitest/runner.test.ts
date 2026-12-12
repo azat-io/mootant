@@ -40,6 +40,20 @@ vi.mock(import('../../../adapters/shared/enable-compile-cache'), () => ({
   enableCompileCache: vi.fn<typeof enableCompileCache>(),
 }))
 
+vi.mock(import('../../../adapters/vitest/worker/import-vitest'), async () => {
+  let [vitest, runtime] = await Promise.all([
+    import('vitest'),
+    import('vitest/runtime'),
+  ])
+  return {
+    importVitest: () =>
+      Promise.resolve({
+        builtinEnvironments: runtime.builtinEnvironments,
+        TestRunner: vitest.TestRunner,
+      }),
+  }
+})
+
 /**
  * Tracing helper of a Vitest worker, which runs every step of the worker.
  */
